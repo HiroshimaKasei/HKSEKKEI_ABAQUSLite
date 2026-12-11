@@ -7,7 +7,8 @@ import type { Revision } from '../src/api'
  * return 200 while the field looked empty.
  */
 async function forceClick(page: Page, name: string) {
-  const button = page.getByRole('button', { name })
+  // Exact: the Workspace quick-action bar also has "Quick action: Generate mesh".
+  const button = page.getByRole('button', { name, exact: true })
   await button.evaluate((element) => element.removeAttribute('disabled'))
   await button.click()
 }

@@ -30,7 +30,11 @@ import {
   TestDataTable,
   materialIssues,
 } from './features/materials/MaterialEditor'
-import { ComparisonPlot, type CompareSeries } from './features/materials/ComparisonPlot'
+import {
+  StressStrainCompare,
+  type ComparedCard,
+  type PickableMaterial,
+} from './features/materials/StressStrainCompare'
 
 type Card = Project['materials'][number]
 type Triple = [number, number, number]
@@ -91,7 +95,7 @@ function lawRows(block: CaeLawBlock | null | undefined): number[][] {
 
 const DEFAULT_CARD: FullCard = {
   model: 'linear_elastic',
-  color: '#2f7a6b',
+  color: '#567f96',
   density: 1.1e-9,
   young: 5,
   poisson: 0.49,
@@ -439,23 +443,32 @@ export default function MaterialsPage({ notify }: { notify: (message: string) =>
     })
   }
 
-  const stress: CompareSeries[] = Object.values(compare)
-    .filter((row) => row.card.test_data.length >= 2)
-    .map((row) => ({
-      label: row.label,
-      color: row.card.color,
-      x: row.card.test_data.map((sample) => sample[1]),
-      y: row.card.test_data.map((sample) => sample[0]),
-    }))
-  const lateral: CompareSeries[] = Object.values(compare)
-    .filter((row) => row.card.test_data.length >= 2)
-    .map((row) => ({
-      label: row.label,
-      color: row.card.color,
-      x: row.card.test_data.map((sample) => sample[1]),
-      y: row.card.test_data.map((sample) => sample[2]),
-    }))
-  const comparedCount = Object.keys(compare).length
+  const comparedCards: ComparedCard[] = Object.entries(compare).map(([key, row]) => ({
+    key,
+    label: row.label,
+    card: row.card as ComparedCard['card'],
+  }))
+  const pickable: PickableMaterial[] = items.map((summary) => ({
+    key: summary.id,
+    name: summary.name,
+    color: summary.card.color,
+    selected: Boolean(compare[summary.id + '@' + summary.current_version]),
+    toggle: () => toggleCurrent(summary),
+  }))
+  function compareAll() {
+    setCompare((old) => {
+      const next = { ...old }
+      for (const summary of items) {
+        next[summary.id + '@' + summary.current_version] = {
+          label: summary.name + ' v' + summary.current_version,
+          name: summary.name,
+          version: summary.current_version,
+          card: fullCard(summary.card),
+        }
+      }
+      return next
+    })
+  }
 
   return (
     <main className="materials-page page">
@@ -511,8 +524,12 @@ export default function MaterialsPage({ notify }: { notify: (message: string) =>
                     {row.card.model === 'hyperfoam_test'
                       ? t('materials.modelHyperfoam')
                       : row.card.model === 'neo_hookean'
-                        ? t('materials.modelNeoHookean')
-                        : t('materials.modelLinear')}{' '}
+                        ? t('materials.modelNeoHookean') + (row.card.c10 != null ? ' · C10 ' + row.card.c10 + ' MPa' : '')
+                        : row.card.model === 'cae_law'
+                          ? t('compare.modelCae')
+                          : t('materials.modelLinear') +
+                            (row.card.young != null ? ' · E ' + row.card.young + ' MPa' : '') +
+                            (row.card.poisson != null ? ', ν ' + row.card.poisson : '')}{' '}
                     · v{row.current_version} ·{' '}
                     {t('materialsLibrary.usedByCount', { count: row.usage_count })}
                     {row.archived ? ' · ' + t('materialsLibrary.archived') : ''}
@@ -832,6 +849,17 @@ export default function MaterialsPage({ notify }: { notify: (message: string) =>
                   </select>
                 </label>
               )}
+              {draft.model !== 'cae_law' && (
+                <p className="model-hint" data-testid="model-hint">
+                  {t(
+                    draft.model === 'linear_elastic'
+                      ? 'materials.hintLinear'
+                      : draft.model === 'neo_hookean'
+                        ? 'materials.hintNeoHookean'
+                        : 'materials.hintHyperfoam',
+                  )}
+                </p>
+              )}
               <label>
                 {t('materials.family')}
                 <select
@@ -986,34 +1014,12 @@ export default function MaterialsPage({ notify }: { notify: (message: string) =>
         </section>
       </div>
 
-      <section className="card comparison-card">
-        <div className="card-heading">
-          <h2>{t('materialsLibrary.comparison')}</h2>
-          <small>{t('materialsLibrary.compared', { count: comparedCount })}</small>
-        </div>
-        <p className="field-hint">{t('materialsLibrary.measuredOnly')}</p>
-        <p className="field-hint">{t('materialsLibrary.sourceNote')}</p>
-        {stress.length ? (
-          <>
-            <h3>{t('materialsLibrary.stressStrain')}</h3>
-            <ComparisonPlot
-              series={stress}
-              xlabel={t('materials.nominalStrain') + ' (–)'}
-              ylabel={t('materials.stress') + ' (N/mm²)'}
-              testId="compare-stress"
-            />
-            <h3>{t('materialsLibrary.lateralAxial')}</h3>
-            <ComparisonPlot
-              series={lateral}
-              xlabel={t('materials.nominalStrain') + ' (–)'}
-              ylabel={t('materialsLibrary.lateralStrain') + ' (–)'}
-              testId="compare-lateral"
-            />
-          </>
-        ) : (
-          <p className="empty-line">{t('materialsLibrary.noCurves')}</p>
-        )}
-      </section>
+      <StressStrainCompare
+        compared={comparedCards}
+        materials={pickable}
+        onSelectAll={compareAll}
+        onClear={() => setCompare({})}
+      />
     </main>
   )
 }

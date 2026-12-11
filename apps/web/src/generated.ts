@@ -48,6 +48,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Settings */
+        get: operations["read_settings_api_settings_get"];
+        /** Write Settings */
+        put: operations["write_settings_api_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/launcher/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Launcher Setting
+         * @description Validate a candidate launcher without saving it.
+         */
+        post: operations["check_launcher_setting_api_settings_launcher_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/open-data-folder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Data Folder
+         * @description Show the data folder in Windows Explorer on this computer.
+         */
+        post: operations["open_data_folder_api_settings_open_data_folder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/desktop-shortcut": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Desktop Shortcut Status */
+        get: operations["desktop_shortcut_status_api_settings_desktop_shortcut_get"];
+        put?: never;
+        /**
+         * Create Desktop Shortcut
+         * @description Build Abaqus-Lite.exe and place its shortcut on this user's desktop.
+         */
+        post: operations["create_desktop_shortcut_api_settings_desktop_shortcut_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/materials": {
         parameters: {
             query?: never;
@@ -2492,6 +2571,23 @@ export interface components {
             /** Cancel Scope */
             cancel_scope?: string | null;
         };
+        /** LauncherCheck */
+        LauncherCheck: {
+            /** Ok */
+            ok: boolean;
+            /** Path */
+            path: string;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+        };
+        /** LauncherCheckRequest */
+        LauncherCheckRequest: {
+            /** Path */
+            path: string;
+        };
         /** LibraryCreate */
         LibraryCreate: {
             /** Name */
@@ -2840,6 +2936,21 @@ export interface components {
              * @default false
              */
             resample: boolean;
+        };
+        /** ModelDefaults */
+        ModelDefaults: {
+            /**
+             * Simulation
+             * @default compression
+             * @enum {string}
+             */
+            simulation: "compression" | "holding_force" | "welt_followability" | "otr_followability";
+            /** Mesh Size 2D */
+            mesh_size_2d?: number | null;
+            /** Mesh Size 3D */
+            mesh_size_3d?: number | null;
+            /** Axial Size 3D */
+            axial_size_3d?: number | null;
         };
         /**
          * ModelFileRequest
@@ -3545,6 +3656,85 @@ export interface components {
             /** Entities */
             entities: string[];
         };
+        /** Settings */
+        Settings: {
+            /**
+             * Version
+             * @default 1
+             */
+            version: number;
+            solver?: components["schemas"]["SolverSettings"];
+            defaults?: components["schemas"]["ModelDefaults"];
+            updates?: components["schemas"]["UpdateSettings"];
+        };
+        /**
+         * SettingsEnvironment
+         * @description Read-only facts about this installation shown beside the settings.
+         */
+        SettingsEnvironment: {
+            /** Data Path */
+            data_path: string;
+            /** Data Source */
+            data_source: string;
+            /**
+             * Launcher Env
+             * @default
+             */
+            launcher_env: string;
+            /**
+             * Launcher Env Value
+             * @default
+             */
+            launcher_env_value: string;
+            /** Settings Path */
+            settings_path: string;
+            /** Version */
+            version: string;
+            /**
+             * Git
+             * @default
+             */
+            git: string;
+            /**
+             * Build
+             * @default
+             */
+            build: string;
+            /**
+             * Release
+             * @default
+             */
+            release: string;
+            /** Api */
+            api: number;
+        };
+        /** SettingsView */
+        SettingsView: {
+            settings: components["schemas"]["Settings"];
+            environment: components["schemas"]["SettingsEnvironment"];
+        };
+        /** ShortcutStatus */
+        ShortcutStatus: {
+            /** Available */
+            available: boolean;
+            /** Exists */
+            exists: boolean;
+            /** Path */
+            path: string;
+        };
+        /** SolverSettings */
+        SolverSettings: {
+            /**
+             * Launcher
+             * @default
+             */
+            launcher: string;
+            /**
+             * Cpus
+             * @default 1
+             */
+            cpus: number;
+        };
         /** Source */
         "Source-Input": {
             /**
@@ -3838,6 +4028,14 @@ export interface components {
             /** Specific Heat */
             specific_heat: number[][];
         };
+        /** UpdateSettings */
+        UpdateSettings: {
+            /**
+             * Check On Launch
+             * @default true
+             */
+            check_on_launch: boolean;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -3943,6 +4141,152 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    read_settings_api_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsView"];
+                };
+            };
+        };
+    };
+    write_settings_api_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Settings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_launcher_setting_api_settings_launcher_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LauncherCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LauncherCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_data_folder_api_settings_open_data_folder_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    desktop_shortcut_status_api_settings_desktop_shortcut_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortcutStatus"];
+                };
+            };
+        };
+    };
+    create_desktop_shortcut_api_settings_desktop_shortcut_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortcutStatus"];
                 };
             };
         };

@@ -84,6 +84,18 @@ def _excluded(path):
     return False
 
 
+def _settings_launcher():
+    """Launcher saved in Settings. Environment overrides are checked first."""
+    try:
+        from services import settings
+    except ImportError:
+        return ""
+    try:
+        return settings.saved_launcher()
+    except (OSError, ValueError):
+        return ""
+
+
 def discovery():
     """Locate the Abaqus launcher, returning ``(path, source, detail)``.
 
@@ -100,6 +112,18 @@ def discovery():
             raise ValueError(
                 f"{name} is set to {value}, which is not a usable launcher: {error} "
                 f"Clear {name} to let the application find the installation automatically."
+            ) from error
+    chosen = _settings_launcher()
+    if chosen:
+        try:
+            from services import settings
+
+            return settings.check_launcher(chosen), "settings", "chosen in Settings"
+        except ValueError as error:
+            raise ValueError(
+                f"The launcher chosen in Settings ({chosen}) is not usable: {error} "
+                "Choose another launcher in Settings, or clear it to let the application "
+                "find the installation automatically."
             ) from error
     searched = []
     for candidate in DISCOVERY_NAMES:

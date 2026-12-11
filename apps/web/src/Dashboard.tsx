@@ -31,6 +31,8 @@ import { useCompatibility } from './Compat'
 import { ACTIVE_POLL_MS, IDLE_POLL_MS } from './shared/hooks/polling'
 import { FileBar } from './features/files/FileBar'
 import { progressOf } from './features/run/progress'
+import { GettingStarted } from './features/onboarding/GettingStarted'
+import { openGuide } from './features/onboarding/WelcomeWizard'
 
 const PAGE_SIZE = 10
 const VIEW_KEY = 'abaqus-qol.dashboard-view'
@@ -533,6 +535,10 @@ export default function Dashboard({ notify }: { notify: (s: string) => void }) {
           <Archive size={14} /> {t('dashboard.showArchived')}
         </label>
       </div>
+      <GettingStarted
+        onGuide={openGuide}
+        onNewModel={() => document.querySelector<HTMLElement>('[data-testid="file-new"]')?.focus()}
+      />
       <FileBar notify={notify} onChanged={() => void loadDocuments()} />
 
       <section className="card document-card" data-testid="document-list">

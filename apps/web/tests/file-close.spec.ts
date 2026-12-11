@@ -70,7 +70,7 @@ async function holdFirstWrite(page: Page) {
   return release
 }
 
-test('primary navigation is Dashboard → Workspace → Materials in both languages', async ({
+test('primary navigation is Dashboard → Workspace → Materials → Settings in both languages', async ({
   page,
 }) => {
   await page.goto('/')
@@ -78,39 +78,46 @@ test('primary navigation is Dashboard → Workspace → Materials in both langua
   await expect(page.getByRole('heading', { name: 'Simulation dashboard' })).toBeVisible()
   const nav = page.getByRole('navigation', { name: 'Main navigation' })
   const buttons = nav.getByRole('button')
-  await expect(buttons).toHaveCount(3)
+  await expect(buttons).toHaveCount(4)
   const order = await buttons.allTextContents()
-  expect(order.map((text) => text.trim())).toEqual(['Dashboard', 'Workspace', 'Materials'])
+  expect(order.map((text) => text.trim())).toEqual(['Dashboard', 'Workspace', 'Materials', 'Settings'])
 
-  // Visual left-to-right order at desktop width.
-  const xs = []
-  for (let index = 0; index < 3; index += 1) {
+  // Visual top-to-bottom order in the desktop sidebar.
+  const ys = []
+  for (let index = 0; index < 4; index += 1) {
     const box = await buttons.nth(index).boundingBox()
-    xs.push(box?.x ?? 0)
+    ys.push(box?.y ?? 0)
   }
-  expect(xs[0]).toBeLessThan(xs[1])
-  expect(xs[1]).toBeLessThan(xs[2])
+  expect(ys[0]).toBeLessThan(ys[1])
+  expect(ys[1]).toBeLessThan(ys[2])
+  expect(ys[2]).toBeLessThan(ys[3])
 
   // Keyboard order follows the visual order after the brand.
   await page.locator('.brand').focus()
   const focused: string[] = []
-  for (let index = 0; index < 3; index += 1) {
+  for (let index = 0; index < 4; index += 1) {
     await page.keyboard.press('Tab')
     focused.push(
       (await page.evaluate(() => document.activeElement?.textContent?.trim() ?? '')),
     )
   }
-  expect(focused).toEqual(['Dashboard', 'Workspace', 'Materials'])
+  expect(focused).toEqual(['Dashboard', 'Workspace', 'Materials', 'Settings'])
 
-  // The same three controls stay reachable and ordered at narrow width.
+  // The same four controls stay reachable and ordered left to right in the narrow top bar.
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect(buttons.nth(0)).toBeVisible()
-  await expect(buttons.nth(1)).toBeVisible()
-  await expect(buttons.nth(2)).toBeVisible()
+  const xs = []
+  for (let index = 0; index < 4; index += 1) {
+    await expect(buttons.nth(index)).toBeVisible()
+    xs.push((await buttons.nth(index).boundingBox())?.x ?? 0)
+  }
+  expect(xs[0]).toBeLessThan(xs[1])
+  expect(xs[1]).toBeLessThan(xs[2])
+  expect(xs[2]).toBeLessThan(xs[3])
   expect((await buttons.allTextContents()).map((text) => text.trim())).toEqual([
     'Dashboard',
     'Workspace',
     'Materials',
+    'Settings',
   ])
 
   // Japanese: the same order with the localized names.
@@ -122,6 +129,7 @@ test('primary navigation is Dashboard → Workspace → Materials in both langua
     'ダッシュボード',
     '作業画面',
     '材料ライブラリ',
+    '設定',
   ])
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(japanese.getByRole('button').nth(2)).toBeVisible()

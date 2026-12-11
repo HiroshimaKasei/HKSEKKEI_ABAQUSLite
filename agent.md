@@ -1,6 +1,6 @@
 # Current agent handoff
 
-Updated 11 December 2026. Documentation baseline: commit 193b653, with the documentation changes in this working tree. At entry the only untracked path was .codex/; preserve this local configuration and do not commit it by default.
+Updated 11 December 2026 for the client UI delivery (see below). Earlier documentation baseline: commit 193b653. At entry the only untracked path was .codex/; preserve this local configuration and do not commit it by default.
 
 ## Start here
 
@@ -35,7 +35,21 @@ For the supplied holding model, obtain the actual sponge and solid-rubber librar
 
 If the task is meshing development, start with the outstanding candidate controller in the holding design. Do not reimplement the November boundary-distance fix or existing six-attempt recovery from the old meshing assessment.
 
-## This documentation delivery
+## Client UI delivery (HKSEKKEI_ABAQUSLite, 11 December 2026)
+
+This repository (`origin` = HiroshimaKasei/HKSEKKEI_ABAQUSLite) continues from stefanoKS/Abaqus_QualityOfLife (`personal` remote). The analysis workflow is unchanged; the shell, onboarding and settings were added:
+
+- **Shell**: a collapsible left [sidebar](apps/web/src/shell/Sidebar.tsx) replaced the top bar (styles in [shell.css](apps/web/src/theme/shell.css)); Abaqus-Lite with the "Hiroshima Kasei · Design" tag. It starts icon-only on Workspace/result views and below 1200 px until the user chooses (`localStorage abaqus-qol.sidebar`), and becomes a top bar below 741 px. `.lang-button` is kept for the specs; layout specs (gate-a, file-close, dashboard-clips) now measure from `.app-main`.
+- **Icon**: new [Abaqus-Lite.svg](apps/web/assets/Abaqus-Lite.svg) (door panel closing on a bulb seal) and a regenerated [Abaqus-Lite.ico](scripts/windows/Abaqus-Lite.ico). Recreate the desktop shortcut to embed it in `Abaqus-Lite.exe`.
+- **Onboarding**: [WelcomeWizard](apps/web/src/features/onboarding/WelcomeWizard.tsx) opens once per browser profile on a Dashboard cold start (`localStorage abaqus-qol.onboarding = v1`); [GettingStarted](apps/web/src/features/onboarding/GettingStarted.tsx) derives its checklist from materials, projects and runs. Browser fixtures mark both as seen; [onboarding-settings.spec.ts](apps/web/tests/onboarding-settings.spec.ts) covers them.
+- **Settings**: [services/settings.py](services/settings.py) stores `settings.json` in the data root; `GET/PUT /api/settings`, `POST /api/settings/launcher/check`, `POST /api/settings/open-data-folder`, `GET/POST /api/settings/desktop-shortcut` ([services/desktop.py](services/desktop.py) runs `create-abaqus-lite-shortcut.cmd`). Launcher precedence: environment variable → Settings → discovery. New-model mesh defaults apply to empty models only; the CPU default and the default simulation type prefill the UI. `serve.py --update` skips the fetch when `updates.check_on_launch` is false.
+- **Brand colours and modes**: [tokens.css](apps/web/src/theme/tokens.css) is built from the logo (steel blue `#567F96`, red `#C64952`); `:root[data-theme='dark']` overrides every token. [theme.ts](apps/web/src/theme/theme.ts) stores `abaqus-qol.theme` (light/dark, absent = system) in localStorage only; sidebar toggle `theme-toggle`, Settings → Appearance. The drawing field, `.welt-path-diagram`/`.otr-dimension-guide` figures and holding-wall example stay on `--color-paper` (white). Plotly reads `--plot-*` at render time. App icon SVG/ICO recoloured (`node scripts/windows/build-icon.cjs` with `SEAL_BROWSER`).
+- **Quick-action bar**: [QuickActions.tsx](apps/web/src/features/workspace/QuickActions.tsx) replaces the next-action banner (still `data-testid="next-action"` inside it) with Generate mesh → Prepare deck → Run Abaqus and Alt+Shift+M/D/R. It calls the Workspace's `runMesh`/`runPrepare`/`runSubmit`, the same handlers as the Mesh and Results panes. Buttons are labelled "Quick action: …" so exact-name selectors for the pane buttons stay unique.
+- **Materials comparison**: [StressStrainCompare.tsx](apps/web/src/features/materials/StressStrainCompare.tsx) with [materialCurves.ts](apps/web/src/features/materials/materialCurves.ts): measured points as stored; linear σ = E·ε, neo-Hookean 2·C10·(λ − λ⁻²) (incompressible estimate) and CAE elastic–plastic drawn dashed as *computed*; properties table with units. Linear elastic stays the default model; a hint box explains each model.
+- **Results**: multi-W/S panel reaction shows one panel per curve (`panel-curve`, first panel by default); the summed option was removed, and only an index without `panel_history` falls back to its stored total. [Plot.tsx](apps/web/src/Plot.tsx) writes the cursor's x/y as Plotly annotations (callout plus opposite-corner readout) on every cursor move.
+- **Test environment notes**: headless Edge crashes on this machine (0xC0000005); run Playwright with `SEAL_BROWSER` set to Playwright's `chromium_headless_shell-1187\chrome-win\headless_shell.exe` and `PYTHONIOENCODING=utf-8` (otherwise `serve.py` fails printing `·` to a cp932 pipe). `test_startup.py::test_cmd_propagates_failure_and_keeps_double_click_readable` fails here with and without these changes.
+
+## Previous documentation delivery
 
 Refreshed the repository guides, integration notes, release/recovery guidance and Japanese internal manual; added a documentation index and archived the chronological handoff without discarding its evidence. No application or solver code changes were intended. This turn passed 234 local Markdown link/anchor checks, strict UTF-8 decoding for all 18 Markdown documents, translation parity (1,370 keys), source encoding (58 files) and git diff --check. The 16-page Word/PDF manual was rendered and visually reviewed; original media and drawing placements were preserved. No Python/browser regression suite or licensed solve was run. Details are in the newest [implementation report](docs/implementation-report.md) entry.
 

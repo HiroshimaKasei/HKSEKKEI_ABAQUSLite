@@ -11,6 +11,19 @@ import { resolve } from 'node:path'
 import type { Job, Revision } from '../src/api'
 import { meshAndDeck } from './pipeline'
 
+// The first-run guide and the Dashboard checklist have their own spec.
+test.beforeEach(async ({ context }) => {
+  await context.addInitScript(() => {
+    try {
+      window.localStorage.setItem('abaqus-qol.onboarding', 'v1')
+      window.localStorage.setItem('abaqus-qol.getting-started', 'hidden')
+    } catch {
+      // Storage denied: the guide would open and the test fails visibly.
+    }
+  })
+})
+
+
 const phase = process.env.SEAL_CAPTURE
 const out = resolve('../../.local/screenshots', phase || 'scratch')
 const viewport = { width: 1440, height: 900 }

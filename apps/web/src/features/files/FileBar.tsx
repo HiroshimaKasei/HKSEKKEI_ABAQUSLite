@@ -11,6 +11,7 @@ import {
   type ActiveDocument,
   type Revision,
 } from '../../api'
+import { useDefaulted, useSettings } from '../settings/SettingsContext'
 import { useI18n } from '../../i18n'
 import { useCompatibility } from '../../Compat'
 
@@ -31,7 +32,8 @@ export function FileBar({
   const [mode, setMode] = useState<'model' | 'result' | null>(null)
   const [path, setPath] = useState('')
   const [busy, setBusy] = useState(false)
-  const [simulation, setSimulation] = useState('compression')
+  const { settings } = useSettings()
+  const [simulation, setSimulation] = useDefaulted<string>(settings?.defaults.simulation, 'compression')
   const [recent, setRecent] = useState<{ path: string; kind: 'model' | 'result' }[]>([])
   // The tab's open document, and the pending Close decision when the file on
   // disk would fall behind the working head.

@@ -1,6 +1,7 @@
 from typing import Annotated, Literal
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
+from services.settings import Settings
 from packages.engineering.model import (
     HyperelasticLaw,
     HyperfoamLaw,
@@ -484,3 +485,41 @@ class RunPage(Contract):
     pages: int
     active: int = 0
     state: str = ""
+
+
+class SettingsEnvironment(Contract):
+    """Read-only facts about this installation shown beside the settings."""
+
+    data_path: str
+    # ``default`` or the environment variable that chose the data folder.
+    data_source: str
+    # Name of an environment variable overriding the launcher, or empty.
+    launcher_env: str = ""
+    launcher_env_value: str = ""
+    settings_path: str
+    version: str
+    git: str = ""
+    build: str = ""
+    release: str = ""
+    api: int
+
+
+class SettingsView(Contract):
+    settings: Settings
+    environment: SettingsEnvironment
+
+
+class LauncherCheckRequest(Contract):
+    path: str = Field(min_length=1, max_length=1000)
+
+
+class LauncherCheck(Contract):
+    ok: bool
+    path: str
+    message: str = ""
+
+
+class ShortcutStatus(Contract):
+    available: bool
+    exists: bool
+    path: str

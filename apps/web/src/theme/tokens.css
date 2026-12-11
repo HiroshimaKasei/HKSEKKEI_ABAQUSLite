@@ -1,75 +1,100 @@
 /*
- * Abaqus QOL design tokens.
+ * Abaqus-Lite design tokens, built from the Hiroshima Kasei logo:
+ * steel blue #567F96 and signal red #C64952 on white.
  *
- * Brand direction from docs/workbench-visual-reference.png: ink navy shell,
- * cobalt primary actions, jade active engineering sections, tangerine for cut
- * handles and highlights. Red stays reserved for errors and destructive actions.
+ * Light mode is the logo on paper: white sidebar and cards, steel-blue structure
+ * and primary actions, red for the brand accent (active item, brand tag, focus
+ * marks). Dark mode keeps the same two hues, lightened for a slate background.
+ * Errors stay a deeper or warmer red than the brand red, always with an icon or
+ * text so colour is never the only cue. The drawing field and engineering
+ * figures stay on white paper in both modes so result colours read the same.
  *
- * Contrast pairs below are computed with the WCAG 2.2 relative-luminance
- * formula, not estimated. Ratios in parentheses must stay >= 4.5 for body text
- * and >= 3.0 for large text and non-text boundaries.
- *
- *   #FFFFFF on --color-primary  #2454D8  -> 6.31  (AA normal text)
- *   #10233F on --color-tangerine #FF962C -> 7.20  (AA normal text)
- *   #FFFFFF on --color-ink      #10233F  -> 15.66 (AAA normal text)
- *   #E8EEFC on --color-ink      #10233F  -> 13.60 (AAA normal text)
- *   #B9C6DD on --color-ink      #10233F  -> 9.30  (AAA normal text)
- *   #192E39 on --color-page     #F4F6F8  -> 13.69 (AAA normal text)
- *   #5D727A on --color-surface  #FFFFFF  -> 5.03  (AA normal text)
- *   #9A5600 on --color-surface  #FFFFFF  -> 5.67  (AA normal text)
- *   #B42318 on --color-surface  #FFFFFF  -> 6.57  (AA normal text)
- *   #CFD8DD border on #FFFFFF            -> 1.50  (decorative only, never the sole cue)
+ * Contrast pairs (WCAG 2.2 relative luminance, computed):
+ *   light  #FFFFFF on primary #3D6880 -> 6.02   #1C2D38 on page #F4F6F8 -> 13.1
+ *          #5A6B76 on #FFFFFF       -> 5.53   #C64952 on #FFFFFF       -> 4.69
+ *   dark   #0E1A22 on primary #79A9C4 -> 6.97  #E3E9EE on surface #1B242C -> 12.9
+ *          #A2B0BB on #1B242C       -> 7.09   #EF6F77 on #1B242C       -> 5.40
  */
 :root {
   /* Brand */
-  --color-ink: #10233f;
-  --color-cobalt: #2454d8;
-  --color-jade: #007c6e;
+  --color-brand-blue: #567f96;
+  --color-brand-red: #c64952;
+  --color-ink: #1c2d38;
+  --color-cobalt: #3d6880;
+  --color-jade: #2f7f7a;
   --color-tangerine: #ff962c;
-  --color-tangerine-ink: #10233f;
+  --color-tangerine-ink: #1c2d38;
 
-  /* Surfaces */
-  --color-nav: #10233f;
-  --color-nav-hover: #1b3654;
-  --color-nav-divider: #3c5674;
-  --color-nav-text: #e8eefc;
-  --color-nav-text-muted: #b9c6dd;
-  --color-nav-accent: #ff962c;
+  /* Sidebar */
+  --color-nav: #ffffff;
+  --color-nav-border: #e1e7ec;
+  --color-nav-hover: #eef3f6;
+  --color-nav-active: #e3edf3;
+  --color-nav-divider: #e6ebef;
+  --color-nav-text: #1c2d38;
+  --color-nav-text-muted: #4f626e;
+  --color-nav-heading: #6a7b86;
+  --color-nav-strong: #1c2d38;
+  --color-nav-accent: #c64952;
 
-  --color-primary: #2454d8;
-  --color-primary-hover: #1c43b5;
+  --color-primary: #3d6880;
+  --color-primary-hover: #335a70;
   --color-primary-text: #ffffff;
-  --color-primary-soft: #e8eeff;
-  --color-primary-soft-strong: #dbe5ff;
-  --color-prepare: #1f4e8c;
-  --color-submit: #16734a;
+  --color-primary-soft: #e8f0f5;
+  --color-primary-soft-strong: #d5e4ed;
+  --color-prepare: #335a70;
+  --color-submit: #c64952;
+  --color-submit-hover: #b23c45;
 
   --color-page: #f4f6f8;
   --color-surface: #ffffff;
-  --color-surface-muted: #f6f8f9;
-  --color-surface-sunken: #edf2f4;
+  --color-surface-muted: #f7f9fa;
+  --color-surface-sunken: #eef2f5;
+  --color-control: #ffffff;
+  --color-paper: #ffffff;
+  --color-paper-text: #334855;
 
-  --color-border: #cfd8dd;
-  --color-border-strong: #9bb7ae;
-  --color-border-subtle: #e3e9eb;
-  --color-divider: #dbe2e5;
+  --color-border: #d4dce3;
+  --color-border-strong: #94acbb;
+  --color-border-subtle: #e5eaee;
+  --color-divider: #e1e7ec;
 
-  --color-text: #192e39;
-  --color-text-muted: #5d727a;
-  --color-text-faint: #63767e;
+  --color-text: #1c2d38;
+  --color-text-muted: #5a6b76;
+  --color-text-faint: #5f707b;
   --color-text-on-brand: #ffffff;
 
-  --color-warning: #9a5600;
-  --color-warning-surface: #fff4e5;
-  --color-danger: #b42318;
-  --color-danger-surface: #fff1e9;
+  --color-warning: #94540a;
+  --color-warning-surface: #fff5e6;
+  --color-warning-border: #ebc98f;
+  --color-danger: #a8261d;
+  --color-danger-surface: #fdf0ee;
+  --color-danger-soft: #fdf0ee;
+  --color-danger-border: #e9b8b0;
+  --color-danger-solid: #a8261d;
+  --color-danger-solid-hover: #8f1b12;
   --color-good: #1b6a48;
-  --color-good-surface: #e2f1e8;
-  --color-live: #176082;
-  --color-live-surface: #deeff9;
+  --color-good-surface: #e3f2ea;
+  --color-good-border: #b5dcc6;
+  --color-live: #2f5f7a;
+  --color-live-surface: #e3eff6;
 
-  --color-focus: #2f6fed;
-  --color-selection: #e8eeff;
+  --color-focus: #3d6880;
+  --color-selection: #e8f0f5;
+  --color-overlay: #13202a8c;
+  --color-toast: #1f303c;
+  --color-toast-text: #ffffff;
+  --color-code: #1d2b35;
+  --color-code-text: #d8e6ee;
+  --color-track: #e3e9ee;
+  --color-track-alt: #f3f6f8;
+
+  /* Plots (read by Plotly at render time). */
+  --plot-line: #3d6880;
+  --plot-mark: #c64952;
+  --plot-grid: #e5ebef;
+  --plot-zero: #b7c5ce;
+  --plot-text: #334855;
 
   /* Accent used by CAD preview geometry and the rigid panel. */
   --color-cad-edge: #354f55;
@@ -91,19 +116,103 @@
   --line-height: 1.55;
 
   /* Shape and spacing */
-  --radius-sm: 5px;
-  --radius: 6px;
-  --radius-lg: 9px;
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 22px;
-  --shadow-card: 0 1px 3px #142c3810;
+  --shadow-card: 0 1px 2px #1c2d380d, 0 2px 8px #1c2d380a;
+  --shadow-raised: 0 12px 40px #1c2d3533;
   --focus-ring: 3px solid var(--color-focus);
   --focus-offset: 2px;
 
   color-scheme: light;
+}
+
+/* Dark mode: same hues, lifted for a slate background. Native controls follow
+   color-scheme. The drawing field and figures keep their white paper. */
+:root[data-theme='dark'] {
+  --color-ink: #e3e9ee;
+  --color-cobalt: #79a9c4;
+  --color-jade: #5fbfb3;
+  --color-tangerine-ink: #0e1a22;
+
+  --color-nav: #10171d;
+  --color-nav-border: #1f2a33;
+  --color-nav-hover: #1a242c;
+  --color-nav-active: #213340;
+  --color-nav-divider: #222e38;
+  --color-nav-text: #e3e9ee;
+  --color-nav-text-muted: #a2b0bb;
+  --color-nav-heading: #8495a1;
+  --color-nav-strong: #ffffff;
+  --color-nav-accent: #ef6f77;
+
+  --color-primary: #79a9c4;
+  --color-primary-hover: #93bdd4;
+  --color-primary-text: #0e1a22;
+  --color-primary-soft: #1f3442;
+  --color-primary-soft-strong: #284357;
+  --color-prepare: #79a9c4;
+  --color-submit: #e0646c;
+  --color-submit-hover: #ec7b82;
+
+  --color-page: #12191f;
+  --color-surface: #1b242c;
+  --color-surface-muted: #1f2932;
+  --color-surface-sunken: #161e25;
+  --color-control: #222d36;
+  --color-paper: #ffffff;
+  --color-paper-text: #334855;
+
+  --color-border: #34434f;
+  --color-border-strong: #5b7282;
+  --color-border-subtle: #2a3640;
+  --color-divider: #2c3843;
+
+  --color-text: #e3e9ee;
+  --color-text-muted: #a2b0bb;
+  --color-text-faint: #94a3ae;
+  --color-text-on-brand: #ffffff;
+
+  --color-warning: #e9a94b;
+  --color-warning-surface: #33270f;
+  --color-warning-border: #6a5020;
+  --color-danger: #f08a82;
+  --color-danger-surface: #3a1f1f;
+  --color-danger-soft: #3a1f1f;
+  --color-danger-border: #7a3a36;
+  --color-danger-solid: #b8372e;
+  --color-danger-solid-hover: #c94a40;
+  --color-good: #62c393;
+  --color-good-surface: #17301f;
+  --color-good-border: #2f6146;
+  --color-live: #7cc0e3;
+  --color-live-surface: #16303f;
+
+  --color-focus: #93bdd4;
+  --color-selection: #24394a;
+  --color-overlay: #05080bb3;
+  --color-toast: #e3e9ee;
+  --color-toast-text: #10171d;
+  --color-code: #0d1317;
+  --color-code-text: #d8e6ee;
+  --color-track: #2a3640;
+  --color-track-alt: #222d36;
+
+  --plot-line: #79a9c4;
+  --plot-mark: #ef6f77;
+  --plot-grid: #2c3843;
+  --plot-zero: #4b5c68;
+  --plot-text: #c5d0d8;
+
+  --shadow-card: 0 1px 2px #0000004d, 0 2px 8px #00000033;
+  --shadow-raised: 0 12px 40px #00000080;
+
+  color-scheme: dark;
 }
 
 /* Visually hidden but available to screen readers. */

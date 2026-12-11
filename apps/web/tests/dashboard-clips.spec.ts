@@ -251,7 +251,9 @@ test('wheel scrolling works over both lists and polling leaves the reader in pla
   await expect(dashboard.locator('tr.focused-row')).toHaveAttribute('data-run-id', fabricated[4].id)
   await expect(row).toBeInViewport()
   const restored = await offset()
-  await page.mouse.move(5, 600)
+  // Just inside the dashboard's left gutter (the sidebar sits further left).
+  const area = (await dashboard.boundingBox())!
+  await page.mouse.move(area.x + 5, 600)
   await page.mouse.wheel(0, -320)
   await expect.poll(offset).toBeLessThan(restored - 200)
   const manual = await offset()

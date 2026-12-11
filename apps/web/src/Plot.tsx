@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import Plotly from 'plotly.js-basic-dist-min'
 import { nextAxisRange, type AxisLike } from './plotAxis'
+import { plotColors, useTheme } from './theme/theme'
 
 /**
  * The curve is drawn once; the frame cursor is updated in place. Rebuilding the
@@ -32,6 +33,8 @@ export function Plot({
   describedBy?: string
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  // Re-render the figure when light/dark mode changes.
+  const { theme } = useTheme()
   // A missing measurement stays a gap. Plotly uses NaN, so the arrays handed to
   // it are finite-or-NaN even though the caller may pass null.
   const seriesX = useMemo(
@@ -86,6 +89,7 @@ export function Plot({
     const xRange = nextAxisRange(previous.current?.x, seriesX, layout?.xaxis)
     const yRange = nextAxisRange(previous.current?.y, seriesY, layout?.yaxis)
     previous.current = { x: seriesX, y: seriesY }
+    const colors = plotColors()
     void Plotly.react(
       el,
       [
@@ -93,7 +97,7 @@ export function Plot({
           x: seriesX,
           y: seriesY,
           mode: 'lines+markers',
-          line: { color: '#197968', width: 2 },
+          line: { color: colors.line, width: 2 },
           marker: { size: 4 },
           type: 'scatter',
           hovertemplate: '%{x:.3g}, %{y:.3g}<extra></extra>',
@@ -104,7 +108,7 @@ export function Plot({
           mode: 'markers',
           type: 'scatter',
           marker: { size: 10 },
-          line: { color: '#bf722b', width: 0 },
+          line: { color: colors.mark, width: 0 },
           hovertemplate: '%{x:.3g}, %{y:.3g}<extra></extra>',
         },
       ],
@@ -112,17 +116,17 @@ export function Plot({
         autosize: true,
         margin: { l: 56, r: 15, b: 45, t: 14 },
         showlegend: false,
-        font: { family: 'Segoe UI, sans-serif', size: 11 },
+        font: { family: 'Segoe UI, sans-serif', size: 11, color: colors.text },
         xaxis: {
           title: { text: xlabel },
-          gridcolor: '#e5ebed',
-          zerolinecolor: '#bac7c9',
+          gridcolor: colors.grid,
+          zerolinecolor: colors.zero,
           range: xRange,
         },
         yaxis: {
           title: { text: ylabel },
-          gridcolor: '#e5ebed',
-          zerolinecolor: '#bac7c9',
+          gridcolor: colors.grid,
+          zerolinecolor: colors.zero,
           range: yRange,
         },
         paper_bgcolor: 'transparent',
@@ -157,15 +161,15 @@ export function Plot({
           el as unknown as { on: (key: string, fn: () => void) => void }
         ).on('plotly_unhover', () => hover.current?.(null))
       }
-      restyleCursor(el, seriesX, seriesY, cursor)
+      restyleCursor(el, seriesX, seriesY, cursor, xlabel, ylabel)
     })
-  }, [seriesX, seriesY, xlabel, ylabel])
+  }, [seriesX, seriesY, xlabel, ylabel, theme])
 
   // Frame cursor only: Plotly.restyle never purges the plot or its axes.
   useEffect(() => {
     if (ready.current && ref.current)
-      restyleCursor(ref.current, seriesX, seriesY, cursor)
-  }, [cursor, seriesX, seriesY])
+      restyleCursor(ref.current, seriesX, seriesY, cursor, xlabel, ylabel)
+  }, [cursor, seriesX, seriesY, xlabel, ylabel])
 
   return (
     <div
@@ -177,8 +181,87 @@ export function Plot({
   )
 }
 
-function restyleCursor(el: HTMLDivElement, x: number[], y: number[], index: number) {
-  const point = index >= 0 && x[index] !== undefined ? [x[index]] : []
-  const value = index >= 0 && y[index] !== undefined ? [y[index]] : []
-  void Plotly.restyle(el, { x: [point], y: [value] }, [1])
+/** Four significant figures, without exponent noise for ordinary values. */
+export function readoutValue(value: number) {
+  if (!Number.isFinite(value)) return '—'
+  const abs = Math.abs(value)
+  if (abs !== 0 && (abs < 1e-3 || abs >= 1e6)) return value.toExponential(3)
+  return String(Number(value.toPrecision(4)))
+}
+
+/**
+ * Move the frame cursor and write its values on the figure: a callout at the
+ * point and a corner readout naming both axes with their units, so the current
+ * result is readable without hovering. Only the cursor trace and annotations
+ * change; the reader's zoom is untouched.
+ */
+function restyleCursor(
+  el: HTMLDivElement,
+  x: number[],
+  y: number[],
+  index: number,
+  xlabel: string,
+  ylabel: string,
+) {
+  const px = index >= 0 ? x[index] : undefined
+  const py = index >= 0 ? y[index] : undefined
+  const valid = px !== undefined && py !== undefined && Number.isFinite(px) && Number.isFinite(py)
+  void Plotly.restyle(el, { x: [px === undefined ? [] : [px]], y: [py === undefined ? [] : [py]] }, [1])
+  const colors = plotColors()
+  // Keep the callout and the corner readout clear of the point: the readout
+  // takes the opposite corner, the callout leans away from the nearest edges.
+  const layout = (el as unknown as { layout?: { xaxis?: { range?: number[] }; yaxis?: { range?: number[] } } }).layout
+  const fraction = (value: number | undefined, range?: number[]) =>
+    value === undefined || !range || range.length < 2 || range[1] === range[0]
+      ? 0.5
+      : (value - range[0]) / (range[1] - range[0])
+  const fx = fraction(px, layout?.xaxis?.range)
+  const fy = fraction(py, layout?.yaxis?.range)
+  const right = fx > 0.5
+  const high = fy > 0.5
+  const annotations = valid
+    ? [
+        {
+          x: px,
+          y: py,
+          xref: 'x',
+          yref: 'y',
+          text: readoutValue(px) + ', ' + readoutValue(py),
+          showarrow: true,
+          arrowhead: 0,
+          arrowwidth: 1.2,
+          arrowcolor: colors.mark,
+          ax: right ? -34 : 34,
+          ay: high ? 26 : -26,
+          font: { size: 11, color: colors.text },
+          bgcolor: colors.paper,
+          bordercolor: colors.mark,
+          borderwidth: 1,
+          borderpad: 3,
+        },
+        {
+          xref: 'paper',
+          yref: 'paper',
+          x: right ? 0.01 : 0.99,
+          y: high ? 0.02 : 0.98,
+          xanchor: right ? 'left' : 'right',
+          yanchor: high ? 'bottom' : 'top',
+          align: 'left',
+          showarrow: false,
+          text:
+            '<b>' + readoutValue(px) + '</b>  ' + escapeHtml(xlabel) +
+            '<br><b>' + readoutValue(py) + '</b>  ' + escapeHtml(ylabel),
+          font: { size: 11, color: colors.text },
+          bgcolor: colors.paper,
+          bordercolor: colors.grid,
+          borderwidth: 1,
+          borderpad: 5,
+        },
+      ]
+    : []
+  void Plotly.relayout(el, { annotations })
+}
+
+function escapeHtml(text: string) {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }

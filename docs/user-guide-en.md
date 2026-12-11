@@ -85,8 +85,9 @@ On desktop, the drawing field stays fixed while the workspace side panes scroll.
 
 | Area | Contents |
 |---|---|
-| Header | Product logo and name, **Dashboard → Workspace → Materials** in that order, session indicator, language selector |
+| Sidebar | Product logo and name with the Hiroshima Kasei · Design tag; **Dashboard → Workspace → Materials**, then **Settings**; at the bottom **Welcome guide**, language selector, session indicator and **Collapse sidebar**. The Workspace and result views, and windows narrower than 1200 px, start with icons only until you choose otherwise; your choice is remembered. On a phone-width window it becomes a compact top bar. |
 | Model header | Model name, revision, dimension, unit system, readiness notice; automatic save state and **Duplicate setup** |
+| Quick-action bar | Under the model header on every stage: the next-action guidance with **Open this step**, then **Generate mesh → Prepare deck → Run Abaqus** (keyboard **Alt+Shift+M / D / R**). The next step is highlighted, finished steps show a check, and a disabled step names what is missing in its tooltip. They run exactly the same actions and checks as the Mesh and Results panes; regenerating a mesh whose fixed nodes were reviewed still asks first in the Mesh pane. While an analysis runs, the last button opens it. |
 | Left work area | Two-column workflow (with per-step configuration state) and the assembly tree |
 | Property editor | Editor for the selected workflow stage or CAD entity; scrolls on its own |
 | Drawing field | White geometry, mesh and result viewport with zoom / fit tools on the right |
@@ -117,6 +118,27 @@ Each workflow step shows its configuration state:
 Completion is derived from the automatically saved setup, not from whether you opened the step.
 
 Wheel or trackpad scrolling over the document or run list moves the Dashboard vertically. After returning to a selected run, you can scroll away while its status continues to update.
+
+### Colours
+
+The interface uses the Hiroshima Kasei colours: steel blue for structure and actions, red for the brand accent and the **Run Abaqus** action. New material swatches start from the same palette. Errors use a separate deep red with an icon or text, never colour alone.
+
+### Welcome guide, Getting started and Settings
+
+On the first start in a browser at the Dashboard, a four-step **Welcome guide** opens (a shared Workspace or result link opens without it): language, Abaqus solver check, your usual simulation type, and where files are kept, including **Create shortcut** for an Abaqus-Lite icon on the Windows desktop. Close it at any step; reopen it from **Welcome guide** in the sidebar or from **Settings**.
+
+The Dashboard shows a **Getting started** checklist (connect Abaqus, register materials, create a model, run an analysis, review results). Items are checked off from the data that exists, and **Hide Getting started** removes the panel. **Show the welcome guide** in Settings brings it back.
+
+**Settings** has three sections:
+
+| Section | Contents |
+|---|---|
+| Abaqus solver | Detected launcher and how it was found; an optional launcher path (**Browse…**, **Check**, **Use automatic detection**); default CPU count for new runs. `SIMPLIFY_ABAQUS_LAUNCHER` / `ABAQUS_QOL_LAUNCHER` still take priority, and the page says so when one is set. |
+| New-model defaults | Default simulation type for **New model**; 2D, 3D profile and 3D lengthwise mesh sizes. Blank keeps the standard value. Defaults apply to new empty models only, never to existing models or the public examples. |
+| Appearance | **Light**, **Dark** or **Match system**. Applied at once and saved in this browser only. The sidebar also has a light/dark switch. The drawing field and engineering figures stay on white in both modes. |
+| Data and about | Desktop shortcut, data folder (**Open data folder**), settings file, version and interface release, and **Check for updates at launch** for the desktop shortcut. |
+
+Settings are stored in `settings.json` in the data folder. A missing or damaged file falls back to the built-in defaults.
 
 ## 2. Basic workflow
 
@@ -358,7 +380,7 @@ separately. The [validation record](engineering-validation.md) includes a licens
 
 **Compress multiple weatherstrips in one section.** Give each separate weatherstrip the seal role. Keep bonded material regions and cavities within their physical strip. Assign each rigid profile the door or body role. In Mounting, select fixed nodes on the first strip and use **Add** for each additional strip. Fixed nodes stay at their original coordinates during both steps. Enter one angle, stroke and duration per role. To keep all body panels stationary, set their seating stroke to zero.
 
-**Export several graphs and deformed sections.** In Results, select a step and use **Panel reaction** to view an individual panel or the sum for that step. Choose a displayed frame and open **Component exports**. Check the desired strips and panels and click **Download graphs and deformation (ZIP)**. The ZIP includes individual and overlaid SVG force graphs, synchronized force CSVs, and profile pressure CSVs and graphs where pressure was measured. Each component with complete displacement data has a deformed DXF in millimetres and an SVG image. Each component image fits that component. The assembly image shows the selected components together. All images use the same displacement colour scale. The nodal CSV uses true displacement. DXF and SVG geometry use the displayed deformation scale. Batch forces and pressures use the recorded sign and reporting basis. The manifest identifies the run, step, frame, units, scale and selected components. A single W/S works with one door, with or without a body. Single-set solver results that identify the active panel for each step can use the same ZIP download. Their pressure export covers the recorded door profile. A shared door contacting several strips has one combined reference-point force curve. Each strip has its own deformation export.
+**Export several graphs and deformed sections.** In Results, select a step and use **Panel reaction** to view each panel's reaction for that step (one W/S panel at a time; the summed curve is no longer offered). A result written before per-panel histories existed still shows its single stored curve. Choose a displayed frame and open **Component exports**. Check the desired strips and panels and click **Download graphs and deformation (ZIP)**. The ZIP includes individual and overlaid SVG force graphs, synchronized force CSVs, and profile pressure CSVs and graphs where pressure was measured. Each component with complete displacement data has a deformed DXF in millimetres and an SVG image. Each component image fits that component. The assembly image shows the selected components together. All images use the same displacement colour scale. The nodal CSV uses true displacement. DXF and SVG geometry use the displayed deformation scale. Batch forces and pressures use the recorded sign and reporting basis. The manifest identifies the run, step, frame, units, scale and selected components. A single W/S works with one door, with or without a body. Single-set solver results that identify the active panel for each step can use the same ZIP download. Their pressure export covers the recorded door profile. A shared door contacting several strips has one combined reference-point force curve. Each strip has its own deformation export.
 
 **Change travel or friction and rerun with the same mounting.** Open the model → Motion (or Contact) →
 change the value. The edit is saved automatically, the mesh stays compatible, Mounting stays visible
@@ -461,8 +483,25 @@ Open the top-level **Materials** tab to manage the shared, versioned library. Th
 On the **Materials** page you can search, create, duplicate, rename, edit, archive and restore
 materials. Every card edit appends a version; the previous versions stay readable and can be loaded
 or selected for comparison. **Version history** shows when each version was created and which saved
-model revisions pin it. Experimental stress–strain and lateral–axial charts plot the measured points
-of selected versions only (no fit or extrapolation).
+model revisions pin it.
+
+**Choose a material model.** A new card starts as **Linear elastic (E, ν)**, the simplest model: only
+Young's modulus E (MPa) and Poisson's ratio ν (–). Use it for rigid parts, metals or a quick estimate
+at small strain. **Compressible neo-Hookean** (C10 in MPa, D1 in MPa⁻¹) suits solid rubber;
+**Hyperfoam · test data** fits sponge rubber to measured uniaxial points. The box under the model picker
+explains the selected model, every field shows its unit, and each list row shows the key parameters
+(for example *E 5 MPa, ν 0.49*).
+
+**Compare stress–strain curves.** In **Stress–strain comparison**, click a material chip (or tick its
+list checkbox or a version) to add it, or use **Compare all** / **Clear**. Choose the strain range
+(**Compression**, **Both**, **Tension**) and the largest strain |ε|. Measured test points are drawn as
+stored, joined in order, with markers. Linear-elastic, neo-Hookean and CAE elastic–plastic cards are
+drawn as dashed *computed* curves: σ = E·ε (lateral ε_lat = −ν·ε); neo-Hookean σ = 2·C10·(λ − λ⁻²)
+with λ = 1 + ε (incompressible uniaxial estimate, D1 not used); metal elastic up to the first yield
+stress, then the hardening table. The table below lists density (t/mm³), E or the small-strain modulus
+E₀ (MPa), ν (–), C10 (MPa), D1 (MPa⁻¹), yield stress (MPa) and the number of measured points. Units are
+N-mm-s-tonne throughout; compression is negative. Computed curves are a visual comparison of the card
+parameters, not a solver result.
 
 **Import a CAE material library.** In the Materials page, **Import a CAE material library** reads an
 Abaqus/CAE `.lib` file without executing it and shows every record with its law, its engineering
@@ -546,6 +585,13 @@ contract, impact counts, active-work refusal, shared-drawing rules and cleanup j
 still use it. Nothing is deleted by navigating the new lists.
 
 ## 4. Reading results
+
+### Current value on the graph
+
+The force and pressure graphs write the current point's values on the figure: a callout at the point
+(x, y) and a corner box naming both axes with their units, for example *1 Displacement (mm)* and
+*12 Force (N)*. They follow the displayed frame or the sample you pick, and move to the opposite corner
+so they never cover the point. Hovering still shows any other point.
 
 ### Progress and deformed profile export
 

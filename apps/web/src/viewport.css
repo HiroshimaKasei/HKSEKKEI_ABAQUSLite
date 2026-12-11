@@ -25,7 +25,7 @@
   user-select: none;
 }
 .seal-vtk-host:focus-visible {
-  outline: 2px solid #468789;
+  outline: 2px solid #3d6880;
   outline-offset: -2px;
 }
 .seal-vtk-host canvas {
@@ -57,9 +57,9 @@
   height: 44px;
   padding: 0;
   margin: 0;
-  border: 1px solid #b7c4d4;
+  border: 1px solid #c3d0d9;
   border-radius: 11px;
-  color: #10233f;
+  color: #1c2d38;
   background: #fff;
   box-shadow: 0 1px 3px rgba(16, 35, 63, 0.14);
   cursor: pointer;
@@ -69,12 +69,12 @@
   height: 21px;
 }
 .seal-vtk-tools button:hover:not(:disabled) {
-  background: #eef3ff;
-  border-color: #2454d8;
-  color: #10233f;
+  background: #e8f0f5;
+  border-color: #3d6880;
+  color: #1c2d38;
 }
 .seal-vtk-tools button:focus-visible {
-  outline: 3px solid #2454d8;
+  outline: 3px solid #3d6880;
   outline-offset: 2px;
 }
 .seal-vtk-orientation,

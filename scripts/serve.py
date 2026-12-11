@@ -407,6 +407,16 @@ def store_root():
     return store.root()
 
 
+def updates_enabled():
+    """Settings may turn off the launcher's update check; failures keep it on."""
+    try:
+        from services import settings
+
+        return settings.load(store_root()).updates.check_on_launch
+    except Exception:  # noqa: BLE001 - a broken settings file must not block launch.
+        return True
+
+
 def serve(port, test_data=None, browser=True):
     sys.path.insert(0, str(ROOT))
     os.chdir(ROOT)
@@ -567,6 +577,9 @@ def main(argv=None):
         reexec_inside_venv()
         return 0  # Unreachable: os.execv replaces the process.
 
+    if args.update and not (args.status or args.prepare) and not updates_enabled():
+        print("Abaqus-Lite: update check on launch is turned off in Settings.", flush=True)
+        args.update = False
     if args.update and not (args.status or args.prepare):
         from checkout_update import update
 

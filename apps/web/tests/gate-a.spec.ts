@@ -25,7 +25,8 @@ async function dashboardMetrics(page: Page) {
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
       right: main.getBoundingClientRect().right,
-      left: main.getBoundingClientRect().left,
+      // The page column starts where the sidebar ends (0 under the phone top bar).
+      left: main.getBoundingClientRect().left - (document.querySelector('.app-main') as HTMLElement).getBoundingClientRect().left,
       padLeft: parseFloat(style.paddingLeft),
       padRight: parseFloat(style.paddingRight),
       bodyFont: parseFloat(getComputedStyle(document.body).fontSize),

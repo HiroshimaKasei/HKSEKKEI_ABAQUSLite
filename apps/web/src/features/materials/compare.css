@@ -1,0 +1,166 @@
+/* Stress–strain comparison on the Materials page. */
+.comparison-card .card-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.compare-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 14px;
+}
+.compare-chip {
+  gap: 7px;
+  padding: 0.3rem 0.75rem 0.3rem 0.5rem;
+  border-radius: 999px;
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+}
+.compare-chip .swatch,
+.compare-table .swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid var(--color-border-strong);
+  flex: none;
+}
+.compare-chip.selected {
+  color: var(--color-text);
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+.compare-picker-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.compare-picker-actions button {
+  padding: 0.3rem 0.7rem;
+  font-size: var(--text-meta);
+}
+.compare-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 18px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--color-surface-sunken);
+}
+.compare-controls > label {
+  margin: 0;
+  max-width: 200px;
+}
+.compare-controls .field-hint {
+  margin: 0 0 8px;
+}
+.compare-range {
+  margin: 0;
+  padding: 2px;
+  gap: 2px;
+}
+.compare-range legend {
+  float: left;
+  margin: 0 8px 0 4px;
+  align-self: center;
+  font-size: var(--text-meta);
+  font-weight: 650;
+}
+.compare-range label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: var(--text-meta);
+  cursor: pointer;
+}
+.compare-range label.selected {
+  background: var(--color-primary-soft-strong);
+  color: var(--color-primary);
+  font-weight: 650;
+}
+.compare-range input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.compare-range label:has(input:focus-visible) {
+  outline: 3px solid var(--color-focus);
+}
+.compare-plots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 14px;
+}
+.compare-plots figure {
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius);
+}
+.compare-plots figcaption {
+  font-weight: 650;
+  font-size: var(--text-meta);
+}
+.compare-table {
+  width: 100%;
+  margin-top: 14px;
+  border-collapse: collapse;
+  font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+}
+.compare-table th,
+.compare-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  text-align: right;
+  white-space: nowrap;
+}
+.compare-table th:first-child,
+.compare-table td:nth-child(2),
+.compare-table td:nth-child(3),
+.compare-table thead th:nth-child(2),
+.compare-table thead th:nth-child(3) {
+  text-align: left;
+}
+.compare-table tbody th {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+.compare-table .unit,
+.materials-page .unit {
+  margin-left: 3px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+.compare-notes {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  color: var(--color-text-muted);
+  font-size: var(--text-meta);
+}
+.compare-notes li + li {
+  margin-top: 3px;
+}
+.model-hint {
+  display: block;
+  margin-top: 4px;
+  padding: 6px 9px;
+  border-left: 3px solid var(--color-primary);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+  font-weight: 450;
+  line-height: 1.45;
+}

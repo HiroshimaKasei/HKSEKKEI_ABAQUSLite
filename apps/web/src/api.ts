@@ -17,6 +17,36 @@ export type DeletionInfo = components['schemas']['DeletionInfo']
 export type DocumentItem = components['schemas']['DocumentItem']
 export type DocumentPage = components['schemas']['DocumentPage']
 export type RunPage = components['schemas']['RunPage']
+type RawSettings = components['schemas']['Settings']
+export type SimulationKind = NonNullable<NonNullable<RawSettings['defaults']>['simulation']>
+/** Saved settings as the API always returns them: every field present. */
+export interface Settings {
+  version: number
+  solver: { launcher: string; cpus: number }
+  defaults: {
+    simulation: SimulationKind
+    mesh_size_2d: number | null
+    mesh_size_3d: number | null
+    axial_size_3d: number | null
+  }
+  updates: { check_on_launch: boolean }
+}
+export type SettingsView = Omit<components['schemas']['SettingsView'], 'settings'> & { settings: Settings }
+export type LauncherCheck = components['schemas']['LauncherCheck']
+export type ShortcutStatus = components['schemas']['ShortcutStatus']
+
+/** `/api/capabilities`: what the running services can do, with reasons. */
+export interface Capabilities {
+  abaqus: string
+  abaqusPath: string
+  abaqusSource: string
+  abaqusDetail: string
+  dwg: string
+  dwgReader?: string
+  dwgHelper?: string
+  dwgMissing?: string[]
+  schemaVersion?: number
+}
 
 export async function request<T>(
   path: string,

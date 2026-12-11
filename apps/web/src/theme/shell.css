@@ -1,0 +1,474 @@
+/*
+ * Application shell: a left sidebar beside the page. The sidebar is the only
+ * global chrome, so the workspace keeps the full window height. Colours come
+ * from the --color-nav-* tokens (white in light mode, slate in dark mode).
+ *
+ * Sidebar contrast (WCAG 2.2 relative luminance):
+ *   light  #4F626E on #FFFFFF -> 6.2   #1C2D38 on active #E3EDF3 -> 12.3
+ *          #6A7B86 on #FFFFFF -> 4.6 (headings)
+ *   dark   #A2B0BB on #10171D -> 8.4   #FFFFFF on active #213340 -> 12.6
+ */
+#root {
+  flex-direction: row;
+}
+
+.app-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ------------------------------------------------ sidebar */
+.sidebar {
+  --sidebar-width: 236px;
+  position: sticky;
+  top: 0;
+  flex: 0 0 var(--sidebar-width);
+  width: var(--sidebar-width);
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 12px 12px;
+  background: var(--color-nav);
+  color: var(--color-nav-text);
+  border-right: 1px solid var(--color-nav-border);
+  z-index: 50;
+  transition: width 160ms ease, flex-basis 160ms ease;
+}
+.sidebar[data-collapsed='true'] {
+  --sidebar-width: 68px;
+  padding-inline: 10px;
+}
+.sidebar[data-collapsed='true'] .sidebar-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.sidebar button {
+  color: inherit;
+  background: none;
+  border: 0;
+}
+
+.sidebar .brand {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 11px;
+  padding: 6px 6px 14px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--color-nav-divider);
+  border-radius: 0;
+  min-height: 56px;
+  text-align: left;
+}
+.sidebar .brand:hover:not(:disabled) {
+  background: none;
+}
+.sidebar[data-collapsed='true'] .brand {
+  justify-content: center;
+  padding-inline: 0;
+}
+.brand-mark {
+  display: block;
+  flex: none;
+  border-radius: 8px;
+}
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 3px;
+}
+.brand-wordmark {
+  font-size: 1.16rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--color-nav-strong);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.brand-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-nav-accent);
+  white-space: nowrap;
+}
+.brand-name {
+  white-space: nowrap;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sidebar-heading {
+  margin: 12px 10px 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--color-nav-heading);
+}
+.sidebar-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--color-nav-text-muted);
+  text-align: left;
+  white-space: nowrap;
+}
+.sidebar-item svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+.sidebar[data-collapsed='true'] .sidebar-item {
+  justify-content: center;
+  padding: 0;
+}
+.sidebar button.sidebar-item:hover:not(:disabled) {
+  background: var(--color-nav-hover);
+  color: var(--color-nav-strong);
+}
+.sidebar .sidebar-item.here {
+  background: var(--color-nav-active);
+  color: var(--color-nav-strong);
+}
+.sidebar .sidebar-item.here::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 9px;
+  bottom: 9px;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--color-nav-accent);
+}
+.sidebar[data-collapsed='true'] .sidebar-item.here::before {
+  left: -10px;
+}
+.sidebar .sidebar-item.here svg {
+  color: var(--color-nav-accent);
+}
+.sidebar-item:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.sidebar-footer {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-nav-divider);
+}
+.sidebar .local {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--color-nav-heading);
+  cursor: default;
+  min-height: 36px;
+}
+.sidebar .local svg {
+  width: 16px;
+  height: 16px;
+}
+.sidebar .lang-button span {
+  font-weight: 600;
+}
+
+/* Phones: the sidebar becomes a compact top bar so pages keep the full width. */
+@media (max-width: 740px) {
+  #root {
+    flex-direction: column;
+  }
+  .sidebar,
+  .sidebar[data-collapsed='true'],
+  .sidebar[data-collapsed='false'] {
+    --sidebar-width: 100%;
+    position: sticky;
+    top: 0;
+    flex: none;
+    width: 100%;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-nav-border);
+  }
+  .sidebar .sidebar-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .sidebar .brand,
+  .sidebar[data-collapsed='true'] .brand {
+    min-height: 44px;
+    padding: 0 6px 0 0;
+    margin: 0 4px 0 0;
+    border-bottom: 0;
+    border-right: 1px solid var(--color-nav-divider);
+  }
+  .sidebar-nav,
+  .sidebar-footer {
+    flex-direction: row;
+    align-items: center;
+    gap: 2px;
+  }
+  .sidebar-footer {
+    margin: 0 0 0 auto;
+    padding: 0;
+    border-top: 0;
+  }
+  .sidebar-heading,
+  .sidebar .local,
+  .sidebar-toggle {
+    display: none !important;
+  }
+  .sidebar .sidebar-item,
+  .sidebar[data-collapsed='true'] .sidebar-item {
+    width: 42px;
+    min-height: 42px;
+    justify-content: center;
+    padding: 0;
+  }
+  .sidebar .sidebar-item.here::before,
+  .sidebar[data-collapsed='true'] .sidebar-item.here::before {
+    left: 9px;
+    right: 9px;
+    top: auto;
+    bottom: -6px;
+    width: auto;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+  }
+  .app-main {
+    min-height: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .sidebar .sidebar-item.here {
+    outline: 2px solid Highlight;
+  }
+}
+
+/* ------------------------------------------------ shared page polish */
+.card {
+  border-radius: var(--radius-lg);
+  border-color: var(--color-border);
+  box-shadow: var(--shadow-card);
+}
+.toast {
+  left: calc(50% + var(--toast-offset, 0px));
+  border-radius: 10px;
+  box-shadow: var(--shadow-raised);
+}
+
+/* Wide screens fix the shell to the window and scroll inside each page. The
+   sidebar replaced the 62 px top bar, so pages take the full height. */
+@media (min-width: 1101px) {
+  .app-main {
+    min-height: 0;
+  }
+  .settings-page.page {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
+  .app-main > .run-view.page {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+  }
+}
+
+/* ------------------------------------------------ Workspace quick-action bar
+   Mesh → Deck → Run are always one click (or Alt+Shift+M/D/R) away, whatever
+   stage is open. The left side carries the next-action guidance. */
+.quick-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+.quick-status {
+  flex: 1 1 260px;
+  min-width: 0;
+  font-size: var(--text-meta);
+}
+.quick-status .next-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.quick-status .next-action > span {
+  min-width: 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--color-warning);
+  color: var(--color-text);
+}
+.quick-status .next-action button {
+  flex: none;
+  padding: 0.32rem 0.7rem;
+  font-size: var(--text-meta);
+}
+.quick-ready {
+  padding-left: 10px;
+  border-left: 3px solid var(--color-good);
+  color: var(--color-text-muted);
+}
+.quick-steps {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+}
+.quick-steps li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.quick-sep {
+  width: 16px;
+  height: 16px;
+  color: var(--color-text-faint);
+}
+.quick-step {
+  gap: 8px;
+  padding: 0.42rem 0.8rem 0.42rem 0.45rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-size: 0.92rem;
+}
+.quick-index {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.quick-index svg {
+  width: 13px;
+  height: 13px;
+}
+.quick-steps li[data-state='done'] .quick-step {
+  border-color: var(--color-good-border);
+  background: var(--color-good-surface);
+  color: var(--color-good);
+}
+.quick-steps li[data-state='done'] .quick-index {
+  background: var(--color-good);
+  color: var(--color-surface);
+}
+.quick-step.primary {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-text);
+  box-shadow: 0 0 0 3px var(--color-primary-soft-strong);
+}
+.quick-step.primary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+}
+.quick-step.primary .quick-index {
+  background: var(--color-primary-text);
+  color: var(--color-primary);
+}
+/* Run is the brand-red action once it is the next step. */
+.quick-steps li:last-child .quick-step.primary {
+  background: var(--color-submit);
+  border-color: var(--color-submit);
+  color: #ffffff;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-submit) 22%, transparent);
+}
+.quick-steps li:last-child .quick-step.primary:hover:not(:disabled) {
+  background: var(--color-submit-hover);
+}
+.quick-steps li:last-child .quick-step.primary .quick-index {
+  background: #ffffff;
+  color: var(--color-submit);
+}
+:root[data-theme='dark'] .quick-steps li:last-child .quick-step.primary {
+  color: #10171d;
+}
+.quick-step.running {
+  border-color: var(--color-live);
+  color: var(--color-live);
+  background: var(--color-live-surface);
+}
+.quick-trail {
+  width: 14px !important;
+  height: 14px !important;
+}
+@media (max-width: 1280px) {
+  .quick-step > svg:not(.spin):not(.quick-trail) {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  .quick-steps {
+    width: 100%;
+    margin: 0;
+  }
+  .quick-steps li {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .quick-step {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: 0.45rem;
+    white-space: normal;
+    line-height: 1.15;
+    font-size: 0.82rem;
+  }
+  .quick-sep {
+    display: none;
+  }
+}

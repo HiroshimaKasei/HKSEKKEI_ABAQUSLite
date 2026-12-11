@@ -1,36 +1,27 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { FlaskConical, Languages, LayoutDashboard, Monitor, PanelTop, X } from 'lucide-react'
-import { BrandLockup } from './Brand'
+import { X } from 'lucide-react'
 import Dashboard from './Dashboard'
 import MaterialsPage from './MaterialsPage'
 import Workspace from './Workspace'
+import SettingsPage from './SettingsPage'
 import { RunView } from './RunView'
 import { err, go, rememberModel, replaceRouteSilent, request, workspaceTarget, type Revision, type Summary, type Job } from './api'
-import { I18nProvider, useI18n, type Language } from './i18n'
+import { I18nProvider, useI18n } from './i18n'
 import { CompatibilityBanner, CompatibilityProvider } from './Compat'
+import { Sidebar, type Section } from './shell/Sidebar'
+import { SettingsProvider } from './features/settings/SettingsContext'
+import { GUIDE_EVENT, WelcomeWizard, onboardingDone } from './features/onboarding/WelcomeWizard'
 import './theme/tokens.css'
 import './style.css'
+import './theme/shell.css'
+import { applyTheme } from './theme/theme'
 
-function LanguageButton() {
-  const { t, lang, setLang } = useI18n()
-  const next: Language = lang === 'ja' ? 'en' : 'ja'
-  // The visible label names the destination language, so one activation is enough.
-  const label = next === 'en' ? t('lang.en') : t('lang.ja')
-  return (
-    <button
-      type="button"
-      className="lang-button"
-      lang={next === 'en' ? 'en' : 'ja'}
-      aria-label={t('lang.switchTo', { language: label })}
-      title={t('lang.switchTo', { language: label })}
-      onClick={() => setLang(next)}
-    >
-      <Languages aria-hidden="true" />
-      <span>{label}</span>
-    </button>
-  )
-}
+// Before the first render, so the page never flashes the other mode.
+applyTheme()
+
+// Routes that are pages of their own rather than an opened model.
+const PAGES = ['dashboard', 'diagnostics', 'results', 'materials', 'settings']
 
 function App() {
   const { t } = useI18n()
@@ -41,6 +32,16 @@ function App() {
   const [message, toast] = useState(''),
     [loadingError, setError] = useState('')
   const notify = useCallback((s: string) => toast(s), [])
+  // The welcome guide opens once per browser profile, and again from the sidebar or Settings.
+  // First run opens the guide on the Dashboard only; a shared deep link opens undisturbed.
+  const [guide, setGuide] = useState(
+    () => !onboardingDone() && (location.hash.slice(1) || 'dashboard').split('/')[0] === 'dashboard',
+  )
+  useEffect(() => {
+    const open = () => setGuide(true)
+    window.addEventListener(GUIDE_EVENT, open)
+    return () => window.removeEventListener(GUIDE_EVENT, open)
+  }, [])
   useEffect(() => {
     const handler = () => {
       setRoute(location.hash.slice(1))
@@ -54,6 +55,12 @@ function App() {
     }
   }, [])
   const [view, id, option] = route.split('/')
+  const section: Section =
+    view === 'dashboard' || view === 'diagnostics' || view === 'results'
+      ? 'dashboard'
+      : view === 'materials' || view === 'settings'
+        ? view
+        : 'workspace'
   const requestedMultiplier = view === 'results' && option ? Number(option) : 1
   useEffect(() => {
     const ac = new AbortController()
@@ -61,7 +68,7 @@ function App() {
       setRev(null)
       setJob(undefined)
       setError('')
-      if (['dashboard', 'diagnostics', 'results', 'materials'].includes(view)) return
+      if (PAGES.includes(view)) return
       let rid = id
       if (view === 'setup') {
         const j = await request<Job>('/api/jobs/' + id, 'GET', undefined, ac.signal)
@@ -109,86 +116,63 @@ function App() {
   }
   return (
     <>
-      <header className="topbar">
-        <button className="brand" onClick={workspace} aria-label={t('nav.brandAria')}>
-          {/* Local vector mark + text wordmark: crisp at every zoom, and the
-              accessible product name is the visible one. */}
-          <BrandLockup />
-          <span className="brand-name sr-only">{t('app.name')}</span>
-        </button>
-        <div className="nav-separator" />
-        {/* The file entry point comes first: Dashboard owns New/Open/Close, and
-            Workspace is reached from an open document. */}
-        <nav aria-label={t('nav.main')}>
-          <button
-            className={
-              view === 'dashboard' || view === 'diagnostics' || view === 'results' ? 'here' : ''
-            }
-            onClick={dashboard}
-          >
-            <LayoutDashboard />
-            {t('nav.dashboard')}
-          </button>
-          <button
-            className={!['dashboard', 'diagnostics', 'results', 'materials'].includes(view) ? 'here' : ''}
-            onClick={workspace}
-          >
-            <PanelTop />
-            {t('nav.workspace')}
-          </button>
-          <button className={view === 'materials' ? 'here' : ''} onClick={() => go('materials')}>
-            <FlaskConical />
-            {t('nav.materials')}
-          </button>
-        </nav>
-        <span className="spacer" />
-        <span className="local">
-          <Monitor />
-          {t('nav.localSession')}
-        </span>
-        <LanguageButton />
-      </header>
-      <CompatibilityBanner />
-      {view === 'materials' ? (
-        <MaterialsPage notify={notify} />
-      ) : view === 'dashboard' ? (
-        <Dashboard notify={notify} />
-      ) : view === 'diagnostics' || view === 'results' ? (
-        <RunView key={route} id={id} resultView={view === 'results'} notify={notify}
-          initialMultiplier={Number.isFinite(requestedMultiplier) && requestedMultiplier >= 0 ? requestedMultiplier : 1} />
-      ) : rev ? (
-        <Workspace
-          key={route + rev.id}
-          initial={rev}
-          locked={job}
-          startSaveAs={view === 'workspace' && route.endsWith('/save-as')}
-          notify={notify}
-        />
-      ) : (
-        <main className="page">
-          <p role="alert" className={loadingError ? 'error-text' : undefined}>
-            {loadingError || t('common.openingProject')}
-          </p>
-          {loadingError && (
-            <button onClick={() => go('dashboard')}>{t('workspace.backToProjects')}</button>
-          )}
-        </main>
-      )}
-      {message && (
-        <div role="alert" className="toast">
-          {message}
-          <button aria-label={t('nav.dismiss')} onClick={() => toast('')}>
-            <X />
-          </button>
-        </div>
-      )}
+      <Sidebar
+        section={section}
+        onDashboard={dashboard}
+        onWorkspace={workspace}
+        onMaterials={() => go('materials')}
+        onSettings={() => go('settings')}
+        onGuide={() => setGuide(true)}
+        dense={section === 'workspace' || view === 'diagnostics' || view === 'results'}
+      />
+      <div className="app-main">
+        <CompatibilityBanner />
+        {view === 'settings' ? (
+          <SettingsPage notify={notify} onGuide={() => setGuide(true)} />
+        ) : view === 'materials' ? (
+          <MaterialsPage notify={notify} />
+        ) : view === 'dashboard' ? (
+          <Dashboard notify={notify} />
+        ) : view === 'diagnostics' || view === 'results' ? (
+          <RunView key={route} id={id} resultView={view === 'results'} notify={notify}
+            initialMultiplier={Number.isFinite(requestedMultiplier) && requestedMultiplier >= 0 ? requestedMultiplier : 1} />
+        ) : rev ? (
+          <Workspace
+            key={route + rev.id}
+            initial={rev}
+            locked={job}
+            startSaveAs={view === 'workspace' && route.endsWith('/save-as')}
+            notify={notify}
+          />
+        ) : (
+          <main className="page">
+            <p role="alert" className={loadingError ? 'error-text' : undefined}>
+              {loadingError || t('common.openingProject')}
+            </p>
+            {loadingError && (
+              <button onClick={() => go('dashboard')}>{t('workspace.backToProjects')}</button>
+            )}
+          </main>
+        )}
+        {message && (
+          <div role="alert" className="toast">
+            {message}
+            <button aria-label={t('nav.dismiss')} onClick={() => toast('')}>
+              <X />
+            </button>
+          </div>
+        )}
+      </div>
+      {guide && <WelcomeWizard onClose={() => setGuide(false)} />}
     </>
   )
 }
 createRoot(document.getElementById('root')!).render(
   <I18nProvider>
     <CompatibilityProvider>
-      <App />
+      <SettingsProvider>
+        <App />
+      </SettingsProvider>
     </CompatibilityProvider>
   </I18nProvider>,
 )

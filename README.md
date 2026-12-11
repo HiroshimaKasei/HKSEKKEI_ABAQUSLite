@@ -41,7 +41,7 @@ If the update changes Python requirements or the npm lockfile, refresh the affec
 
 ## Start on Windows
 
-Double-click `create-abaqus-lite-shortcut.cmd` once to build `Abaqus-Lite.exe` and add **Abaqus-Lite** to your Windows desktop. The shortcut starts the workbench and checks the current branch’s configured GitHub upstream. It applies fast-forward updates, preserves local edits, and uses the local checkout when offline. If an analysis is active, the launcher keeps that session open. Open the shortcut again after the analysis finishes to apply the update. `Abaqus-Lite.exe --no-update` starts directly from disk.
+Double-click `create-abaqus-lite-shortcut.cmd` once to build `Abaqus-Lite.exe` and add **Abaqus-Lite** to your Windows desktop. The same action is available as **Create shortcut** in the first-run welcome guide and in **Settings → Data and about**. The shortcut starts the workbench and checks the current branch’s configured GitHub upstream. It applies fast-forward updates, preserves local edits, and uses the local checkout when offline. If an analysis is active, the launcher keeps that session open. Open the shortcut again after the analysis finishes to apply the update. `Abaqus-Lite.exe --no-update` starts directly from disk.
 
 The shortcut follows the configured upstream; it does not switch branches or repositories. A client tracking `origin/main` only receives commits published to that repository’s `main`. A shortcut to the batch file needs `--update`, and a browser bookmark never updates the checkout. If the EXE still opens an older version, let jobs finish and inspect the launcher console for a deferred update or fetch/merge error. In the client checkout, `git branch -vv` shows the tracked branch and `git remote -v` shows the repository. Missing Git, offline/authentication failures, conflicting local edits, or a diverged branch leave the local version in place; the updater never force-resets client changes. Recreate an old shortcut with `create-abaqus-lite-shortcut.cmd` after updating the checkout.
 
@@ -153,7 +153,7 @@ $env:SEAL_ODA = 'C:\path-to-installed-ODA\ODAFileConverter.exe'
 $env:ABAQUS_QOL_ODA = 'C:\path-to-installed-ODA\ODAFileConverter.exe'
 ~~~
 
-Set only the options you use. The data path must be on a local disk. Native DXF and DWG import needs
+The **Settings** page can also choose the launcher, default CPU count, new-model defaults and the launch-time update check; it saves `settings.json` in the data folder. An environment variable above still wins over a launcher chosen in Settings. Set only the options you use. The data path must be on a local disk. Native DXF and DWG import needs
 no ODA installation; the DWG reader reports exactly which packaged component is missing if the
 helper is incomplete. The Results submission controls request real solver execution. The worker checks the explicit launcher override first, then searches known launcher names on PATH and in local SIMULIA directories. Direct solver runs use the installation's solver license.
 [Abaqus adapter and troubleshooting](integrations/abaqus/README.md) ·

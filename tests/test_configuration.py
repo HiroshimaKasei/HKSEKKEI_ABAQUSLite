@@ -22,9 +22,11 @@ VARIABLES = (
 
 
 @pytest.fixture()
-def clean_env(monkeypatch):
+def clean_env(monkeypatch, tmp_path):
     for name in VARIABLES:
         monkeypatch.delenv(name, raising=False)
+    # The default data root (and its settings.json) must never be the operator's.
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "localappdata"))
     return monkeypatch
 
 

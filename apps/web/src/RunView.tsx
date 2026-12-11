@@ -859,8 +859,13 @@ export function RunView({
   const stepBlock = stepRole === 'body' ? index?.body : index?.closing
   const stepDirection = curveStepEntry?.direction ?? stepBlock?.direction ?? null
   const stepAngle = curveStepEntry?.angle_deg ?? stepBlock?.angle_deg
-  const references = index?.steps?.find(s => s.name === curveStepName)?.references
-  const chosenPanel = references?.find(r => r.instance === curvePanel)
+  const stepReferences = index?.steps?.find(s => s.name === curveStepName)?.references
+  // Multiple W/S: each panel's reaction is shown on its own; the summed curve is
+  // no longer offered. Only a result written before per-panel histories existed
+  // falls back to the stored total, the one curve it has.
+  const perPanel = stepReferences?.filter(r => (index?.panel_history?.[r.instance]?.length ?? 0) > 0) ?? []
+  const references = perPanel.length ? perPanel : stepReferences
+  const chosenPanel = perPanel.find(r => r.instance === curvePanel) ?? perPanel[0]
   const stepReference = chosenPanel?.label ?? (
     curveStepEntry?.reference_label ??
     (stepRole === 'body' ? index?.body?.reference_label : index?.closing?.reference_label))
@@ -2396,11 +2401,10 @@ export function RunView({
                   </select>
                 </label>
               )}
-              {references && <label>
+              {perPanel.length > 1 && <label>
                 {t('run.panelCurve')}
-                <select aria-label={t('run.panelCurve')} value={chosenPanel?.instance ?? ''} onChange={e => setCurvePanel(e.target.value)}>
-                  <option value="">{t('run.panelTotal')}</option>
-                  {references.map(r => <option key={r.instance} value={r.instance}>{r.alias} · {r.instance}</option>)}
+                <select aria-label={t('run.panelCurve')} data-testid="panel-curve" value={chosenPanel?.instance ?? ''} onChange={e => setCurvePanel(e.target.value)}>
+                  {perPanel.map(r => <option key={r.instance} value={r.instance}>{r.alias} · {r.instance}</option>)}
                 </select>
               </label>}
               {historyRows.length ? (

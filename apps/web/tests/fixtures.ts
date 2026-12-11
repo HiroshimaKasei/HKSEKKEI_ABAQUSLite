@@ -21,6 +21,9 @@ export const test = base.extend({
     await context.addInitScript(() => {
       try {
         window.localStorage.setItem('abaqus-qol.language', 'en')
+        // The first-run guide and the Dashboard checklist have their own spec.
+        window.localStorage.setItem('abaqus-qol.onboarding', 'v1')
+        window.localStorage.setItem('abaqus-qol.getting-started', 'hidden')
       } catch {
         // A blocked storage API leaves the Japanese default; individual tests fail loudly.
       }

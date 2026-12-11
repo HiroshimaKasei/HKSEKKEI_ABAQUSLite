@@ -75,7 +75,9 @@ function nextMaterialId(materials: Material[]) {
   return 'material_' + index
 }
 
-const PALETTE = ['#2f9e8f', '#5d8b3a', '#b4762b', '#7a5ba8', '#2f6f9e', '#a34b54']
+// Material swatches start from the Hiroshima Kasei steel blue and red, then
+// harmonised hues that stay distinct from each other on the white drawing field.
+const PALETTE = ['#567f96', '#c64952', '#6f9a5b', '#d08a3c', '#8467a8', '#3f8f8a']
 
 function freshCard(materials: Material[], name: string): Material {
   const id = nextMaterialId(materials)
@@ -243,8 +245,8 @@ function TestDataTable({
             <tr>
               <th scope="col">{t('materials.row', { row: '#' })}</th>
               <th scope="col">{t('materials.stress')}</th>
-              <th scope="col">{t('materials.nominalStrain')} (軸)</th>
-              <th scope="col">{t('materials.nominalStrain')} (横)</th>
+              <th scope="col">{t('materials.axialStrain')}</th>
+              <th scope="col">{t('materials.lateralStrainCol')}</th>
               <th scope="col">
                 <span className="sr-only">{t('materials.removeRow')}</span>
               </th>

@@ -27,6 +27,7 @@ from services import (
     readiness,
     release,
     run_preview,
+    settings as settings_store,
     store,
 )
 from .contracts import (
@@ -45,6 +46,8 @@ from .contracts import (
     GroupSummary,
     ImportDocuments,
     Job,
+    LauncherCheck,
+    LauncherCheckRequest,
     LibraryCreate,
     LibraryDetail,
     LibraryDuplicate,
@@ -67,6 +70,8 @@ from .contracts import (
     ResultFileRetry,
     RunPage,
     Save,
+    SettingsView,
+    ShortcutStatus,
     Submit,
     Summary,
 )
@@ -281,6 +286,81 @@ def capabilities():
     result["odaRequired"] = False
     result["schemaVersion"] = CAPABILITIES_VERSION
     return result
+
+
+# ------------------------------------------------ settings
+
+
+def _settings_view(saved):
+    from integrations.abaqus import launcher
+
+    data_name, data_value = store.data_setting()
+    launcher_name, launcher_value = launcher.launcher_setting()
+    return {
+        "settings": saved.model_dump(mode="json"),
+        "environment": {
+            "data_path": str(store.root()),
+            "data_source": data_name if data_value else "default",
+            "launcher_env": launcher_name if launcher_value else "",
+            "launcher_env_value": launcher_value or "",
+            "settings_path": str(settings_store.path()),
+            "version": app.version,
+            "git": GIT,
+            "build": BUILD,
+            "release": RELEASE.id,
+            "api": API_VERSION,
+        },
+    }
+
+
+@app.get("/api/settings", response_model=SettingsView)
+def read_settings(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return _settings_view(settings_store.load())
+
+
+@app.put("/api/settings", response_model=SettingsView)
+def write_settings(body: settings_store.Settings):
+    if body.solver.launcher.strip():
+        settings_store.check_launcher(body.solver.launcher)
+    body.solver.launcher = body.solver.launcher.strip()
+    return _settings_view(settings_store.save(body))
+
+
+@app.post("/api/settings/launcher/check", response_model=LauncherCheck)
+def check_launcher_setting(body: LauncherCheckRequest):
+    """Validate a candidate launcher without saving it."""
+    try:
+        checked = settings_store.check_launcher(body.path)
+    except ValueError as error:
+        return {"ok": False, "path": body.path.strip(), "message": str(error)}
+    return {"ok": True, "path": str(checked), "message": ""}
+
+
+@app.post("/api/settings/open-data-folder")
+def open_data_folder():
+    """Show the data folder in Windows Explorer on this computer."""
+    folder = store.root()
+    if os.name != "nt":
+        raise ValueError("Opening the data folder is available on Windows only.")
+    os.startfile(str(folder))  # noqa: S606 - fixed local directory, no arguments.
+    return {"path": str(folder)}
+
+
+@app.get("/api/settings/desktop-shortcut", response_model=ShortcutStatus)
+def desktop_shortcut_status(response: Response):
+    from services import desktop
+
+    response.headers["Cache-Control"] = "no-store"
+    return desktop.status()
+
+
+@app.post("/api/settings/desktop-shortcut", response_model=ShortcutStatus)
+def create_desktop_shortcut():
+    """Build Abaqus-Lite.exe and place its shortcut on this user's desktop."""
+    from services import desktop
+
+    return desktop.create()
 
 
 @app.get("/api/materials", response_model=list[LibrarySummary])
@@ -992,6 +1072,17 @@ def create(body: NewProject):
         setup.motion.duration = 1
     elif body.dimension == "3D":
         setup.dimension, setup.formulation = "3D", "extrusion_preview"
+    # Mesh sizes chosen in Settings replace the built-in starting values for a new,
+    # empty model only. Public examples keep their documented values.
+    if not body.example:
+        defaults = settings_store.load().defaults
+        if body.simulation in ("welt_followability", "otr_followability"):
+            if defaults.mesh_size_3d is not None:
+                setup.mesh.size = defaults.mesh_size_3d
+            if defaults.axial_size_3d is not None:
+                setup.extrusion.axial_size = defaults.axial_size_3d
+        elif setup.dimension == "2D" and defaults.mesh_size_2d is not None:
+            setup.mesh.size = defaults.mesh_size_2d
     return revision_payload(
         store.save(setup.model_dump(mode="json"), group=str(body.group) if body.group else None)
     )

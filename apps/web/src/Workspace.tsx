@@ -1,4 +1,6 @@
 import { HoldingWalls, type WallStroke } from './features/workspace/HoldingWalls'
+import { QuickActions, type QuickStep } from './features/workspace/QuickActions'
+import { useDefaulted, useSettings } from './features/settings/SettingsContext'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
@@ -321,7 +323,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
     [readinessError, setReadinessError] = useState(false),
     [readinessLoading, setReadinessLoading] = useState(true)
   const [runName, setRunName] = useState(() => t('review.defaultRunName')),
-    [cpus, setCpus] = useState(1)
+    [cpus, setCpus] = useDefaulted(useSettings().settings?.solver.cpus, 1)
   // Portable file: the active pathname and the exact fingerprint this session
   // last wrote. A different on-disk file is a conflict until overwrite is chosen.
   const [filePath, setFilePath] = useState('')
@@ -1888,6 +1890,73 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
               ? cap.abaqus || t('actions.checking')
               : ''
   const activeRun = related.find((run) => anyActive([run])) ?? null
+  // One handler per production action, shared by the Results pane and the
+  // quick-action bar so both paths run the same saves and server checks.
+  function runPrepare() {
+    void execute(async () => {
+      setActionBusy('prepare')
+      try {
+        await prepareDeck()
+      } finally {
+        setActionBusy(null)
+      }
+    })
+  }
+  function runSubmit() {
+    void execute(async () => {
+      setActionBusy('submit')
+      try {
+        await submit()
+      } finally {
+        setActionBusy(null)
+      }
+    })
+  }
+  function runMesh() {
+    // Regenerating discards reviewed fixed nodes: ask in the Mesh pane, as its own button does.
+    if (!followability && fixtureReviewed && compatibleMesh) {
+      changeStage('mesh')
+      setConfirmRegenerate(true)
+    } else void execute(generate)
+  }
+  const meshRunning = !!latestMeshAttempt && anyActive([latestMeshAttempt])
+  const meshReason = !compatibility.ok
+    ? t('compat.writesDisabled')
+    : archivedModel
+      ? t('workspace.archivedReadOnly')
+      : dimension && !followability
+        ? t('workspace.extrusionPreview')
+        : p.source.kind === 'empty'
+          ? t('quick.needDrawing')
+          : blockedReason || (savePhase === 'error' ? t('status.saveFailedReason') : '')
+  const deckRunning = actionBusy === 'prepare' ||
+    (!!deck && ['Queued', 'Running', 'Cancel requested'].includes(deck.status))
+  const quickMesh: QuickStep = {
+    state: meshRunning ? 'running' : meshReason ? 'blocked' : compatibleMesh ? 'done' : 'next',
+    reason: meshReason,
+    onRun: runMesh,
+  }
+  const quickDeck: QuickStep = {
+    state: deckRunning
+      ? 'running'
+      : deckReady
+        ? 'done'
+        : prepareReason || busy
+          ? 'blocked'
+          : 'next',
+    reason: prepareReason,
+    onRun: runPrepare,
+  }
+  const quickRun: QuickStep = {
+    state: actionBusy === 'submit' ? 'running' : submitReason || busy ? 'blocked' : 'next',
+    reason: submitReason,
+    onRun: runSubmit,
+  }
+  // Only one step is the highlighted next action: the first that is not done.
+  if (quickMesh.state === 'next') {
+    if (quickDeck.state === 'next') quickDeck.state = 'ready'
+    if (quickRun.state === 'next') quickRun.state = 'ready'
+  } else if (quickDeck.state === 'next' && quickRun.state === 'next') quickRun.state = 'ready'
   return (
     <main className="workspace page" data-setup-id={rev.id} data-save-number={rev.number}>
       <div className="crumb">
@@ -2050,32 +2119,42 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
           {t('materials.err.finite')} — {blockedReason}
         </p>
       )}
-      {/* Keep the next-action banner mounted across a background save: hiding it
-          while the head advances changed the canvas height and re-fitted the
-          viewport. It reflects the last known readiness and updates when the
-          new document arrives. */}
-      {!locked && !readiness && readinessResponse?.first_blocker &&
-        (STAGE_ORDER as readonly string[]).includes(readinessResponse.first_blocker.stage) && (
-          <div className="readiness-banner" aria-live="polite">
-            <span>{t(readinessError ? 'actions.readinessUnavailable' : 'actions.checking')}</span>
-            <button type="button" disabled>{t('workspace.resolveBlocker')}</button>
-          </div>
-        )}
-      {!locked &&
-        readiness?.first_blocker &&
-        (STAGE_ORDER as readonly string[]).includes(readiness.first_blocker.stage) && (
-          <div className="readiness-banner" aria-live="polite" data-testid="next-action">
-            <span>{issueText(readiness.first_blocker)}</span>
-            <button
-              type="button"
-              onClick={() =>
-                changeStage(readiness.first_blocker!.stage as StageId)
-              }
-            >
-              {t('workspace.resolveBlocker')}
-            </button>
-          </div>
-        )}
+      {/* The quick-action bar stays mounted across a background save: hiding the
+          old next-action banner while the head advanced changed the canvas height
+          and re-fitted the viewport. Its guidance reflects the last known
+          readiness and updates when the new document arrives. */}
+      {!locked && (
+        <QuickActions
+          mesh={quickMesh}
+          deck={quickDeck}
+          run={quickRun}
+          activeRun={activeRun ? () => go('diagnostics/' + activeRun.id) : null}
+          status={
+            readiness?.first_blocker &&
+            (STAGE_ORDER as readonly string[]).includes(readiness.first_blocker.stage) ? (
+              <div className="next-action" aria-live="polite" data-testid="next-action">
+                <span>{issueText(readiness.first_blocker)}</span>
+                <button
+                  type="button"
+                  onClick={() => changeStage(readiness.first_blocker!.stage as StageId)}
+                >
+                  {t('workspace.resolveBlocker')}
+                </button>
+              </div>
+            ) : !readiness && readinessResponse?.first_blocker &&
+              (STAGE_ORDER as readonly string[]).includes(readinessResponse.first_blocker.stage) ? (
+              <div className="next-action" aria-live="polite">
+                <span>{t(readinessError ? 'actions.readinessUnavailable' : 'actions.checking')}</span>
+                <button type="button" disabled>{t('workspace.resolveBlocker')}</button>
+              </div>
+            ) : (
+              <span className="quick-ready" aria-live="polite">
+                {activeRun ? t('quick.statusRunning') : deckReady ? t('quick.statusRun') : readiness?.can_prepare ? t('quick.statusDeck') : t('quick.statusSetup')}
+              </span>
+            )
+          }
+        />
+      )}
       <button
         type="button"
         className="pane-toggle"
@@ -3779,26 +3858,8 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                   readinessError={readinessError}
                   readinessLoading={readinessLoading}
                   onRetry={() => refresh((g) => g + 1)}
-                  onPrepare={() => {
-                    void execute(async () => {
-                      setActionBusy('prepare')
-                      try {
-                        await prepareDeck()
-                      } finally {
-                        setActionBusy(null)
-                      }
-                    })
-                  }}
-                  onSubmit={() => {
-                    void execute(async () => {
-                      setActionBusy('submit')
-                      try {
-                        await submit()
-                      } finally {
-                        setActionBusy(null)
-                      }
-                    })
-                  }}
+                  onPrepare={runPrepare}
+                  onSubmit={runSubmit}
                 />
                 <h2>{t('results.revisionResults')}</h2>
                 {related.length === 0 ? (

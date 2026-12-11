@@ -8,6 +8,19 @@ import { saveRevision } from './save'
 import type { Job, Revision } from '../src/api'
 import { en, ja } from '../src/i18n'
 
+// The first-run guide and the Dashboard checklist have their own spec.
+test.beforeEach(async ({ context }) => {
+  await context.addInitScript(() => {
+    try {
+      window.localStorage.setItem('abaqus-qol.onboarding', 'v1')
+      window.localStorage.setItem('abaqus-qol.getting-started', 'hidden')
+    } catch {
+      // Storage denied: the guide would open and the test fails visibly.
+    }
+  })
+})
+
+
 /** Submit through the saved-model prerequisite with a unique temporary file. */
 async function submitBound(request, revision: Revision, deck: Job, name: string): Promise<Job> {
   const folder = join(tmpdir(), 'abaqus-qol-i18n-' + randomUUID())

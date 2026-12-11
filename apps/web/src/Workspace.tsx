@@ -91,6 +91,8 @@ import { freshCard, materialIssues } from './features/materials/MaterialEditor'
 import { meshQuality, type MeshFile } from './features/mesh/meshQuality'
 import { WeltPathDiagram } from './features/workspace/WeltPathDiagram'
 import { OtrDimensionGuide } from './features/workspace/OtrDimensionGuide'
+import { ExplainField } from './features/explainers/SetupExplainer'
+import { CompressionExplainer, HoldingExplainer } from './features/explainers/MotionExplainers'
 import { MeshReview } from './features/mesh/MeshReview'
 
 type Mesh = ViewMesh & MeshFile
@@ -3198,10 +3200,19 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       {preview?.role === 'door' ? t('motion.stopPreview') : t('motion.previewDoor')}
                     </button>
                   </div>
+                  {holding ? (
+                    <HoldingExplainer insertion={p.motion}
+                      withdrawal={{ stroke: p.analysis.holding.withdrawal_stroke, duration: p.analysis.holding.withdrawal_duration }}
+                      transverse={p.analysis.holding.transverse} wallCount={wallStrokes.length} restraintCount={shownFixture.length} />
+                  ) : (
+                    <CompressionExplainer door={p.motion} body={twoStep ? p.motion.body : undefined}
+                      reportingWidth={p.analysis.reporting_width} perMm={p.analysis.force_normalization === 'per_mm'}
+                      fixedCount={shownFixture.length} />
+                  )}
                   {twoStep && (
                     <>
                       <h3>{t('motion.step1Body')}</h3>
-                      <NumberInput
+                      <ExplainField part="bodyStroke"><NumberInput
                         label={t('motion.bodyStroke')}
                         unit="mm"
                         min={0}
@@ -3213,8 +3224,8 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                             n.motion.body.travel = 0
                           })
                         }
-                      />
-                      <NumberInput
+                      /></ExplainField>
+                      <ExplainField part="bodyAngle"><NumberInput
                         label={t('motion.bodyAngle')}
                         unit="°"
                         min={-360}
@@ -3226,8 +3237,8 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                             n.motion.body.angle = v
                           })
                         }
-                      />
-                      <NumberInput
+                      /></ExplainField>
+                      <ExplainField part="bodyTime"><NumberInput
                         label={t('motion.bodyDuration')}
                         unit="s"
                         min={1e-9}
@@ -3237,11 +3248,11 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                             n.motion.body.duration = v
                           })
                         }
-                      />
+                      /></ExplainField>
                       <h3>{t('motion.step2Door')}</h3>
                     </>
                   )}
-                  <NumberInput
+                  <ExplainField part="stroke"><NumberInput
                     label={t(holding ? 'holding.insertionStroke' : 'motion.doorStroke')}
                     unit="mm"
                     min={0}
@@ -3253,8 +3264,8 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                         n.motion.travel = 0
                       })
                     }
-                  />
-                  <NumberInput
+                  /></ExplainField>
+                  <ExplainField part="angle"><NumberInput
                     label={t(holding ? 'holding.angle' : 'motion.doorAngle')}
                     unit="°"
                     min={-360}
@@ -3266,8 +3277,8 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                         n.motion.angle = v
                       })
                     }
-                  />
-                  <NumberInput
+                  /></ExplainField>
+                  <ExplainField part="time"><NumberInput
                     label={t('motion.duration')}
                     unit="s"
                     min={1e-9}
@@ -3277,23 +3288,23 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                         n.motion.duration = v
                       })
                     }
-                  />
+                  /></ExplainField>
                   {holding && <>
-                    <NumberInput label={t('holding.withdrawalStroke')} unit="mm" min={1e-6} max={10000}
-                      value={p.analysis.holding.withdrawal_stroke} onChange={v => edit(n => { n.analysis.holding.withdrawal_stroke = v })} />
-                    <NumberInput label={t('holding.withdrawalDuration')} unit="s" min={1e-9}
-                      value={p.analysis.holding.withdrawal_duration} onChange={v => edit(n => { n.analysis.holding.withdrawal_duration = v })} />
-                    <label>{t('holding.transverse')}<select value={p.analysis.holding.transverse}
+                    <ExplainField part="withdraw"><NumberInput label={t('holding.withdrawalStroke')} unit="mm" min={1e-6} max={10000}
+                      value={p.analysis.holding.withdrawal_stroke} onChange={v => edit(n => { n.analysis.holding.withdrawal_stroke = v })} /></ExplainField>
+                    <ExplainField part="withdrawTime"><NumberInput label={t('holding.withdrawalDuration')} unit="s" min={1e-9}
+                      value={p.analysis.holding.withdrawal_duration} onChange={v => edit(n => { n.analysis.holding.withdrawal_duration = v })} /></ExplainField>
+                    <ExplainField part="transverse"><label>{t('holding.transverse')}<select value={p.analysis.holding.transverse}
                       onChange={e => edit(n => { n.analysis.holding.transverse = e.target.value as 'free' | 'guided' })}>
                       <option value="free">{t('holding.free')}</option><option value="guided">{t('holding.guided')}</option>
-                    </select></label><p>{t('holding.sequence')}</p>
+                    </select></label></ExplainField><p>{t('holding.sequence')}</p>
                   </>}
                   {/* Analysis settings live with Motion; the viewport is not
                       touched. Solver thickness stays read-only so a navigation
                       change can never rewrite a revision's physical meaning. */}
                   <div className="analysis-settings" data-testid="analysis-settings">
                     <h3>{t('motion.analysisSettings')}</h3>
-                    <NumberInput
+                    <ExplainField part="width"><NumberInput
                       label={t('review.reportingWidth')}
                       unit="mm"
                       min={1e-9}
@@ -3304,7 +3315,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                           n.analysis.reporting_width = v
                         })
                       }
-                    />
+                    /></ExplainField>
                     <small data-testid="reporting-width-help">
                       {t('review.reportingWidthHelp')}
                     </small>
@@ -3470,7 +3481,8 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                 <>
                   <h3>{t(otr ? 'otr.setup' : 'extrusion.title')}</h3>
                   {otr && <OtrDimensionGuide view="baseline" spec={previewExtrusion} />}
-                  <NumberInput
+                  {followability && !otr && <WeltPathDiagram spec={previewExtrusion} />}
+                  <ExplainField part="length"><NumberInput
                     label={t('extrusion.length')}
                     unit="mm"
                     min={1e-9}
@@ -3481,7 +3493,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                         n.extrusion.length = v
                       })
                     }
-                  />
+                  /></ExplainField>
                   {followability && <label>
                     {t('welt.axialMethod')}
                     <select value={p.extrusion.axial_size == null ? 'count' : 'size'}
@@ -3515,30 +3527,30 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                     }
                   />}
                   {followability ? <>
-                    <NumberInput label={t(otr ? 'otr.radius' : 'welt.radius')} unit="mm" min={0.001} value={p.extrusion.radius}
+                    <ExplainField part="radius"><NumberInput label={t(otr ? 'otr.radius' : 'welt.radius')} unit="mm" min={0.001} value={p.extrusion.radius}
                       onPreview={previewNumber('radius')}
-                      onChange={v => edit(n => { n.extrusion.radius = v })} />
-                    <NumberInput label={t(otr ? 'otr.angle' : 'welt.angle')} unit="°" min={0} max={180} value={p.extrusion.tangent_angle}
+                      onChange={v => edit(n => { n.extrusion.radius = v })} /></ExplainField>
+                    <ExplainField part="angle"><NumberInput label={t(otr ? 'otr.angle' : 'welt.angle')} unit="°" min={0} max={180} value={p.extrusion.tangent_angle}
                       onPreview={previewNumber('tangent_angle')}
-                      onChange={v => edit(n => { n.extrusion.tangent_angle = v })} />
+                      onChange={v => edit(n => { n.extrusion.tangent_angle = v })} /></ExplainField>
                     {otr && p.extrusion.otr ? <>
-                      <NumberInput label={t('otr.guideLength')} unit="mm" min={0.001} max={100000}
+                      <ExplainField part="supported"><NumberInput label={t('otr.guideLength')} unit="mm" min={0.001} max={100000}
                         value={p.extrusion.otr.guide_length} onPreview={previewNumber('guide_length')}
-                        onChange={v => edit(n => { n.extrusion.otr!.guide_length = v })} />
+                        onChange={v => edit(n => { n.extrusion.otr!.guide_length = v })} /></ExplainField>
                       <OtrDimensionGuide view="panel" spec={previewExtrusion} />
                       {([
-                        ['base_tilt', 'otr.baseTilt', '°', -84.99, 84.99],
-                        ['wall_offset', 'otr.wallOffset', 'mm', -10000, 10000],
-                        ['wall_angle', 'otr.wallAngle', '°', 0.01, 179.99],
-                        ['wall_height', 'otr.wallLength', 'mm', 0.001, 100000],
-                        ['floor_width', 'otr.floorWidth', 'mm', 0.001, 100000],
-                      ] as const).map(([key, label, unit, min, max]) =>
-                        <NumberInput key={key} label={t(label)} unit={unit} min={min} max={max}
+                        ['base_tilt', 'otr.baseTilt', '°', -84.99, 84.99, 'tilt'],
+                        ['wall_offset', 'otr.wallOffset', 'mm', -10000, 10000, 'offset'],
+                        ['wall_angle', 'otr.wallAngle', '°', 0.01, 179.99, 'wallAngle'],
+                        ['wall_height', 'otr.wallLength', 'mm', 0.001, 100000, 'height'],
+                        ['floor_width', 'otr.floorWidth', 'mm', 0.001, 100000, 'width'],
+                      ] as const).map(([key, label, unit, min, max, part]) =>
+                        <ExplainField key={key} part={part}><NumberInput label={t(label)} unit={unit} min={min} max={max}
                           onPreview={previewNumber(key)}
-                          value={p.extrusion.otr![key]} onChange={v => edit(n => { n.extrusion.otr![key] = v })} />
+                          value={p.extrusion.otr![key]} onChange={v => edit(n => { n.extrusion.otr![key] = v })} /></ExplainField>
                       )}
                       <OtrDimensionGuide view="seating" spec={previewExtrusion} calculated={display?.wall_start_distance} />
-                      <label>{t('otr.wallStartMode')}
+                      <ExplainField part="distance"><label>{t('otr.wallStartMode')}
                         <select value={p.extrusion.otr.wall_start_distance == null ? 'auto' : 'manual'}
                           onChange={e => {
                             const distance = e.target.value === 'auto' ? null : 5
@@ -3547,20 +3559,21 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                           <option value="auto">{t('otr.autoDistance')}</option>
                           <option value="manual">{t('otr.enterDistance')}</option>
                         </select>
-                      </label>
-                      <NumberInput label={t('otr.startAngle')} value={p.extrusion.otr.wall_start_angle}
+                      </label></ExplainField>
+                      <ExplainField part="startAngle"><NumberInput label={t('otr.startAngle')} value={p.extrusion.otr.wall_start_angle}
                         onPreview={previewNumber('wall_start_angle')}
                         unit="°" min={-90} max={90}
-                        onChange={v => edit(n => { n.extrusion.otr!.wall_start_angle = v })} />
+                        onChange={v => edit(n => { n.extrusion.otr!.wall_start_angle = v })} /></ExplainField>
                       {p.extrusion.otr.wall_start_distance != null &&
-                        <NumberInput label={t('otr.startDistance')} value={p.extrusion.otr.wall_start_distance}
+                        <ExplainField part="distance"><NumberInput label={t('otr.startDistance')} value={p.extrusion.otr.wall_start_distance}
                           onPreview={previewNumber('wall_start_distance')}
                           unit="mm" min={0} max={10000}
-                          onChange={v => edit(n => { n.extrusion.otr!.wall_start_distance = v })} />}
+                          onChange={v => edit(n => { n.extrusion.otr!.wall_start_distance = v })} /></ExplainField>}
                       <small>{t('otr.seatingHelp')}</small>
-                      <OtrDimensionGuide view="bond" spec={previewExtrusion} />
+                      <OtrDimensionGuide view="bond" spec={previewExtrusion}
+                        bondLabel={p.edges.find(e => e.id === p.extrusion.otr?.bond_edges[0])?.name} />
                       <small>{t('otr.symmetryFace')}</small>
-                      <label>{t('otr.bond')}
+                      <ExplainField part="bond"><label>{t('otr.bond')}
                         <select value={p.extrusion.otr.bond_edges[0] ?? ''} onChange={e => {
                           const edge = e.target.value
                           edit(n => { n.extrusion.otr!.bond_edges = edge ? [edge] : [] })
@@ -3569,7 +3582,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                           {p.edges.filter(e => e.kind === 'line' && p.faces.some(f => !f.cavity && f.loops[0]?.some(id => id.replace(/^-/, '') === e.id)))
                             .map(e => <option key={e.id} value={e.id}>{e.name} · {e.id}</option>)}
                         </select>
-                      </label>
+                      </label></ExplainField>
                       {showOtrPoses && p.components.length > 0 && <>
                         <label>{t('otr.wallPreview')}
                           <select value={showWallStart ? 'start' : 'seated'}
@@ -3579,11 +3592,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                           </select>
                         </label>
                       </>}
-                    </> : <>
-                      <WeltPathDiagram spec={p.extrusion} />
-                      <small>{t('welt.pathHelp')}</small>
-                      <small>{t('welt.symmetryFace')}</small>
-                    </>}
+                    </> : null}
                   </> : <small>{t('extrusion.previewOnly')}</small>}
                 </>
               )}

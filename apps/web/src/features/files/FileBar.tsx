@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FileDown, FileInput, FolderOpen, Plus, RotateCcw, XCircle } from 'lucide-react'
+import { FileDown, FileInput, FileText, FolderOpen, Layers3, Plus, XCircle } from 'lucide-react'
 import {
   activeDocument,
   closeActiveDocument,
@@ -20,6 +20,20 @@ import { useCompatibility } from '../../Compat'
  * a folder; the dashboard's project history remains readable during migration.
  * Nothing is copied into the database until a file is actually opened.
  */
+/** The file name of a recent path, whichever separator the path uses. */
+function recentName(path: string) {
+  return path.split(/[\\/]/).filter(Boolean).pop() ?? path
+}
+
+/** The last two folders of a recent path; the full path is in the tooltip. */
+function recentFolder(path: string) {
+  const parts = path.split(/[\\/]/).filter(Boolean)
+  parts.pop()
+  const separator = path.includes('\\') ? '\\' : '/'
+  if (parts.length <= 2) return parts.join(separator)
+  return '…' + separator + parts.slice(-2).join(separator)
+}
+
 export function FileBar({
   notify,
   onChanged,
@@ -329,14 +343,20 @@ export function FileBar({
             {recent.map((row) => (
               <button
                 type="button"
+                className="file-recent-item"
                 key={row.kind + row.path}
+                title={row.path}
+                aria-label={t(row.kind === 'result' ? 'file.recentResult' : 'file.recentModel', { path: row.path })}
                 onClick={() => {
                   setPath(row.path)
                   setMode(row.kind)
                 }}
               >
-                <RotateCcw />
-                <span>{row.path}</span>
+                {row.kind === 'result' ? <FileText aria-hidden="true" /> : <Layers3 aria-hidden="true" />}
+                <span className="file-recent-text">
+                  <span className="file-recent-name">{recentName(row.path)}</span>
+                  <span className="file-recent-folder">{recentFolder(row.path)}</span>
+                </span>
               </button>
             ))}
           </div>

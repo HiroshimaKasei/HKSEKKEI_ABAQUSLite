@@ -2791,12 +2791,27 @@ button.destructive.solid:hover:not(:disabled) {
   gap: 6px;
   align-items: center;
 }
-.file-recent button {
-  max-width: 320px;
+.file-recent .file-recent-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  max-width: 260px;
+  min-width: 0;
+  min-height: 42px;
+  padding: 5px 10px;
+  text-align: left;
+}
+.file-recent-item > svg { flex: none; width: 16px; height: 16px; color: var(--color-primary); }
+.file-recent-text { display: grid; min-width: 0; line-height: 1.25; }
+.file-recent-name,
+.file-recent-folder {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.file-recent-name { font-weight: 650; }
+.file-recent-folder { font-size: var(--text-meta); font-weight: 400; color: var(--color-text-muted); }
 .model-file {
   max-width: 240px;
   overflow: hidden;
@@ -2960,28 +2975,6 @@ button.destructive.solid:hover:not(:disabled) {
 .odb-preview input[type="number"] { width: 5.5rem; }
 .odb-preview .control-row { flex-wrap: wrap; }
 
-.welt-path-diagram {
-  margin: 10px 0;
-  padding: 8px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 6px;
-}
-.welt-path-diagram figcaption { font-size: .82rem; font-weight: 600; }
-.welt-path-diagram svg { display: block; width: 100%; max-height: 180px; }
-.welt-path-diagram text { fill: currentColor; font-size: 11px; }
-/* Engineering figures stay on white paper in dark mode, like the drawing field. */
-:root[data-theme='dark'] .welt-path-diagram svg,
-:root[data-theme='dark'] .otr-dimension-guide svg {
-  background: var(--color-paper);
-  color: var(--color-paper-text);
-  border-radius: 6px;
-}
-:root[data-theme='dark'] .otr-dimension-guide svg text { stroke: var(--color-paper); }
-.welt-path-diagram circle { fill: #155b77; }
-.welt-path-diagram .diagram-guide { stroke: #155b77; stroke-width: 2.6; }
-.welt-path-diagram .diagram-reference { stroke: #74858b; stroke-dasharray: 4 3; }
-.welt-path-diagram .diagram-axis { stroke: #829198; }
-.welt-path-diagram .diagram-radius { stroke: #a75125; stroke-width: 1.4; }
 
 .rejected-drawing {
   display: grid;

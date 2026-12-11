@@ -7,9 +7,9 @@
 largest withdrawal reaction.
 
 **How it is modelled:** 2D plane stress, Abaqus/Standard implicit dynamics with nonlinear geometry,
-two steps. Two **retaining walls** (fixed rigid lines) stop the seal from moving sideways. During
-Insertion, the nodes you select are held (**insertion-only restraint**); during Withdrawal they are
-released, so only the walls and contact hold the seal. Metal inserts stay bonded inside the rubber.
+two steps. Two **retaining walls** (fixed rigid lines) lie across the seal opening, one each side of
+the panel's path. During Insertion, the nodes you select are held (**insertion-only restraint**); during
+Withdrawal they are released, so only the walls and contact hold the seal back as the panel is pulled out. Metal inserts stay bonded inside the rubber.
 
 **Practice drawing:** [`examples/manual/clip-channel-holding.dxf`](../../../examples/manual/clip-channel-holding.dxf),
 a clip channel with two lips and a 1 mm flange above the opening.
@@ -33,8 +33,10 @@ a clip channel with two lips and a 1 mm flange above the opening.
 
 ### Step 2: draw the retaining walls (Components)
 
-The walls represent the surfaces that stop the seal from spreading or lifting: for example the sides of
-the slot the clip sits in.
+The walls represent the surfaces that hold the seal back when the panel is pulled out, for example the
+edges of the opening the clip sits behind. Draw them **across the seal opening, one each side of the
+panel**, with a gap for the panel, as in the **How to draw: four clicks, then Apply** example in the pane. In the practice
+drawing that is just above the channel top: from (−5, 10.3) to (−0.9, 10.3) and from (0.9, 10.3) to (5, 10.3).
 
 1. In **Components → Retaining walls**, click **Draw two walls**.
 2. Click the **start** and **end** of wall 1 (clicks 1 and 2), then of wall 2 (clicks 3 and 4). Click;
@@ -46,7 +48,7 @@ the slot the clip sits in.
 ![Walls drawn (preview)](../images/en/h01-retaining-walls-preview.jpg)
 
 For exact positions, expand **Adjust exact coordinates (optional)** and type the start and end
-coordinates in mm (a vertical wall has the same start and end X). Apply again after editing.
+coordinates in mm (a horizontal wall has the same start and end Y). Apply again after editing.
 
 ![Walls applied](../images/en/h02-retaining-walls-applied.jpg)
 

@@ -294,7 +294,9 @@ test('2D holding force walk-through', async ({ page, request }) => {
   await stage(page, 'components')
   await page.getByRole('button', { name: T('holding.drawWalls'), exact: true }).click()
   const at = project(page)
-  for (const [x, y] of [[-4.4, -0.5], [-4.4, 10.5], [4.4, -0.5], [4.4, 10.5]]) {
+  // As in the in-app example: two walls across the channel opening, one each
+  // side of the flange path, holding the seal back during withdrawal.
+  for (const [x, y] of [[-5, 10.3], [-0.9, 10.3], [0.9, 10.3], [5, 10.3]]) {
     const point = await at(x, y)
     await page.mouse.click(point.x, point.y)
   }

@@ -2905,6 +2905,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       <label>
                         {t('materials.assignFromLibrary')}
                         <select
+                          data-testid="material-library-picker"
                           value={mixedMaterials ? 'mixed' : mat?.library_id ?? (mat ? 'retained:' + mat.id : '')}
                           disabled={!!locked || archivedModel || busy}
                           onChange={(event) => assignLibrary(event.target.value)}

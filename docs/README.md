@@ -5,6 +5,7 @@ Reviewed 11 December 2026 against source baseline 193b653 and the current docume
 | Reader or task | Document |
 |---|---|
 | Install, launch, configure and update | [Repository README](../README.md) |
+| Learn every simulation step by step (new engineers) | [Simulation manual](manual/README.md): [English](manual/en/README.md), [日本語](manual/ja/README.md) |
 | Operate the workbench in Japanese | [日本語ユーザーガイド](user-guide-ja.md) |
 | Operate the workbench in English | [English user guide](user-guide-en.md) |
 | Internal illustrated examples and current supplement | [Japanese PDF](manual/internal/simulation-guide-ja.pdf), [Word master](manual/internal/simulation-guide-ja.docx) |

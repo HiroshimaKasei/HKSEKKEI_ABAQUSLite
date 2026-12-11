@@ -197,6 +197,7 @@ solver job.
 | [AGENTS.md](AGENTS.md) | Repository conventions, entry points and regression commands for contributors |
 | [agent.md](agent.md) | Release verification and open items |
 | [社内用・解析操作手順書（PDF）](docs/manual/internal/simulation-guide-ja.pdf) · [編集用 Word 原本](docs/manual/internal/simulation-guide-ja.docx) | OTR の材料分割、固定節点、解析実行と結果確認。付録に APLR の例を収録 |
+| [Simulation manual](docs/manual/README.md) · [解析マニュアル](docs/manual/ja/README.md) | Step-by-step tutorials for every simulation, with practice drawings · 全解析の手順付き実習 |
 | [docs/user-guide-ja.md](docs/user-guide-ja.md) | 日本語ユーザーガイド |
 | [docs/user-guide-en.md](docs/user-guide-en.md) | English user guide |
 | [docs/architecture.md](docs/architecture.md) | Components, data flow, state ownership |

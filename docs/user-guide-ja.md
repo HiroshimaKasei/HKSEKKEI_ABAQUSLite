@@ -1,5 +1,7 @@
 # Abaqus QOL ユーザーガイド
 
+初めて使う場合は、手順付きの [解析マニュアル](manual/ja/README.md) から始めてください。このガイドは操作の詳細なリファレンスです。
+
 ## 解析の種類を選ぶ
 
 2026 年 12 月 11 日更新。[資料一覧](README.md) · [English](user-guide-en.md)

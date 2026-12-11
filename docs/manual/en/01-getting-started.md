@@ -1,0 +1,96 @@
+# 1. Getting started
+
+[Manual contents](README.md) · Next: [2. Materials](02-materials.md)
+
+## 1.1 Start Abaqus-Lite
+
+1. Double-click **`start-abaqus-qol.cmd`** in the Abaqus-Lite folder, or the **Abaqus-Lite** icon on
+   your desktop.
+2. The first start prepares Python and the browser bundle (Python 3.11+ and Node.js must be
+   installed). Later starts take a few seconds and reuse a running instance.
+3. Your browser opens the **Dashboard**. Everything runs on your PC: no login, and no model data
+   leaves the machine.
+
+If startup fails, the black launcher window stays open with the reason. Press a key to close it after
+reading. If it reports another copy running on the same port, close that copy from its own launcher
+window first.
+
+## 1.2 The welcome guide
+
+On the first start the **Welcome guide** opens. It has four steps:
+
+1. **Language**: Japanese is the default; choose English if you prefer. You can switch at any time
+   from the sidebar.
+2. **Abaqus solver**: checks that the Abaqus launcher (for example `abq2024.bat`) was found.
+3. **Your usual simulation**: sets the default type for **New model**.
+4. **Where files are kept**, with **Create shortcut** to put an Abaqus-Lite icon on your desktop.
+
+![The welcome guide](../images/en/g01-welcome-guide.jpg)
+
+Close it at any step. Reopen it later from **Welcome guide** at the bottom of the sidebar.
+
+## 1.3 Connect Abaqus (Settings)
+
+Open **Settings** in the sidebar.
+
+![Settings page](../images/en/g03-settings.jpg)
+
+| Section | What to set |
+|---|---|
+| **Abaqus solver** | The detected launcher is shown with how it was found. If nothing is found, click **Browse…** and pick your `abqXXXX.bat`, then **Check**. Set the **default CPU count** for new runs. An environment variable (`SIMPLIFY_ABAQUS_LAUNCHER` or `ABAQUS_QOL_LAUNCHER`) wins over this setting; the page tells you when one is active. |
+| **New-model defaults** | Default simulation type and default mesh sizes (2D, 3D profile, 3D lengthwise). Leave blank for the standard values. These apply to new empty models only. |
+| **Appearance** | **Light**, **Dark** or **Match system**. Drawings and engineering figures always stay on white. |
+| **Data and about** | Desktop shortcut, **Open data folder**, version, and **Check for updates at launch**. |
+
+You can prepare models and input decks without Abaqus. You need a working launcher and a licence
+only to **run** an analysis.
+
+## 1.4 The Dashboard
+
+![Dashboard](../images/en/g02-dashboard.jpg)
+
+- **File** card: choose the **simulation type**, then **New model**. **Open model…** opens an
+  `.aqmodel` file; **Open result…** opens an `.aqresult` file.
+- **File documents**: your models and result files, including unsaved drafts.
+- **Simulation runs**: every analysis with its live status and progress.
+- **Getting started**: a checklist (connect Abaqus, register materials, create a model, run, review
+  results) that ticks itself off as you go. **Hide Getting started** removes it.
+
+## 1.5 The Workspace screen
+
+When you open a model, the Workspace shows:
+
+| Area | What it is for |
+|---|---|
+| **Sidebar** (left) | Dashboard, Workspace, Materials and Settings; language, light/dark switch, welcome guide. It collapses to icons on busy screens; **Collapse sidebar** toggles it. |
+| **Model header** | Model name, dimension (2D/3D), simulation type, unit system, source drawing; save state, **Save**, **Save As…**, **Duplicate setup**. |
+| **Quick-action bar** | The next thing to do, with **Open this step**, then **Generate mesh → Prepare deck → Run Abaqus**. The highlighted button is next; a tick means done; hover a grey button to see what is missing. |
+| **Workflow** | The stages. A green tick means the stage is complete; an empty circle means something is missing (hover it); a warning triangle means it is usable but needs review (for example mesh-quality warnings). |
+| **Properties** | The settings for the selected stage or object. |
+| **Viewport** | The drawing, mesh or result. Wheel zooms, Shift + drag or middle drag pans, **F** or the frame button fits the view. **2D / 3D** switches the view. |
+| **Assembly tree** | Every component with its role. The pencil renames a component (the CAD identity is kept). |
+
+## 1.6 Saving and files
+
+- Every valid change **saves automatically** into the working model. The header shows
+  **Saved automatically**. Type a value and press Enter or leave the field to commit it; Escape restores
+  the saved value.
+- **Save** (Ctrl+S) writes a portable **`.aqmodel`** file. The first save asks for a folder and a name.
+  A model must be saved to a file before it can run.
+- Each completed analysis writes an **`.aqresult`** file **next to the `.aqmodel`**, named after the
+  model, run and time. Open it later from **Open result…**, even on another PC.
+- **Duplicate setup** branches into an independent model. A submitted run keeps the exact setup it ran
+  (open it from **Setup** on the run row); later edits never change it.
+
+## 1.7 Units and conventions you will see everywhere
+
+- Units are **N-mm-s-tonne**: lengths in mm, forces in N, stress and moduli in MPa (N/mm²), density in
+  tonne/mm³, time in s.
+- Drawings are read in their own declared units and converted to mm once. A drawing with no unit is read
+  as mm.
+- Angles in the 2D plane are measured from **+X**, positive counter-clockwise: 0° = +X, 90° = +Y,
+  −90° = downward.
+- The 2D models are **plane stress** with a **1 mm solver thickness**. Forces are reported for a
+  **reporting width W** (100 mm by default), or per mm if you choose.
+
+See [10. Reference](10-reference.md) for the full list.

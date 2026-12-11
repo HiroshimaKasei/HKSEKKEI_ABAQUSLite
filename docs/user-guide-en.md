@@ -1,5 +1,7 @@
 # Abaqus QOL user guide
 
+New to the software? Start with the step-by-step [simulation manual](manual/en/README.md). This guide is the complete operating reference.
+
 ## Choosing a workflow
 
 Updated 11 December 2026. [Documentation index](README.md) · [日本語](user-guide-ja.md)

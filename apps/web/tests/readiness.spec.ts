@@ -43,5 +43,5 @@ test('a drawing-backed revision reports the real next engineering step', async (
   expect(readiness.first_blocker.stage).toBe('mesh')
 
   await page.goto('/#workspace/' + revision.id)
-  await expect(page.getByTestId('next-action')).toContainText('no mesh')
+  await expect(page.getByTestId('next-action')).toContainText('Generate a mesh')
 })

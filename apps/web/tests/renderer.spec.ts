@@ -97,6 +97,8 @@ test('repeated display changes reuse or replace actors without leaking or mispic
     .getByRole('navigation', { name: 'Workflow' })
     .getByRole('button', { name: 'Materials' })
     .click()
+  // Region mode picks one region; Component mode would select the whole seal.
+  await page.getByLabel('Selection mode', { exact: true }).selectOption('face')
   const at = projector(twoD.bounds)
   const crown = await at(page, 0, 11.75)
   await page.mouse.click(crown.x, crown.y)

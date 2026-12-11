@@ -478,6 +478,7 @@ export const ja = {
 
   'components.select': '構成部品を選択してください',
   'components.boxSelect': '構成部品を矩形選択',
+  'components.boxSelectShort': '矩形選択',
   'mesh.generating': 'メッシュを生成しています…',
   'components.boxHint': 'Ctrl＋クリックで部品を選択・解除、Ctrl＋ドラッグで矩形内の選択を追加、Shift＋ドラッグでパンします。',
   'components.boxMode': '矩形選択の判定',

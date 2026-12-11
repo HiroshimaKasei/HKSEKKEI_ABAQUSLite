@@ -92,8 +92,9 @@ test('a pending edit marks the previous assessment stale instead of current', as
     'data-state',
     'stale',
   )
+  // The stale notice says the measurements wait for the save.
   await expect(page.getByTestId('assembly-stale')).toContainText(
-    'previous saved configuration',
+    'update after the model settings are saved',
   )
   // No measured number from the previous configuration is presented as current.
   await expect(page.getByTestId('assembly-door')).toHaveCount(0)

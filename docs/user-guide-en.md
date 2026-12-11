@@ -294,7 +294,7 @@ The workspace edits one model at a stable address. Its heading follows the saved
 Older workspace bookmarks open the current model. Diagnostics shows the filename used for each
 submission, and **Submitted setup** opens the exact inputs for that run.
 
-The Components stage opens with **Box select components** active in **Crossing** mode. Drag a box to select any component it touches. Choose **Fully enclosed** to select only components entirely inside the box. Both modes work in either drag direction. Ctrl-click a component in the viewport or assembly tree to add or remove it. Ctrl-drag adds the box hits to your current selection. These Ctrl gestures also work for mesh nodes in Mounting.
+The Components stage opens with **Box select** (tooltip: Box select components) active in **Crossing** mode. Drag a box to select any component it touches. Choose **Fully enclosed** to select only components entirely inside the box. Both modes work in either drag direction. Ctrl-click a component in the viewport or assembly tree to add or remove it. Ctrl-drag adds the box hits to your current selection. These Ctrl gestures also work for mesh nodes in Mounting.
 The assembly tree highlights the selected parts. Set **Engineering
 role** once in Properties to apply it to all of them. Shift-drag pans while the tool is active.
 For one component, edit **Component name** in Properties and press Enter or leave the field to save.

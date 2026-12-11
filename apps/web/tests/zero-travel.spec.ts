@@ -85,6 +85,8 @@ test('zero travel holds, drafts keep geometry, and the deck has true zeros', asy
 
   // Geometry is still selectable after the zero-travel save.
   await workflow.getByRole('button', { name: 'Materials' }).click()
+  // Region mode picks one region; Component mode would select the whole seal.
+  await page.getByLabel('Selection mode', { exact: true }).selectOption('face')
   const crown = await at(page, display.bounds, 0, 11.75)
   await page.mouse.click(crown.x, crown.y)
   await expect(

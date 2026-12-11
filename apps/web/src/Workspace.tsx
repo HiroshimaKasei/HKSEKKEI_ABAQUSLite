@@ -2278,6 +2278,10 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                 aria-pressed={geometryBoxActive}
                 className={geometryBoxActive ? 'active' : ''}
                 disabled={busy || cutArmed || invalidField}
+                // A short visible label keeps the toolbar on one row; the full
+                // name stays the accessible name and tooltip.
+                aria-label={t(stage === 'materials' && mode === 'face' ? 'materials.boxRegions' : 'components.boxSelect')}
+                title={t(stage === 'materials' && mode === 'face' ? 'materials.boxRegions' : 'components.boxSelect')}
                 onClick={() => {
                   if (geometryBoxActive) {
                     setBoxComponents(false)
@@ -2293,7 +2297,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                 }}
               >
                 <Scan />
-                {t(stage === 'materials' && mode === 'face' ? 'materials.boxRegions' : 'components.boxSelect')}
+                {t('components.boxSelectShort')}
               </button>
             )}
             {geometryBoxActive && (
@@ -2434,10 +2438,15 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
             </span>}
           </div>
           <div className="canvas-footer">
-            <span>
-              <MousePointer2 />
-              {geometryBoxActive ? t(materialPicking ? 'materials.boxHint' : 'components.boxHint') : profileView ? t('workspace.hint2d') : followability ? t('welt.guide') : dimension ? t('workspace.hint3d') : t('workspace.hint2d')}
-            </span>
+            {(() => {
+              // One line at every step, so the viewport never shifts when the
+              // hint changes length; the full hint is in the tooltip.
+              const hint = geometryBoxActive ? t(materialPicking ? 'materials.boxHint' : 'components.boxHint') : profileView ? t('workspace.hint2d') : followability ? t('welt.guide') : dimension ? t('workspace.hint3d') : t('workspace.hint2d')
+              return <span title={hint}>
+                <MousePointer2 />
+                <span className="canvas-hint">{hint}</span>
+              </span>
+            })()}
             <span>
               {t('workspace.selectionCounts', { regions: p.faces.length, edges: p.edges.length })}
             </span>

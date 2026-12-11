@@ -398,6 +398,13 @@ button.review-submit { background: var(--color-submit); }
   align-items: center;
   gap: 6px;
 }
+/* The empty spacer takes no gap of its own, so it never wraps alone onto a
+   second toolbar row and pushes the viewport down. */
+.canvas-toolbar > .spacer { margin-left: -10px; }
+.canvas-footer > span { min-width: 0; white-space: nowrap; }
+.canvas-footer > span:first-child { flex: 1 1 auto; }
+.canvas-footer > span:last-child { flex: none; }
+.canvas-footer .canvas-hint { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .canvas-footer svg,
 .statusbar svg {
   width: 14px;

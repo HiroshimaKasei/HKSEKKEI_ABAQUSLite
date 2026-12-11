@@ -118,7 +118,9 @@ test('roles missing: Components is editable, the last correction clears the badg
   await page.goto('/#workspace/' + revision.id)
   const workflow = page.getByRole('navigation', { name: 'Workflow' })
   await workflow.locator('[data-stage="components"]').click()
-  // The role selector is enabled while the stage is explicitly incomplete.
+  // Components opens with nothing selected; the role selector of a picked
+  // component is enabled while the stage is explicitly incomplete.
+  await page.locator('.tree').getByRole('button', { name: / · / }).first().click()
   await expect(page.getByLabel('Role')).toBeEnabled()
   await expect(workflow.locator('[data-stage="components"]')).toHaveAttribute(
     'data-state',

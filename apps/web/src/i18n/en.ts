@@ -476,6 +476,7 @@ export const en: Dictionary = {
 
   'components.select': 'Select a component',
   'components.boxSelect': 'Box select components',
+  'components.boxSelectShort': 'Box select',
   'mesh.generating': 'Generating the mesh…',
   'components.boxHint': 'Ctrl-click to add or remove a component. Ctrl-drag to add a box. Shift-drag to pan.',
   'components.boxMode': 'Box selection rule',

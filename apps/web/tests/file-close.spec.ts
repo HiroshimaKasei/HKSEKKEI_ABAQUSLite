@@ -24,6 +24,9 @@ async function openModel(page: Page, request: Page['request'], name: string) {
     await request.post('/api/projects', { data: { name, example: true } })
   ).json()
   await page.goto('/#workspace/' + revision.id)
+  // The tab records its open document once the workspace has loaded the
+  // model; leaving earlier would race that and find no document to return to.
+  await expect(page.locator('.workspace')).toHaveAttribute('data-setup-id', revision.id)
   return revision
 }
 

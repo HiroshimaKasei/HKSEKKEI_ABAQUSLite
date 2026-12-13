@@ -17,6 +17,7 @@ import { useTranslate } from '../../i18n'
 import type { TranslationKey } from '../../i18n'
 import { STAGE_ORDER, type StageId } from './stages'
 import type { StepStatus } from './workflowStates'
+import { findingVars } from './readiness'
 
 /** Labels follow `STAGE_ORDER`; the id is what routes and pickers use. */
 export const STAGE_ICONS: Record<StageId, typeof FileInput> = {
@@ -67,7 +68,7 @@ export function WorkflowNavigation({
         const label = t(nameKey)
         const current = stage === id
         const reason = status.code
-          ? t(('readiness.' + status.code) as TranslationKey)
+          ? t(('readiness.' + status.code) as TranslationKey, status.finding ? findingVars(status.finding, t) : undefined)
           : status.hint
             ? t(status.hint)
             : undefined

@@ -1,4 +1,4 @@
-import type { Readiness } from './readiness'
+import type { Readiness, ReadinessFinding } from './readiness'
 import type { StageId } from './stages'
 import { STAGE_ORDER } from './stages'
 import type { TranslationKey } from '../../i18n'
@@ -18,6 +18,8 @@ export interface StepStatus {
   hint?: TranslationKey
   /** Stable readiness code, if the server owns the reason. */
   code?: string
+  /** The finding behind `code`, whose parameters fill the message. */
+  finding?: ReadinessFinding
   /** Stable non-blocking warning code from the server. */
   warning?: string
 }
@@ -51,6 +53,10 @@ export function workflowStates(input: WorkflowInput): Record<StageId, StepStatus
     states[id] = {
       state: server.state,
       code: server.code,
+      finding: server.code
+        ? readiness.findings.find((item) => item.code === server.code && item.stage === id) ??
+          readiness.findings.find((item) => item.code === server.code)
+        : undefined,
       warning: server.warning,
       hint:
         server.state === 'blocked'

@@ -3426,7 +3426,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                         className="error-text"
                         data-testid={'step-plan-' + item.code}
                       >
-                        {t(('readiness.' + item.code) as TranslationKey)}
+                        {t(('readiness.' + item.code) as TranslationKey, { count: item.count })}
                       </p>
                     ))}
                   </div>

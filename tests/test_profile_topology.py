@@ -205,7 +205,14 @@ def test_readiness_reports_the_same_typed_code_as_the_writer(monkeypatch, tmp_pa
     assert document["stage"] == "components"
     codes = [(item["code"], item["stage"]) for item in findings]
     assert ("panel.branched_profile", "components") in codes
-    assert all(item["severity"] == "blocker" for item in findings)
+    # Every profile-topology finding blocks. The synthetic branch may also
+    # earn a non-blocking mesh-quality review, which is not part of this check.
+    topology = [item for item in findings if item["code"].startswith("panel.")]
+    assert topology and all(item["severity"] == "blocker" for item in topology)
+    assert all(
+        item["severity"] == "blocker" or item["code"] == "mesh.shape_review"
+        for item in findings
+    )
     # The writer raises the same typed rejection for the same mesh.
     with pytest.raises(deck.PreparationError) as error:
         deck.assembly_assessment(project, mesh)

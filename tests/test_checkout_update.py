@@ -103,7 +103,7 @@ def test_windows_launcher_executes_the_fetched_version(checkouts, tmp_path):
         port = str(probe.getsockname()[1])
     args = ["--no-browser", "--port", port]
     result = subprocess.run(
-        [os.environ["COMSPEC"], "/d", "/c", "start-abaqus-qol.cmd", "--update", *args],
+        [os.environ["COMSPEC"], "/d", "/c", ".\\start-abaqus-qol.cmd", "--update", *args],
         cwd=desktop, env={**os.environ, "SEAL_DATA": str(tmp_path / "userdata"), "PYTHONUTF8": "1"},
         capture_output=True, timeout=30,
     )

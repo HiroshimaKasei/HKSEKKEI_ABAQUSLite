@@ -55,8 +55,11 @@ def test_cmd_propagates_failure_and_keeps_double_click_readable(tmp_path):
     )
 
     def launch(*args):
+        # An explicit .\ path: with NoDefaultCurrentDirectoryInExePath set (as
+        # in some agent and hardened shells) cmd.exe does not search the
+        # current folder for a bare name. Explorer always passes a full path.
         return subprocess.run(
-            [os.environ["COMSPEC"], "/d", "/c", launcher_path.name, *args],
+            [os.environ["COMSPEC"], "/d", "/c", ".\\" + launcher_path.name, *args],
             cwd=tmp_path, input=b"\n", capture_output=True, timeout=20,
         )
 

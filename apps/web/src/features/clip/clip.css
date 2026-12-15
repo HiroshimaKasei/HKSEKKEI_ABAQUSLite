@@ -1,0 +1,117 @@
+.clip-setup {
+  display: grid;
+  gap: 12px;
+}
+
+.clip-intro {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.clip-section {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+.clip-section h4 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.clip-vector {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 6px 8px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+}
+
+.clip-vector legend {
+  padding: 0 4px;
+  font-size: 0.85rem;
+}
+
+.clip-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 6px 10px;
+}
+
+.clip-tool-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px;
+}
+
+.clip-setup button.armed,
+.clip-rows li.armed {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.clip-file {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  word-break: break-all;
+}
+
+.clip-file span,
+.clip-hole,
+.clip-empty {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.clip-issue {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-danger);
+}
+
+.clip-rows {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clip-rows li {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--color-surface-muted);
+}
+
+.clip-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.clip-spin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+.clip-spin span {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.clip-spin button {
+  min-width: 46px;
+  padding: 2px 6px;
+}

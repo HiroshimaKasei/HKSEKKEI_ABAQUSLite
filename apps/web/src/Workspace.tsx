@@ -91,6 +91,7 @@ import { freshCard, materialIssues } from './features/materials/MaterialEditor'
 import { meshQuality, type MeshFile } from './features/mesh/meshQuality'
 import { WeltPathDiagram } from './features/workspace/WeltPathDiagram'
 import { OtrDimensionGuide } from './features/workspace/OtrDimensionGuide'
+import { ClipSetup, applyClipPick, clipView, holeNear, type ClipTool } from './features/clip/ClipSetup'
 import { ExplainField } from './features/explainers/SetupExplainer'
 import { CompressionExplainer, HoldingExplainer } from './features/explainers/MotionExplainers'
 import { MeshReview } from './features/mesh/MeshReview'
@@ -272,7 +273,12 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
   })
   const holding = p.analysis.mode === 'holding_force'
   const otr = p.formulation === 'otr_followability'
-  const followability = otr || p.formulation === 'welt_followability'
+  const clipMode = p.formulation === 'clip_followability'
+  const followability = otr || clipMode || p.formulation === 'welt_followability'
+  // The 3D preview follows every typed placement, so it is redrawn like OTR.
+  const liveDisplay = otr || clipMode
+  const [clipTool, setClipTool] = useState<ClipTool | null>(null)
+  const [clipStandoff, setClipStandoff] = useState(10)
   const [profileMeshView, setProfileMeshView] = useState(false)
   const editingProfile = followability && (stage === 'components' || stage === 'materials')
   const profileView = editingProfile || (followability && stage === 'mesh' && profileMeshView)
@@ -662,10 +668,10 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
   // A background save can return a fresh object with the same settings. Compare
   // OTR display requests by content so it cannot trigger a second redraw.
   const displayBody = useMemo(() => {
-    if (!otr) return p
+    if (!liveDisplay) return p
     return previewExtrusion === p.extrusion ? serializedProject : JSON.stringify({ ...p, extrusion: previewExtrusion })
-  }, [p, otr, previewExtrusion, serializedProject])
-  const displayOwner = otr ? [rev.project, rev.source_id ?? p.source.kind, profileView].join('|') : rev.id
+  }, [p, liveDisplay, previewExtrusion, serializedProject])
+  const displayOwner = liveDisplay ? [rev.project, rev.source_id ?? p.source.kind, profileView].join('|') : rev.id
   const displayUrl = profileView ? '/api/display?section=true' :
     showOtrPoses && showWallStart ? '/api/display?wall_start=true' : '/api/display'
   const displayedRevision = useRef<string | null>(null)
@@ -676,7 +682,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
       .then((next) => {
         if (ac.signal.aborted) return
         displayedRevision.current = displayOwner
-        setDisplay(otr ? { ...next, drawingView: displayOwner } : next)
+        setDisplay(liveDisplay ? { ...next, drawingView: displayOwner } : next)
       })
       .catch((e) => {
         if (ac.signal.aborted) return
@@ -684,17 +690,17 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
         // Only a failure before this revision rendered anything is a real
         // empty scene worth reporting.
         if (displayedRevision.current === displayOwner) {
-          if (otr) problem(e)
+          if (liveDisplay) problem(e)
           return
         }
         setDisplay(null)
         problem(e)
       })
     // Coalesce rapid typing and cancel any response for a superseded value.
-    const timer = otr ? window.setTimeout(draw, 90) : undefined
-    if (!otr) void draw()
+    const timer = liveDisplay ? window.setTimeout(draw, 90) : undefined
+    if (!liveDisplay) void draw()
     return () => { window.clearTimeout(timer); ac.abort() }
-  }, [displayBody, displayOwner, displayUrl, otr, problem])
+  }, [displayBody, displayOwner, displayUrl, liveDisplay, problem])
   const active = anyActive([...meshJobs, ...deckJobs, ...related])
   useEffect(() => {
     let live = true
@@ -1982,7 +1988,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
               <Axis3D />
               {p.dimension}
             </span>
-            <span>{otr ? t('otr.name') : followability ? t('welt.name') : dimension ? t('workspace.extrusionPreview') : t('workspace.planeStress')}</span>
+            <span>{clipMode ? t('clip.name') : otr ? t('otr.name') : followability ? t('welt.name') : dimension ? t('workspace.extrusionPreview') : t('workspace.planeStress')}</span>
             <i />
             N–mm–s–tonne
             <i />
@@ -2349,9 +2355,29 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
               dimension={viewDimension}
               display={display}
               drawingView={display?.drawingView}
-              mode={mode}
+              mode={clipTool && !profileView ? 'face' : mode}
+              pickEntities={clipTool && clipTool.kind !== 'add' && !profileView
+                ? clipTool.kind === 'hole' ? ['clip-panel', 'clip-holes'] : ['clip-panel'] : undefined}
               selection={pick}
               onSelect={(hit, multi) => {
+                if (clipTool && !profileView) {
+                  // An armed clip tool consumes the click: a hole on the panel,
+                  // the seal's position on the panel, or a new clip on the seal.
+                  const point = hit?.point
+                  const view = clipView(display)
+                  // Try the pick on a copy first: edit() applies its updater later.
+                  if (point && applyClipPick(structuredClone(p), clipTool, hit?.entity, point, view, clipStandoff, hit?.normal)) {
+                    edit(n => { applyClipPick(n, clipTool, hit?.entity, point, view, clipStandoff, hit?.normal) })
+                    if (clipTool.kind !== 'add') setClipTool(null)
+                    if (clipTool.kind === 'hole') {
+                      const hole = holeNear(view, point, hit?.entity)
+                      message(hole ? t('clip.boundMessage', { id: hole.id }) : t('clip.freeMessage'))
+                    }
+                    return
+                  }
+                  message(t(clipTool.kind === 'add' ? 'clip.clickSeal' : 'clip.clickPanel'))
+                  return
+                }
                 if (materialPicking && (mode === 'face' || mode === 'component')) {
                   const id = mode === 'face' ? hit?.source ?? hit?.entity ?? hit?.id : hit?.id
                   selectMaterialRegions(mode, id ? [id] : [], multi ? 'toggle' : 'replace')
@@ -2433,15 +2459,15 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
               </span>
             ))}
             {!profileView && <span>
-              <b style={{ background: followability ? '#235ad7' : '#50616e' }} />
-              {t(followability ? 'welt.guide' : 'workspace.rigidPanel')}
+              <b style={{ background: clipMode ? '#80949b' : followability ? '#235ad7' : '#50616e' }} />
+              {t(clipMode ? 'clip.legendPanel' : followability ? 'welt.guide' : 'workspace.rigidPanel')}
             </span>}
           </div>
           <div className="canvas-footer">
             {(() => {
               // One line at every step, so the viewport never shifts when the
               // hint changes length; the full hint is in the tooltip.
-              const hint = geometryBoxActive ? t(materialPicking ? 'materials.boxHint' : 'components.boxHint') : profileView ? t('workspace.hint2d') : followability ? t('welt.guide') : dimension ? t('workspace.hint3d') : t('workspace.hint2d')
+              const hint = geometryBoxActive ? t(materialPicking ? 'materials.boxHint' : 'components.boxHint') : profileView ? t('workspace.hint2d') : clipMode ? t(clipTool ? (clipTool.kind === 'add' ? 'clip.clickSeal' : 'clip.clickPanel') : 'clip.hint') : followability ? t('welt.guide') : dimension ? t('workspace.hint3d') : t('workspace.hint2d')
               return <span title={hint}>
                 <MousePointer2 />
                 <span className="canvas-hint">{hint}</span>
@@ -3488,9 +3514,9 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
               )}
               {dimension && (followability ? stage === 'mesh' || stage === 'import' : stage !== 'results') && (
                 <>
-                  <h3>{t(otr ? 'otr.setup' : 'extrusion.title')}</h3>
+                  <h3>{t(clipMode ? 'clip.setup' : otr ? 'otr.setup' : 'extrusion.title')}</h3>
                   {otr && <OtrDimensionGuide view="baseline" spec={previewExtrusion} />}
-                  {followability && !otr && <WeltPathDiagram spec={previewExtrusion} />}
+                  {followability && !otr && !clipMode && <WeltPathDiagram spec={previewExtrusion} />}
                   <ExplainField part="length"><NumberInput
                     label={t('extrusion.length')}
                     unit="mm"
@@ -3535,7 +3561,11 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       })
                     }
                   />}
-                  {followability ? <>
+                  {clipMode ? <ClipSetup p={p} edit={edit} display={display}
+                    disabled={!!locked || !!archivedModel}
+                    tool={clipTool} setTool={setClipTool}
+                    standoff={clipStandoff} setStandoff={setClipStandoff}
+                    notify={message} /> : followability ? <>
                     <ExplainField part="radius"><NumberInput label={t(otr ? 'otr.radius' : 'welt.radius')} unit="mm" min={0.001} value={p.extrusion.radius}
                       onPreview={previewNumber('radius')}
                       onChange={v => edit(n => { n.extrusion.radius = v })} /></ExplainField>
@@ -3783,7 +3813,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                           [t('review.meshNodes'), meshFile?.nodes.length ?? '—'],
                           [t('review.meshElements'), meshFile?.elements.length ?? '—'],
                           [
-                            otr ? t('otr.bondNodes') : followability ? t('welt.baseNodes') : t('review.fixedNodes'),
+                            clipMode ? t('clip.driveNodes') : otr ? t('otr.bondNodes') : followability ? t('welt.baseNodes') : t('review.fixedNodes'),
                             fixture ? fixture.count : t('hint.fixtureRequired'),
                           ],
                         ]}
@@ -3805,7 +3835,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                   <h3>{t('review.archivedMesh')}</h3>
                   {archived.mesh ? (
                     <Facts
-                      rows={[[otr ? t('otr.bondNodes') : followability ? t('welt.baseNodes') : t('review.fixedNodes'), archivedFixture?.length ?? 0]]}
+                      rows={[[clipMode ? t('clip.driveNodes') : otr ? t('otr.bondNodes') : followability ? t('welt.baseNodes') : t('review.fixedNodes'), archivedFixture?.length ?? 0]]}
                     />
                   ) : (
                     <p className="error-text" data-testid="archive-mesh-error">

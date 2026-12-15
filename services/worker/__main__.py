@@ -216,6 +216,9 @@ def perform(row, owner):
             imported.extrusion = setup.extrusion.model_copy(deep=True)
             if setup.is_otr:
                 imported.extrusion.otr.bond_edges = []
+            if setup.is_clip:
+                # Section edge IDs belong to the replaced drawing.
+                imported.extrusion.clip.mount_edges = []
             if setup.is_followability and len(imported.components) == 1 and imported.material_regions:
                 imported.components[0].role = "seal"
             imported.analysis = setup.analysis
@@ -226,10 +229,17 @@ def perform(row, owner):
             imported.mesh.resample = setup.mesh.resample
             fields.update(solver="Succeeded", extraction="Succeeded", phase="Drawing imported")
         elif row["mode"] == "MESH":
-            mesh = engineering.generate_mesh(setup)
+            panel_triangles = None
+            if setup.is_clip and setup.extrusion.clip.panel is not None:
+                from services import panels
+                panel_triangles = panels.triangles(setup.extrusion.clip.panel.digest)
+            mesh = engineering.generate_mesh(setup, panel_triangles)
             (directory / "mesh.json").write_text(store.encoded(mesh), encoding="utf-8")
             mesh_digest = store.digest(directory / "mesh.json")
-            if setup.is_followability:
+            if setup.is_clip:
+                from integrations.abaqus.clip import fixture_labels as clip_fixture
+                derived_base = clip_fixture(mesh)
+            elif setup.is_followability:
                 from integrations.abaqus.welt import fixture_labels as welt_fixture
                 derived_base = welt_fixture(mesh)
             compat = engineering.mesh_compat(setup)
@@ -295,7 +305,7 @@ def perform(row, owner):
             if row["mesh_digest"] and store.digest(directory / "mesh.json") != row["mesh_digest"]:
                 raise ValueError("Mesh digest differs from the reviewed deck.")
             store.update(
-                jid, owner, solver="Running", phase="OTR followability" if setup.is_otr else "Welt followability" if setup.is_welt else "Panel closing", manifest=manifest(directory)
+                jid, owner, solver="Running", phase="Clip followability" if setup.is_clip else "OTR followability" if setup.is_otr else "Welt followability" if setup.is_welt else "Panel closing", manifest=manifest(directory)
             )
             if row["mode"] == "DEMO":
                 log(directory, "DEMO — synthetic results, not an Abaqus analysis.")

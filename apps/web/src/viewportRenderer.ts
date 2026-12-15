@@ -460,8 +460,16 @@ export class ViewportRenderer {
         : 'false'
     this.host.dataset.camera = this.cameraSignature()
   }
-  pick(mode: SelectionMode, x: number, y: number) {
-    return pickAt(this.projected, mode, x, y)
+  pick(mode: SelectionMode, x: number, y: number, entities?: string[]) {
+    const scene = entities ? this.projected.filter(({ surface }) => entities.includes(surface.cad?.entity ?? '')) : this.projected
+    const hit = pickAt(scene, mode, x, y)
+    // A smaller screen depth is nearer, so a normal facing the viewer has a
+    // negative depth component.
+    if (hit?.normal && this.axes.length === 3) {
+      const depth = hit.normal.reduce((sum, v, axis) => sum + v * (this.axes[axis]?.[2] ?? 0), 0)
+      if (depth > 0) hit.normal = hit.normal.map(v => -v)
+    }
+    return hit
   }
   geometryInBox(x0: number, y0: number, x1: number, y1: number, kind: 'component' | 'face', mode: ComponentBoxMode = 'crossing') {
     return geometryInBox(this.projected, x0, y0, x1, y1, mode, kind)

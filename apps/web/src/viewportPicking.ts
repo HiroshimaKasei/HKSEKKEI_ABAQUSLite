@@ -26,12 +26,23 @@ function triangleDepth(
   b: ScreenPoint,
   c: ScreenPoint
 ) {
+  const weights = triangleWeights(x, y, a, b, c)
+  return weights ? a[2] * weights[0] + b[2] * weights[1] + c[2] * weights[2] : null
+}
+
+function triangleWeights(
+  x: number,
+  y: number,
+  a: ScreenPoint,
+  b: ScreenPoint,
+  c: ScreenPoint
+): [number, number, number] | null {
   const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
   if (Math.abs(d) < 1e-10) return null
   const u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d
   const v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d
   const w = 1 - u - v
-  return Math.min(u, v, w) >= -1e-8 ? a[2] * u + b[2] * v + c[2] * w : null
+  return Math.min(u, v, w) >= -1e-8 ? [u, v, w] : null
 }
 
 interface ScreenBox { left: number; right: number; top: number; bottom: number }
@@ -123,6 +134,14 @@ function selection(
 }
 
 /** All distances are CSS pixels; projection includes device pixel ratio. */
+function faceNormal([a, b, c]: number[][]): number[] | undefined {
+  const u = [0, 1, 2].map(k => (b[k] ?? 0) - (a[k] ?? 0))
+  const v = [0, 1, 2].map(k => (c[k] ?? 0) - (a[k] ?? 0))
+  const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+  const size = Math.hypot(...n)
+  return size > 0 ? n.map(x => x / size) : undefined
+}
+
 export function pickAt(
   scene: Projected[],
   mode: SelectionMode,
@@ -136,7 +155,9 @@ export function pickAt(
     distance: number,
     depth: number,
     s: Surface,
-    index: number
+    index: number,
+    point?: number[],
+    normal?: number[]
   ) => {
     if (
       distance > bestDistance ||
@@ -145,7 +166,7 @@ export function pickAt(
       return
     const candidate = selection(s, index, mode)
     if (candidate) {
-      result = candidate
+      result = point ? { ...candidate, point, ...(normal ? { normal } : {}) } : candidate
       bestDepth = depth
       bestDistance = distance
     }
@@ -176,15 +197,16 @@ export function pickAt(
         }
       } else {
         for (let k = 2; k < cell.length; k++) {
-          const depth = triangleDepth(
-            x,
-            y,
-            points[cell[0]],
-            points[cell[k - 1]],
-            points[cell[k]]
-          )
-          if (depth !== null) {
-            consider(0, depth, s, i)
+          const a = points[cell[0]], b = points[cell[k - 1]], c = points[cell[k]]
+          const weights = triangleWeights(x, y, a, b, c)
+          if (weights !== null) {
+            const depth = a[2] * weights[0] + b[2] * weights[1] + c[2] * weights[2]
+            // The model-space point under the pointer, for placement tools.
+            const corners = [s.points[cell[0]], s.points[cell[k - 1]], s.points[cell[k]]]
+            const point = corners.every(Boolean)
+              ? [0, 1, 2].map(axis => corners.reduce((sum, corner, j) => sum + (corner[axis] ?? 0) * weights[j], 0))
+              : undefined
+            consider(0, depth, s, i, point, point && faceNormal(corners as number[][]))
             break
           }
         }

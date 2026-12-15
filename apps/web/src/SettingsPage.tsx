@@ -27,6 +27,7 @@ export const SIMULATIONS: { id: SimulationKind; label: TranslationKey; hint: Tra
   { id: 'holding_force', label: 'holding.name', hint: 'onboarding.flow.holding' },
   { id: 'welt_followability', label: 'welt.name', hint: 'onboarding.flow.welt' },
   { id: 'otr_followability', label: 'otr.name', hint: 'onboarding.flow.otr' },
+  { id: 'clip_followability', label: 'clip.name', hint: 'onboarding.flow.clip' },
 ]
 
 /** Built-in starting values used when a default is left blank. */

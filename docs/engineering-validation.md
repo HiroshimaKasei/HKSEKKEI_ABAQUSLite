@@ -6,6 +6,47 @@ Documentation review: 11 December 2026, source baseline 193b653. This refresh ad
 
 The latest multipartition entries establish workflow/mesh/deck preparation, including shared nodes; they do not establish a solved three-material NONAME_3 model. The supplied holding recovery establishes completion and extraction for one unchanged-mesh time-resolution correction. Earlier 2024 and later 2026 cases are separate installed-runtime evidence, not a blanket certification of every solver version or formulation. Consult the [current handoff](../agent.md) for outstanding work and the [documentation index](README.md) for operating guides.
 
+## Clip followability: 5R45 rerun with C3D8R clips · 15 December 2026
+
+**Change.** The app now writes the clip plates as C3D8R (reduced integration, default hourglass control), as the supplied deck does. The 5R45 case was rebuilt through the API with the same inputs as the 14 December entry; the new deck differs from the earlier one only in the clip `*Element, type=` line. Files stay in the local scratchpad.
+
+**Solver execution.** Abaqus 2026 Standard, 8 CPUs: completed successfully in 134 increments (21 with cutbacks), 2,522 s wall clock, 51 output frames. Excessive-distortion warnings occurred in several attempts. The largest, 264 integration points, came in an attempt at increment 109 that was cut back after "displacement increment for contact is too big". The C3D8 run's largest was 37 points.
+
+**Extraction.** The app's extractor exited 0. results.json is 3D, solver outcome Succeeded, availability complete, with instances CLIPS-1, PANEL-1 and WS-1. It wrote 51 frame files and history.csv with the four clips' start, hole and travel; the travel matches the supplied BCs.
+
+**Comparison with the supplied ODB** (same extraction as before):
+
+| Quantity | Supplied model | App, C3D8 clips | App, C3D8R clips |
+|---|---|---|---|
+| max U magnitude at t = 0.5 | 17.33 mm | 13.55 mm | 13.54 mm |
+| max U magnitude at t = 1.0 | 27.34 mm | 26.66 mm | 26.76 mm |
+| peak CPRESS at t = 1.0 | 21.06 MPa | 484.21 MPa | 10.55 MPa |
+| nodes above 30 MPa | 0 | 13 | 0 |
+
+The peak still sits at the same clip-2 corner node as in the supplied model. The clip element type caused the 484 MPa peak: with fully integrated C3D8 clips, the stiff 4-element plate corner pressed into the rigid facets. With C3D8R the peak is the same order as the supplied model's, about half its value. The final displacement agrees within 2.2%. The mid-step displacement (13.5 vs 17.3 mm) is still unexplained; remaining differences are the wedge elements in the seal mesh, the panel's triangular facets, and the denser seal mesh (41,800 vs 17,328 nodes). Not done: mesh, increment or facet-size sensitivity, or correlation with a physical test.
+
+## Clip followability: 5R45 hood front · 14 December 2026
+
+**Source.** The supplied 5R45_HOODFR_1 input and ODB (Abaqus/CAE 2026; hood seal E27H hyperfoam, 150 mm straight extrusion, 4 steel clips tied to the seal, rigid R3D4 panel, one `*Dynamic` step, μ = 0.7). Inputs, decks and ODBs stay local in the session scratchpad; none are in Git. Units N-mm-s-tonne.
+
+**Reconstruction through the app.** A script converted the supplied part into the app's inputs: the layer-0 section (169 quads) as a DXF with the tied face as one straight edge across the origin, the panel instance (translated −15 mm in Z) as a 260-triangle STL, the seal placement (rotate 90.0055°, −2.9998°, 11.2930°; reproduction error 1.7e-13 mm on the first layer), clip stations 20/60/110/140 mm at offset 0.466 mm, and each hole = clip node 2 + its supplied displacement. The model was then created, imported, meshed and written through the normal API and worker. The derived drive vectors match the supplied BCs to within 1e-4 mm (for example CLIP-4: 21.6202, 9.1608, −1.5596 mm).
+
+**Deck.** Section size 2 mm, lengthwise 2 mm: 41,800 nodes, 32,775 C3D8R and 9,150 C3D6 seal elements, 4 × 4 C3D8 clip elements, 260 R3D3 panel facets; initial seal-to-panel clearance 3.48 mm. The supplied model used 17,328 nodes, all C3D8R, C3D8R clips and R3D4 panel facets.
+
+**Solver execution.** Abaqus 2026 Standard, 8 CPUs, local licensed run: completed successfully in 150 increments (25 with cutbacks; increments fell to ~4e-5 near t = 1 with excessive-distortion warnings at up to 37 integration points), 2,950 s wall clock, 51 output frames.
+
+**Extraction.** The app's extractor (Abaqus Python) produced results.json (3D, solver outcome Succeeded, availability complete; instances WS-1, CLIPS-1, PANEL-1), 51 frame files and history.csv with each clip's start, hole and travel. The browser results view was not opened on this result.
+
+**Comparison with the supplied ODB** (seal instance, nodal U magnitude; contact pressure from general contact):
+
+| Quantity | Supplied model | App model |
+|---|---|---|
+| max U magnitude at t = 0.5 | 17.33 mm | 13.55 mm |
+| max U magnitude at t = 1.0 | 27.34 mm | 26.66 mm |
+| peak CPRESS at t = 1.0 | 21.06 MPa (clip 2 corner) | 484.21 MPa (clip 2 corner) |
+
+The final deformed displacement agrees within 2.5%. The mid-step difference and the contact pressure peak are not resolved. Both peaks lie on the same clip-2 corner against the panel; candidate causes are the clip element (C3D8 full integration here, C3D8R in the supplied deck), seal wedges from the free section mesh, and triangulated panel facets. This is a solver-execution and extraction record with one coarse comparison: no mesh, increment or facet-size sensitivity study and no physical test correlation were done.
+
 ## Multipartition preparation in compression and followability · 11 December 2026
 
 Three synthetic browser cases exercise the shared Materials region selector in compression, Welt followability and OTR followability. The imported profile has adjacent sponge/rubber regions, an enclosed metal insert and a distinct empty cavity. Each case verifies the exact material assignments, a successful API/worker mesh and deck, three material sections, shared interface nodes and persisted assignments after reload. Both swept cases verify shared nodes at every longitudinal station and C3D elements. Clearing the metal assignment changes mesh identity; regeneration excludes both the cleared insert and the original cavity. No production geometry or original simulation artifact is changed.

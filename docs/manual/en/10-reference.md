@@ -1,6 +1,6 @@
 # 10. Reference
 
-[Manual contents](README.md) · Previous: [9. Troubleshooting](09-troubleshooting.md)
+[Manual contents](README.md) · Previous: [9. Troubleshooting](09-troubleshooting.md) · Next: [11. Clip followability](11-clip-followability.md)
 
 ## 10.1 Units
 

@@ -290,7 +290,7 @@ def face_polygon(face, curves):
     return orient(poly, sign=1)
 
 
-def display(project, *, section=False, wall_start=False):
+def display(project, *, section=False, wall_start=False, panel=None, holes=None):
     samples = sample_edges(project)
     faces_by_edge = defaultdict(list)
     primitives = []
@@ -399,6 +399,11 @@ def display(project, *, section=False, wall_start=False):
             path = []
         if path:
             add("welt-guide", project.components[0].id, "edge", path, [list(range(len(path)))])
+    clip_view = None
+    if project.is_clip and project.extrusion.clip is not None and primitives:
+        from . import clip as clipgeo
+
+        clip_view = clipgeo.display(project, primitives, add, panel=panel, holes=holes, include_panel=length != 0)
     points = [point for obj in primitives for point in obj["points"]]
     bounds = (
         [
@@ -412,4 +417,5 @@ def display(project, *, section=False, wall_start=False):
     return dict(
         primitives=primitives, bounds=bounds, solids=[s.model_dump() for s in project.solids],
         **({"wall_start_distance": wall_start_distance} if wall_start_distance is not None else {}),
+        **({"clip": clip_view} if clip_view is not None else {}),
     )

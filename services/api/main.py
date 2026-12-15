@@ -22,6 +22,7 @@ from services import (
     activity,
     documents,
     material_library,
+    panels,
     portable_files,
     progress as progress_rules,
     readiness,
@@ -218,7 +219,8 @@ async def local_writes(request: Request, call_next):
                 409,
             )
         length = request.headers.get("content-length", "")
-        if not length.isdigit() or int(length) > MAX_DRAWING + 1024 * 1024:
+        limit = panels.MAX_PANEL if request.url.path == "/api/panels" else MAX_DRAWING
+        if not length.isdigit() or int(length) > limit + 1024 * 1024:
             return JSONResponse(
                 {"detail": "Request exceeds the local upload limit or lacks a length."}, 413
             )
@@ -1044,11 +1046,15 @@ def create(body: NewProject):
         setup = engineering.synthetic(body.name)
     else:
         setup = engineering.empty(body.name)
-    if body.simulation in ("welt_followability", "otr_followability"):
+    if body.simulation in ("welt_followability", "otr_followability", "clip_followability"):
         if body.example:
             raise ValueError("Import a weatherstrip section for followability.")
         setup.dimension, setup.formulation = "3D", body.simulation
-        setup.analysis.mode, setup.analysis.template = body.simulation, "static_" + body.simulation
+        setup.analysis.mode = body.simulation
+        setup.analysis.template = (
+            "dynamic_clip_followability" if body.simulation == "clip_followability"
+            else "static_" + body.simulation
+        )
         setup.analysis.outputs = ["U", "RF", "S"]
         setup.extrusion.length = 100
         setup.extrusion.subdivisions = 24
@@ -1065,6 +1071,13 @@ def create(body: NewProject):
             )
             setup.extrusion.radius = 30
             setup.extrusion.subdivisions = 20
+        if setup.is_clip:
+            from packages.engineering.model import ClipFollowability
+            # The supplied hood seal: 150 mm long, 2 mm slices, four clips.
+            setup.extrusion.clip = ClipFollowability()
+            setup.extrusion.length = 150
+            setup.extrusion.axial_size = 2.0
+            setup.analysis.outputs = ["U", "RF", "S", "LE", "CSTRESS"]
     elif body.simulation == "holding_force":
         setup.analysis.mode = "holding_force"
         setup.motion.angle = 0
@@ -1076,7 +1089,7 @@ def create(body: NewProject):
     # empty model only. Public examples keep their documented values.
     if not body.example:
         defaults = settings_store.load().defaults
-        if body.simulation in ("welt_followability", "otr_followability"):
+        if body.simulation in ("welt_followability", "otr_followability", "clip_followability"):
             if defaults.mesh_size_3d is not None:
                 setup.mesh.size = defaults.mesh_size_3d
             if defaults.axial_size_3d is not None:
@@ -1300,7 +1313,31 @@ def original_drawing(rid: UUID):
 
 @app.post("/api/display")
 def display(body: Project, section: bool = False, wall_start: bool = False):
-    return engineering.display(body, section=section, wall_start=wall_start)
+    panel = holes = None
+    if body.is_clip and body.extrusion.clip and body.extrusion.clip.panel and not section:
+        try:
+            panel = panels.preview(body.extrusion.clip.panel.digest, body.extrusion.clip.facet_size)
+            holes = panels.holes(body.extrusion.clip.panel.digest)
+        except KeyError:
+            panel = holes = None
+    return engineering.display(body, section=section, wall_start=wall_start, panel=panel, holes=holes)
+
+
+@app.post("/api/panels")
+def import_panel(file: UploadFile = File(...)):
+    """Store an STL/STEP panel surface; the setup then refers to its digest."""
+    return panels.save_upload(file.filename, file.file)
+
+
+@app.get("/api/panels/{digest}")
+def panel_summary(digest: str):
+    return panels.summary(digest)
+
+
+@app.get("/api/panels/{digest}/holes")
+def panel_holes(digest: str):
+    """Hole features found in the stored panel file (panel file coordinates)."""
+    return panels.holes(digest)
 
 
 @app.post("/api/meshes", response_model=Job)
@@ -1357,6 +1394,8 @@ def save_fixture(jid: UUID, body: Fixture):
         raise store.Conflict("Generate the mesh before reviewing its fixed nodes.")
     mesh = mesh_artifact(jid)
     labels = engineering.fixture.normalize(body.labels, mesh)
+    if mesh.get("clip"):
+        raise ValueError("The clip followability fixture is the driven clip nodes.")
     if mesh.get("otr") and {f"WS-1:{n}" for n in mesh["otr"]["base"]} != set(labels):
         raise ValueError("The OTR fixture is derived from the selected bonded footprint.")
     if mesh.get("welt") and {f"WS-1:{n}" for n in mesh["welt"]["base"]} != set(labels):
@@ -1493,7 +1532,12 @@ def submit(body: Submit):
                 "reusing the earlier request."
             )
         return prior
-    if setup.is_followability:
+    if setup.is_clip:
+        from integrations.abaqus.clip import deck_issue as clip_deck_issue
+
+        if clip_deck_issue(store.job_dir(str(body.deck))):
+            raise store.Conflict("Prepare a new clip followability input deck before submitting.")
+    elif setup.is_followability:
         from integrations.abaqus.welt import deck_issue
 
         issue = deck_issue(store.job_dir(str(body.deck)), setup.formulation)

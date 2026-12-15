@@ -641,7 +641,15 @@ def finish(directory, result, availability=None, require_frames=False):
         header.append("role")
     with tmp.open("w", encoding="utf-8-sig", newline="") as f:
         writer = csv.writer(f)
-        if result.get("otr"):
+        if result.get("clip"):
+            writer.writerow(["clip", "start_x_mm", "start_y_mm", "start_z_mm", "hole_x_mm", "hole_y_mm",
+                             "hole_z_mm", "u1_mm", "u2_mm", "u3_mm"])
+            for item in result["clip"].get("clips") or []:
+                start = item.get("start") or [None] * 3
+                target = item.get("target") or [None] * 3
+                shift = item.get("displacement") or [None] * 3
+                writer.writerow([item.get("name"), *start, *target, *shift])
+        elif result.get("otr"):
             writer.writerow(["step", "total_time_s", "station_mm", "peak_above_target_floor_mm", "projected_target_wall_gap_mm"])
             for entry in result["otr"]["measurements"]:
                 writer.writerows([entry["step"], entry["time"], *row] for row in entry["rows"])

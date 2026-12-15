@@ -2401,6 +2401,9 @@ def write_inp(project, mesh, fixture=None):
     if project.is_holding:
         from .holding import write_inp as write_holding
         return write_holding(project, mesh, fixture)
+    if project.is_clip:
+        from .clip import write_inp as write_clip
+        return write_clip(project, mesh, fixture)
     if project.is_otr:
         from .otr import write_inp as write_otr
         return write_otr(project, mesh, fixture)

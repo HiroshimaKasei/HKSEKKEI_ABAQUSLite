@@ -1,6 +1,6 @@
 # Current agent handoff
 
-Updated 11 December 2026 for the client UI delivery (see below). Earlier documentation baseline: commit 193b653. At entry the only untracked path was .codex/; preserve this local configuration and do not commit it by default.
+Updated 14 December 2026 for 3D clip-mounted seal followability (see below; uncommitted at handoff unless git log says otherwise). Earlier documentation baseline: commit 193b653. At entry the only untracked path was .codex/; preserve this local configuration and do not commit it by default.
 
 ## Start here
 
@@ -16,6 +16,7 @@ Updated 11 December 2026 for the client UI delivery (see below). Earlier documen
 | 2D holding force | Insertion then Withdrawal, two fixed retaining walls, insertion-only fixture, free/guided transverse panel motion | [holding geometry](packages/engineering/holding.py), [holding deck](integrations/abaqus/holding.py) |
 | 3D Welt followability | Partitioned solid sweep, prescribed base guide, nonlinear static step | [Welt geometry](packages/engineering/welt.py), [Welt deck](integrations/abaqus/welt.py) |
 | 3D OTR followability | Bonded footprint, fixed floor, wall seating then followability, free overhang | [OTR geometry](packages/engineering/otr.py), [OTR deck](integrations/abaqus/otr.py) |
+| 3D clip followability | Straight extrusion, steel clip plates tied to a clip face, rigid STL/STEP panel, one implicit dynamic step driving each clip to its hole | [clip geometry](packages/engineering/clip.py), [clip deck](integrations/abaqus/clip.py), [panel store](services/panels.py), [setup UI](apps/web/src/features/clip/ClipSetup.tsx) |
 
 The Materials → Material region selector is shared by all four workflows. It lists enclosed unfilled faces as well as assigned regions. Assigning a card fills an enclosed insert; clearing it restores a void. Conforming interfaces share nodes, including at each longitudinal station in 3D. Geometry cannot determine actual rubber grades or whether an enclosed outline is metal or a cavity.
 
@@ -34,6 +35,22 @@ Holding decks cap each step's maximum increment at duration/1000. The angle-qual
 For the supplied holding model, obtain the actual sponge and solid-rubber library grades and confirm the physical retaining walls, insertion direction, transverse freedom and temporary fixture. Inspect the intended saved revision and drawing digest before editing; the Downloads drawing and saved import previously differed. Apply the approved setup to a new editable revision, review the mesh and fixture, save and prepare the deck. Run licensed verification only within the current user's authorized scope, then assess force, travel, energy and mesh/time sensitivity separately. Keep proprietary and native artifacts local.
 
 If the task is meshing development, start with the outstanding candidate controller in the holding design. Do not reimplement the November boundary-distance fix or existing six-attempt recovery from the old meshing assessment.
+
+## Clip-mounted seal followability (14 December 2026)
+
+Built from the supplied 5R45_HOODFR_1 model (hood front seal, four clips, rigid panel, `*Dynamic` step). The model, ODB and panel files stay in the session scratchpad and on the file server; none are in Git. Formulation `clip_followability` / template `dynamic_clip_followability`; settings `Project.extrusion.clip` (seal and panel placements, clip face edges, clips with station/offset/hole, plate size and steel, μ, step controls). See [engineering notes](docs/engineering.md#3d-clip-mounted-seal-followability) and [manual chapter 11](docs/manual/en/11-clip-followability.md).
+
+- Panels: `POST /api/panels` (STL/STEP ≤ 96 MiB) stores `panels/<sha256>/` under the data root; `GET /api/panels/{digest}`. The mesh crops and coarsens the placed panel; the display uses a ≤ 20000-facet preview.
+- UI: Mesh → **Clip followability setup**. Place on panel (click the panel; the seal snaps and turns its clips toward the panel), spin about the clip normal, space clips evenly or add by clicking the seal, pick holes on the panel (picks pass through the seal via `Viewport.pickEntities`), straight-ahead holes. Face picks now carry `point` and a viewer-facing `normal`. Note: `edit()` runs its updater later, so never read a flag set inside it.
+- Readiness codes `clip.*` at the mesh stage and `deck.clip_drive`; Results open in 3D with a `clip-result` card and `history.csv` of clip travel.
+- 15 December: panel hole features (STEP inner wires, open-STL free-edge loops; `holes.json`, `GET /api/panels/{digest}/holes`), orange hole discs (`clip-holes`) that bind a picked clip to the hole centre, nearest-hole binding, pitch layout, and C3D8R clips.
+- Tests: [tests/test_clip_followability.py](tests/test_clip_followability.py) (12) and [clip-followability.spec.ts](apps/web/tests/clip-followability.spec.ts) (2).
+
+Evidence: full Python suite 638 passed / 32 skipped; typecheck, i18n (1,694 keys), encoding, build passed; full browser suite 239 passed / 32 skipped / 1 failed (the new clip spec, since hardened and passing 5/5 alone; the full suite was not rerun). Licensed Abaqus 2026 solve and extraction of the app-built 5R45 deck completed (150 increments, 51 frames); final seal max U 26.66 mm vs 27.34 mm in the supplied ODB, but peak contact pressure 484 vs 21 MPa at the same clip-2 corner. See the [validation record](docs/engineering-validation.md#clip-followability-5r45-hood-front--14-december-2026). Not checked: the browser results view on a real clip result.
+
+15 December evidence: full Python suite 642 passed / 32 skipped; typecheck, i18n (1,710 keys), encoding and build passed; full browser suite 241 passed / 32 skipped / 0 failed. The C3D8R rerun of 5R45 brought peak CPRESS to 10.55 MPa (supplied 21.06 MPa), and final max U to 26.76 mm (supplied 27.34 mm); mid-step U is still 13.5 vs 17.3 mm. The supplied combi.stp is a 50 mm seal extrusion, not a panel, and the supplied panel has no holes, so hole detection was checked on a synthetic STEP plate only.
+
+Next slice: test with a real customer STEP panel that has clip holes; explain the mid-step displacement difference (seal wedges, R3D3 vs R3D4 facets, mesh density), then mesh/increment sensitivity; capture manual screens for chapter 11; consider deformed-surface export. Noticed: choosing a simulation type right after the Dashboard loads can be lost, creating a compression model (cause not investigated; the clip spec retries the selection).
 
 ## Client UI delivery (HKSEKKEI_ABAQUSLite, 11 December 2026)
 

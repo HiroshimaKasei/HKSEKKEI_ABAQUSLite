@@ -114,6 +114,17 @@ def mesh_inputs(project: Project):
         sweep = project.extrusion.model_dump(exclude_none=True)
         if project.extrusion.axial_size is not None:
             del sweep["subdivisions"]
+        if "clip" in sweep:
+            # Contact, clip material and step controls change the deck only.
+            for key in (
+                "friction", "clip_young", "clip_poisson", "clip_density", "duration",
+                "initial_increment", "minimum_increment", "max_increments", "frames",
+            ):
+                sweep["clip"].pop(key, None)
+            if sweep["clip"].get("panel"):
+                sweep["clip"]["panel"].pop("filename", None)
+            for item in sweep["clip"].get("clips", []):
+                item.pop("name", None)
         inputs["sweep"] = sweep
     return inputs
 

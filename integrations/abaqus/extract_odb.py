@@ -429,6 +429,12 @@ def extract(odb, metadata, directory):
     result = result_header(metadata, "ABAQUS", instances)
     welt = metadata.get("welt")
     otr = metadata.get("otr")
+    clip = metadata.get("clip")
+    if clip:
+        # The deformed 3D shape is the result; the clip motion is prescribed.
+        result["clip"] = clip
+        result.update(history_description="Clip holes are prescribed displacements; inspect the deformed seal.",
+                      history_components=[], reporting_width_mm=None)
     if otr:
         coords = {n[0]: n[1:] for inst in instances if inst["name"] == "WS-1" for n in inst["nodes"]}
         result["otr"] = {k:v for k,v in otr.items() if k not in ("section_nodes", "section_angles", "stride")}
@@ -615,7 +621,7 @@ def extract(odb, metadata, directory):
                         values = [row[key] for row in rows]
                         total[key] = sum(values) if None not in values else None
                     result["history"].append(total)
-            elif not (welt or otr):
+            elif not (welt or otr or clip):
                 result["history"].extend(_history(step, metadata, step.totalTime))
         except Exception as error:  # noqa: BLE001 - a missing history keeps its reason
             skipped.append(
@@ -635,7 +641,7 @@ def extract(odb, metadata, directory):
             if profile.get("supported"):
                 profile["maximum_pressure_kpa"] = profile_max.get(profile.get("id"), 0.0)
     result["unavailable"].extend(sorted(requested - seen))
-    if not (welt or otr) and not result["history"]:
+    if not (welt or otr or clip) and not result["history"]:
         result["unavailable"].append("Panel U2/RF2 history on a common time interval")
     result["skipped_frames"] = skipped
     result["gaps"] = [

@@ -56,6 +56,8 @@ export interface ProgressView {
 
 function setupSteps(setup: Revision['setup'] | null): StepPlan[] {
   if (!setup) return []
+  if (setup.formulation === 'clip_followability')
+    return [{ name: 'Installation', role: null, duration: setup.extrusion.clip?.duration ?? 1 }]
   if (setup.formulation === 'otr_followability') return ['Seating', 'Followability'].map(name => ({ name, role: null, duration: 1 }))
   if (setup.formulation === 'welt_followability') return [{ name: 'Followability', role: null, duration: 1 }]
   if (setup.analysis?.mode === 'holding_force') return [

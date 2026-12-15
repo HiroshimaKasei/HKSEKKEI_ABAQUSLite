@@ -97,6 +97,11 @@ interface Index {
   sets?: { xy_symmetry?: string }
   otr?: OtrMount & { target: number[][] }
   welt?: { length: number; radius: number; tangent_angle: number; target: number[][] }
+  clip?: {
+    friction: number
+    clearance?: number | null
+    clips: { id: string; name: string; start: number[]; target?: number[] | null; displacement?: number[] | null }[]
+  }
   components?: { component: string; instance: string; alias: string; role: string }[]
   panel_history?: Record<string, HistoryRow[]>
   notice: string
@@ -512,7 +517,7 @@ export function RunView({
     request<Index>(artifact(id, 'results.json', resultGeneration), 'GET', undefined, ac.signal)
       .then((payload) => {
         setIndex(payload)
-        if (payload.welt || payload.otr) setRangeModes(modes => ({ ...modes, displacement: 'auto', stress: 'auto' }))
+        if (payload.welt || payload.otr || payload.clip) setRangeModes(modes => ({ ...modes, displacement: 'auto', stress: 'auto' }))
         setIndexGeneration(resultGeneration)
       })
       .catch((e) => {
@@ -1151,7 +1156,7 @@ export function RunView({
     ...(stressAvailable ? stressOptions : []),
     ...(contactAvailable ? (['CNormf'] as FieldId[]) : []),
     ...DISPLACEMENT_FIELDS,
-    ...(index?.welt || index?.otr ? ['U3'] as const : []),
+    ...(index?.welt || index?.otr || index?.clip ? ['U3'] as const : []),
   ]
   // --- Door-panel contact pressure -----------------------------------------
   const doorIndex = index?.door_pressure ?? null
@@ -1948,7 +1953,7 @@ export function RunView({
             <div className="result-viewport">
               <Viewport
                 display={null}
-                dimension={index.welt || index.otr ? '3D' : '2D'}
+                dimension={index.welt || index.otr || index.clip ? '3D' : '2D'}
                 mode={mode}
                 selection={sel}
                 onSelect={select}
@@ -2134,7 +2139,7 @@ export function RunView({
                   />
                   {t('run.deformed')}
                 </label>
-                {!index.welt && !index.otr && <button type="button" onClick={() => void exportProfile()} data-testid="export-profile"
+                {!index.welt && !index.otr && !index.clip && <button type="button" onClick={() => void exportProfile()} data-testid="export-profile"
                   disabled={!deformed || !displacementAvailable || !Object.values(frame?.displacements ?? {}).some((rows) => rows.length) || displayedFrame === null || indexGeneration !== resultGeneration}>
                   {t('run.exportProfile')}
                 </button>}
@@ -2157,7 +2162,7 @@ export function RunView({
               {/* Pressure arrows live with the other field-visualization
                   controls below the viewport. One compact group serves every
                   field; its calibration is independent of zoom and deformation. */}
-              {!index.welt && !index.otr && <div
+              {!index.welt && !index.otr && !index.clip && <div
                 className="arrow-controls"
                 data-testid="arrow-controls"
                 role="group"
@@ -2286,7 +2291,24 @@ export function RunView({
               )}
             </div>
           </section>
-          {index.otr ? <aside className="card" data-testid="otr-result">
+          {index.clip ? <aside className="card" data-testid="clip-result">
+            <div className="panel-title"><Activity /> {t('clip.name')}</div>
+            <div className="property-body">
+              <p>{t('clip.resultHelp')}</p>
+              <ul className="clip-result-list">
+                {index.clip.clips.map(item => (
+                  <li key={item.id}>
+                    <strong>{item.name}</strong>{' · '}
+                    {item.displacement
+                      ? t('clip.travel', { distance: Math.hypot(...item.displacement).toFixed(2) })
+                      : t('clip.holeMissing')}
+                  </li>
+                ))}
+              </ul>
+              <p><small>{t('clip.friction')}: {index.clip.friction}</small></p>
+              <a className="button" href={artifactUrl('history.csv')} download><Download /> {t('clip.csv')}</a>
+            </div>
+          </aside> : index.otr ? <aside className="card" data-testid="otr-result">
             <div className="panel-title"><Activity /> {t('otr.name')}</div>
             <div className="property-body">
               <HeightChangePlot instances={index.instances} frame={frame} mount={index.otr}

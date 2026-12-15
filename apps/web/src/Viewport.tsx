@@ -212,7 +212,7 @@ export function Viewport(props: ViewportProps) {
               })
             } else {
               animation = requestAnimationFrame(() =>
-                setHover(view!.pick(latest.current.mode, x, y))
+                setHover(view!.pick(latest.current.mode, x, y, latest.current.pickEntities))
               )
             }
           }
@@ -251,7 +251,7 @@ export function Viewport(props: ViewportProps) {
                 drag.multi,
               )
             } else {
-              latest.current.onSelect(view!.pick(latest.current.mode, lx, ly), drag.multi)
+              latest.current.onSelect(view!.pick(latest.current.mode, lx, ly, latest.current.pickEntities), drag.multi)
             }
           } else if (!drag.moved && drag.button === 0) {
             const cut = latest.current.cut
@@ -259,7 +259,7 @@ export function Viewport(props: ViewportProps) {
               const [mx, my] = view!.modelAt(lx, ly)
               latest.current.onCutPoint?.([mx, my])
             } else {
-              latest.current.onSelect(view!.pick(latest.current.mode, lx, ly), drag.multi)
+              latest.current.onSelect(view!.pick(latest.current.mode, lx, ly, latest.current.pickEntities), drag.multi)
             }
           }
           el.dataset.camera = view!.cameraSignature()

@@ -58,12 +58,16 @@ class MeshStrategyError(ValueError):
             self.code = code
 
 
-def generate_mesh(project):
+def generate_mesh(project, panel_triangles=None):
     from . import welt
     if project.is_followability:
         if len(project.components) != 1 or project.components[0].role != "seal":
             raise ValueError("Welt followability requires one connected weatherstrip section.")
-        if project.is_otr:
+        if project.is_clip:
+            from . import clip
+            clip.stations(project.extrusion)
+            clip.mount_edges(project)
+        elif project.is_otr:
             from . import otr
             otr.stations(project.extrusion)
             otr.bond_edges(project)
@@ -157,6 +161,9 @@ def generate_mesh(project):
             gmsh.option.setNumber("General.Terminal", 0)
             gmsh.option.setNumber("General.NumThreads", 1)
             mesh = _build(project, faces_at_edge, excluded)
+            if project.is_clip:
+                from . import clip
+                return clip.extrude(project, mesh, panel_triangles)
             if project.is_otr:
                 return otr.extrude(project, mesh)
             if project.is_welt:

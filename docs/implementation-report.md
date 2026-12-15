@@ -1,5 +1,29 @@
 # Implementation report
 
+## Clip pitch, panel holes and C3D8R clips · 15 December 2026
+
+Clip followability now works from a STEP panel's own hole features. Users can also design the clip pitch inside the app.
+
+- Panel holes: [clip.py](../packages/engineering/clip.py) finds holes when the panel is imported. For STEP it uses the inner wires of each face; for open STL sheets, the free-edge loops. The two faces of a sheet merge at mid-thickness, and each hole gets an ID, shape and size. They are stored as `holes.json` beside the triangulation; panels imported earlier compute it on first use. `GET /api/panels/{digest}/holes` returns them, and the upload summary gives the count.
+- Display and picking: holes draw as orange discs (entity `clip-holes`). In Pick hole on panel mode, a click on a disc or just beside it binds the clip to the hole centre; the row reads "Bound to hole H2 (12.00 × 6.00 mm)". **Bind every clip to its nearest hole** pairs clips and holes one to one, closest to each clip's outward line first; **Nearest hole** does this for one clip.
+- Pitch: **Lay out at pitch** places as many clips as fit at a given pitch, centred on the seal and clear of the end distances, and shows the count before you click. Each clip row shows its pitch from the previous clip.
+- Clips are now C3D8R, as in the supplied deck; this removed the 484 MPa contact-pressure spike (see the [validation record](engineering-validation.md#clip-followability-5r45-rerun-with-c3d8r-clips--15-december-2026)).
+- Documentation: manual chapter 11 (en/ja), both user guides, engineering notes.
+
+Verification: full Python suite 642 passed / 32 skipped (12 clip tests, including STEP and sheet-STL hole detection, hole display and the STEP upload API). Typecheck, translation parity (1,710 keys), encoding and build passed. Full browser suite: 241 passed, 32 skipped, 0 failed. A manual check in the in-app browser used the 5R45 section and a synthetic STEP plate with two Ø7 holes and a 12 × 6 slot: it found 3 holes, placed the seal, spun it 90°, laid out 3 clips at 60 mm pitch, bound clip 1 by clicking hole H1, bound all three to their nearest holes, and generated the mesh (41,800 nodes, 3 driven clip nodes). That run did not go on to deck preparation or a solve.
+
+## Clip-mounted seal followability · 14 December 2026
+
+Added a fifth simulation, **3D clip-mounted seal followability**, modelled on the supplied 5R45_HOODFR_1 deck. A straight extruded seal is pulled onto a rigid panel imported from STL or STEP by steel clip plates tied to a chosen clip face; one implicit dynamic step drives each clip's outer centre to its hole.
+
+- Model and geometry: `ClipFollowability` settings (placements, clip face, clips, plate and steel properties, μ, step controls), [clip.py](../packages/engineering/clip.py) for placement, clip plates, panel reading/cropping/coarsening, clearance, ray projection and the 3D preview; mesh identity and simplification protect the clip face.
+- Deck and results: [integrations/abaqus/clip.py](../integrations/abaqus/clip.py) writes parts WS/CLIPS/PANEL, the tie, general contact, the dynamic step and per-clip drive boundary conditions; metadata, extraction and history CSV understand the clip block.
+- API and worker: panel upload/store ([services/panels.py](../services/panels.py)), model creation, display, readiness codes `clip.*` and `deck.clip_drive`, step plan Installation.
+- Browser: [ClipSetup](../apps/web/src/features/clip/ClipSetup.tsx) in Mesh with panel import and placement, Place on panel (auto-orientation from the picked face normal), spin about the clip normal, even spacing or click-to-add clips, hole picking through the seal, straight-ahead holes, interaction and step settings; the type appears in the file bar, Settings and the welcome guide; Results open in 3D with a clip card. Face picks now carry the model point and a viewer-facing normal, and `Viewport.pickEntities` restricts a pick to given entities.
+- Documentation: manual chapter 11 (en/ja), both user guides, engineering notes, validation record and handoff.
+
+Verification: full Python suite 638 passed / 32 skipped (includes 8 new clip tests); typecheck, translation parity (1,694 keys), encoding (79 files) and build passed. Full browser suite: 239 passed, 32 skipped, 1 failed. The failure was the new clip spec, which then failed again twice from load timing; after those fixes it passed 5 of 5 alone, but the full browser suite was not rerun afterwards. Playwright ran with `SEAL_BROWSER` set to its bundled headless shell, because headless Edge 159 crashes at launch here. A licensed Abaqus 2026 solve and extraction of the reconstructed 5R45 case completed; see the [validation record](engineering-validation.md#clip-followability-5r45-hood-front--14-december-2026) for measurements and the unresolved contact-pressure difference.
+
 ## Repository documentation refresh · 11 December 2026
 
 Reviewed tracked documentation against source baseline 193b653 and the working tree. At entry only the workstation-local .codex/ directory was untracked; it was left untouched. No application, schema, solver or test code was changed.

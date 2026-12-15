@@ -102,6 +102,30 @@ def _mesh_state(project, setup, jobs):
     return active, latest, compat
 
 
+def _clip_issues(setup):
+    """Setup findings for clip followability. Raises ValueError for the section."""
+    from packages.engineering import clip
+
+    spec = setup.extrusion.clip
+    issues = []
+    clip.stations(setup.extrusion)
+    edges = clip.mount_edges(setup)
+    if spec.panel is None:
+        issues.append(finding("clip.panel_missing", "mesh", BLOCKER))
+    if not spec.clips:
+        issues.append(finding("clip.none", "mesh", BLOCKER))
+    frame = clip.face_frame(setup, edges)
+    for item in spec.clips:
+        try:
+            clip.clip_plate(spec, frame, item, setup.extrusion.length)
+        except ValueError as exc:
+            issues.append(finding("clip.placement_invalid", "mesh", BLOCKER, {"clip": item.name, "detail": str(exc)}))
+    missing = [item.name for item in spec.clips if item.target is None]
+    if missing:
+        issues.append(finding("clip.target_missing", "mesh", BLOCKER, {"count": len(missing), "clips": missing[:8]}))
+    return issues
+
+
 def _motion_issues(setup):
     """Validate the stored effective motion under its own schema policy.
 
@@ -496,9 +520,11 @@ def evaluate(rid):
     role_issues = role_findings(setup.components, setup.edges, setup.faces)
     if setup.is_followability:
         from packages.engineering import welt
-        role_issues = [] if len(setup.components) == 1 and setup.components[0].role == "seal" else [{"code": "otr.one_seal" if setup.is_otr else "welt.one_seal"}]
+        role_issues = [] if len(setup.components) == 1 and setup.components[0].role == "seal" else [{"code": "clip.one_seal" if setup.is_clip else "otr.one_seal" if setup.is_otr else "welt.one_seal"}]
         try:
-            if setup.is_otr:
+            if setup.is_clip:
+                findings.extend(_clip_issues(setup))
+            elif setup.is_otr:
                 from packages.engineering import otr
                 otr.stations(setup.extrusion)
                 otr.bond_edges(setup)
@@ -506,7 +532,8 @@ def evaluate(rid):
                 welt.stations(setup.extrusion)
                 welt.base_edges(setup)
         except ValueError as exc:
-            findings.append(finding("otr.path_invalid" if setup.is_otr else "welt.path_invalid", "mesh", BLOCKER, {"detail": str(exc)}))
+            code = "clip.setup_invalid" if setup.is_clip else "otr.path_invalid" if setup.is_otr else "welt.path_invalid"
+            findings.append(finding(code, "mesh", BLOCKER, {"detail": str(exc)}))
     if setup.is_holding:
         from packages.engineering.holding import validate_setup, wall_path_issues
         try:
@@ -549,7 +576,8 @@ def evaluate(rid):
         for material in assigned_materials
         if material.density is None or material.density <= 0
     ]
-    if missing_density and not setup.is_followability:
+    # Implicit dynamics (every 2D type and clip followability) needs density.
+    if missing_density and (not setup.is_followability or setup.is_clip):
         findings.append(
             finding(
                 "material.missing_density",
@@ -694,7 +722,13 @@ def evaluate(rid):
         artifact_issue = prepared_artifact_issue(current_deck)
         if artifact_issue:
             findings.append(finding(artifact_issue, "action", BLOCKER, artifact="job:" + current_deck["id"], actions=["submit"]))
-        if setup.is_followability:
+        if setup.is_clip:
+            from integrations.abaqus.clip import deck_issue as clip_deck_issue
+
+            issue = clip_deck_issue(store.job_dir(current_deck["id"]))
+            if issue:
+                findings.append(finding(issue, "action", BLOCKER, actions=["submit"]))
+        elif setup.is_followability:
             from integrations.abaqus.welt import deck_issue
 
             issue = deck_issue(store.job_dir(current_deck["id"]), setup.formulation)
@@ -968,7 +1002,8 @@ def _document(revision, setup, findings, counts, latest_run, head_id, assembly=N
 
     roles = [c.role for c in setup.components]
     if setup.is_followability:
-        names = ["Seating", "Followability"] if setup.is_otr else ["Followability"]
+        names = (["Installation"] if setup.is_clip else
+                 ["Seating", "Followability"] if setup.is_otr else ["Followability"])
         steps = {"mode": setup.formulation, "findings": [], "counts": {"seal": roles.count("seal")},
                  "steps": [{"id": name.lower(), "name": name, "role": "seal"} for name in names]}
     else:

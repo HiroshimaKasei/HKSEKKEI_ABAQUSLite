@@ -430,8 +430,20 @@ class HoldingForce(Model):
 class Analysis(Model):
     # Legacy door-only is the default so every historical revision keeps its
     # exact meaning. Version-4 setups derive this from the assigned roles.
-    mode: Literal["door_only", "body_then_door", "holding_force", "welt_followability", "otr_followability"] = "door_only"
-    template: Literal["implicit_dynamic_closing", "static_welt_followability", "static_otr_followability"] = "implicit_dynamic_closing"
+    mode: Literal[
+        "door_only",
+        "body_then_door",
+        "holding_force",
+        "welt_followability",
+        "otr_followability",
+        "clip_followability",
+    ] = "door_only"
+    template: Literal[
+        "implicit_dynamic_closing",
+        "static_welt_followability",
+        "static_otr_followability",
+        "dynamic_clip_followability",
+    ] = "implicit_dynamic_closing"
     holding: HoldingForce = Field(default_factory=HoldingForce)
     # Solver plane-stress thickness. It is fed to *Solid Section and the surface
     # interaction data and is never the reporting width.
@@ -466,8 +478,84 @@ class OtrPanel(Model):
     bond_edges: list[Id] = Field(default_factory=list, max_length=256)
 
 
+Angle = Annotated[float, Field(ge=-360, le=360)]
+
+
+class Placement(Model):
+    """Rigid placement of a part: rotate about the part's own origin about
+    global X, then Y, then Z (degrees), then translate (mm)."""
+
+    translate: XYZ = (0, 0, 0)
+    rotate: tuple[Angle, Angle, Angle] = (0, 0, 0)
+
+
+class ClipSpec(Model):
+    """One clip plate tied to the seal's clip face and driven to a panel hole."""
+
+    id: Id
+    name: Name
+    # Distance along the seal from its start face to the clip centre, mm.
+    station: Annotated[float, Field(ge=0, le=1e5)]
+    # Distance across the clip face from the face's midpoint, mm.
+    offset: Coord = 0
+    # Hole point in the panel's own (file) coordinates, so it moves with the
+    # panel when the panel is repositioned. ``None`` until it is picked.
+    target: XYZ | None = None
+
+
+class ClipPanel(Model):
+    """Imported rigid panel surface. The triangulation lives in an artifact."""
+
+    kind: Literal["stl", "step"]
+    filename: str = Field(default="", max_length=255)
+    digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    triangles: Annotated[int, Field(ge=1, le=5_000_000)]
+    # Bounding box in panel (file) coordinates, mm.
+    bounds: tuple[XYZ, XYZ]
+    placement: Placement = Field(default_factory=Placement)
+
+
+class ClipFollowability(Model):
+    """Clip-mounted seal installed on an imported panel (implicit dynamic)."""
+
+    seal: Placement = Field(default_factory=Placement)
+    panel: ClipPanel | None = None
+    # Straight exterior section edges forming the clip face. Empty = automatic.
+    mount_edges: list[Id] = Field(default_factory=list, max_length=64)
+    clips: list[ClipSpec] = Field(default_factory=list, max_length=64)
+    # Clip plate: length along the seal, width across the face, thickness.
+    clip_length: Annotated[float, Field(gt=0, le=1000)] = 4.0
+    clip_width: Annotated[float, Field(gt=0, le=1000)] = 4.0
+    clip_thickness: Annotated[float, Field(gt=0, le=100)] = 0.7
+    clip_young: Positive = 206000.0
+    clip_poisson: Annotated[float, Field(gt=-1, lt=0.5)] = 0.3
+    clip_density: Positive = 7.65e-9
+    # General contact (all exterior): Coulomb coefficient and hard pressure.
+    friction: Annotated[float, Field(ge=0, le=5)] = 0.7
+    # Panel triangles are merged to about this size and cropped to the
+    # neighbourhood of the seal and hole points before meshing.
+    facet_size: BoundedSize = 2.0
+    crop_margin: Annotated[float, Field(ge=0, le=10000)] = 20.0
+    # *Dynamic implicit step, ramped clip displacements.
+    duration: Positive = 1.0
+    initial_increment: Annotated[float, Field(gt=0, le=1)] = 1e-4
+    minimum_increment: Annotated[float, Field(gt=0, le=1)] = 1e-13
+    max_increments: Annotated[int, Field(ge=1, le=1_000_000)] = 100000
+    frames: Annotated[int, Field(ge=1, le=1000)] = 50
+
+    @model_validator(mode="after")
+    def check_clips(self):
+        ids = [c.id for c in self.clips]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Clip IDs must be unique.")
+        if self.minimum_increment > self.initial_increment:
+            raise ValueError("The minimum increment must not exceed the initial increment.")
+        return self
+
+
 class Extrusion(Model):
     otr: OtrPanel | None = None
+    clip: ClipFollowability | None = None
     axial_size: BoundedSize | None = None
     length: Positive = 18
     radius: Positive = 40
@@ -515,7 +603,13 @@ class Project(Model):
     schema_version: int = 4
     name: Name
     dimension: Literal["2D", "3D"] = "2D"
-    formulation: Literal["plane_stress", "extrusion_preview", "welt_followability", "otr_followability"] = "plane_stress"
+    formulation: Literal[
+        "plane_stress",
+        "extrusion_preview",
+        "welt_followability",
+        "otr_followability",
+        "clip_followability",
+    ] = "plane_stress"
     units: Literal["N-mm-s-tonne"] = "N-mm-s-tonne"
     plane: Plane = Field(default_factory=Plane)
     # Counts are enforced by the model validator so an explicitly empty model can
@@ -547,8 +641,12 @@ class Project(Model):
         return self.formulation == "otr_followability"
 
     @property
+    def is_clip(self):
+        return self.formulation == "clip_followability"
+
+    @property
     def is_followability(self):
-        return self.is_welt or self.is_otr
+        return self.is_welt or self.is_otr or self.is_clip
 
     @property
     def is_empty(self):
@@ -628,6 +726,11 @@ class Project(Model):
                 raise ValueError("The OTR panel settings are missing.")
             self.analysis.mode = "otr_followability"
             self.analysis.template = "static_otr_followability"
+        elif self.is_clip:
+            if self.extrusion.clip is None:
+                raise ValueError("The clip followability settings are missing.")
+            self.analysis.mode = "clip_followability"
+            self.analysis.template = "dynamic_clip_followability"
         elif self.is_welt:
             self.analysis.mode = "welt_followability"
             self.analysis.template = "static_welt_followability"

@@ -12,6 +12,10 @@ export type Picked = {
   source?: string
   label?: number
   value?: number
+  /** Model-space point under the pointer on a picked face (3D placement tools). */
+  point?: number[]
+  /** Unit model-space normal of the picked face, turned toward the viewer. */
+  normal?: number[]
 }
 export interface DisplayPrimitive {
   id: string
@@ -124,6 +128,8 @@ export interface ViewportProps {  dimension: '2D' | '3D'
   mode: SelectionMode
   selection: Picked | null
   onSelect: (selection: Picked | null, multi?: boolean) => void
+  /** Only these drawing entities can be picked, so a tool can pick through other parts. */
+  pickEntities?: string[]
   colors?: Record<string, string>
   hidden?: string[]
   mesh?: ViewMesh | null
@@ -354,6 +360,9 @@ const solidFaces: Record<string, number[][]> = {
   C3D6H: [[2,1,0],[3,4,5],[0,1,4,3],[1,2,5,4],[2,0,3,5]],
 }
 solidFaces.C3D8RH = solidFaces.C3D8
+solidFaces.C3D8R = solidFaces.C3D8
+solidFaces.C3D8H = solidFaces.C3D8
+solidFaces.C3D6 = solidFaces.C3D6H
 
 function exteriorElements(elements: SurfaceSource['elements']) {
   if (!elements.some(e => solidFaces[e.type])) return elements
@@ -398,7 +407,7 @@ function instanceSurfaces(
       continue
     const line = element.type === 'R2D2'
     // Solid connectivity has already been reduced to the exposed faces above.
-    if (!line && !solidFaces[element.type] && !['CPS3', 'CPS4', 'CPS4R', 'R3D4'].includes(element.type)) continue
+    if (!line && !solidFaces[element.type] && !['CPS3', 'CPS4', 'CPS4R', 'R3D3', 'R3D4'].includes(element.type)) continue
     if (!element.connectivity.every((id) => coords.has(id))) continue
     const cellValue = cellValues
       ? cellValues[source.instance]?.[element.id]
@@ -905,7 +914,7 @@ export function makeScene(props: ViewportProps): Scene {
   for (const p of props.display?.primitives ?? []) {
     if (props.hidden?.some((id) => id === p.component || id === p.entity))
       continue
-    if (solidMesh && p.entity !== 'welt-guide' && !p.entity.startsWith('otr-')) continue
+    if (solidMesh && p.entity !== 'welt-guide' && !p.entity.startsWith('otr-') && !p.entity.startsWith('clip-')) continue
     if (props.mesh && props.dimension === '2D' && p.kind === 'face') continue
     const preview = props.previewTranslation?.[p.component] ?? [0, 0]
     surfaces.push({
@@ -919,8 +928,11 @@ export function makeScene(props: ViewportProps): Scene {
       cad: { entity: p.entity, component: p.component, source: p.source },
       color:
         p.kind === 'edge'
-          ? p.entity.endsWith('-guide') ? '#235ad7' : '#354f55'
-          : p.entity.startsWith('otr-') ? '#80949b' : cadColor(p.source ?? p.entity, p.component, props.colors ?? {}),
+          ? p.entity.endsWith('-guide') ? '#235ad7' : p.entity.startsWith('clip-path-') ? '#d77514' : '#354f55'
+          : p.entity === 'clip-holes' ? '#d77514'
+          : p.entity.startsWith('otr-') || p.entity === 'clip-panel' ? '#80949b'
+            : p.entity.startsWith('clip-') ? '#3c4a52'
+              : cadColor(p.source ?? p.entity, p.component, props.colors ?? {}),
       meshEdges: false,
     })
   }

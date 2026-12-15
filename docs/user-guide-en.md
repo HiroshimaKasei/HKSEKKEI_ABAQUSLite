@@ -4,9 +4,9 @@ New to the software? Start with the step-by-step [simulation manual](manual/en/R
 
 ## Choosing a workflow
 
-Updated 11 December 2026. [Documentation index](README.md) · [日本語](user-guide-ja.md)
+Updated 14 December 2026. [Documentation index](README.md) · [日本語](user-guide-ja.md)
 
-Choose the model type before importing: **2D compression** for closing load, **2D holding force** for insertion/withdrawal resistance, **3D Welt W/S followability** for a prescribed base guide, or **3D OTR W/S followability** for a bonded footprint with floor/wall contact. The illustrated manual's OTR.dwg example is a 2D compression case, not the 3D OTR model.
+Choose the model type before importing: **2D compression** for closing load, **2D holding force** for insertion/withdrawal resistance, **3D Welt W/S followability** for a prescribed base guide, **3D OTR W/S followability** for a bonded footprint with floor/wall contact, or **3D clip-mounted seal followability** for a straight seal pulled onto an STL/STEP panel by clips. The illustrated manual's OTR.dwg example is a 2D compression case, not the 3D OTR model.
 
 All four use **Materials → Material region**. Select each sponge, solid-rubber or metal region and assign its actual library card. Enclosed outlines may initially appear as unfilled cavities: assign a card only when the outline represents an insert. Leave real cavities empty. After changing filled regions, regenerate the mesh and review the fixture; do not reuse node labels from the previous mesh.
 
@@ -67,6 +67,18 @@ Under **Wall starting distance**, choose **Enter a distance** to set the wall's 
 **Seating** holds the floor and bonded footprint fixed and moves the wall to its final position with frictionless contact active. **Followability** holds both surfaces fixed and lays the bonded footprint onto the arc and tangent. In both steps the starting XY end face stays in its plane (U3 = 0). Its unbonded nodes can move in X and Y. Prepare a new deck and rerun to apply this constraint to an older model.
 
 The results graph shows the change in maximum height at each material station in mm. Zero is the original height, and a negative value means the crest has dropped. Height is measured normal to the floor orientation at the displayed stage of installation. The free overhang uses the extension of the guide tangent. Saved results with nodal displacements also support this graph. The station CSV retains the absolute peak above the final floor and the projected wall gap on the supported length.
+
+## 3D clip-mounted seal followability
+
+On the Dashboard, select **3D clip-mounted seal followability** and click **New model**. Import the XY section, set it to **Weatherstrip seal** and assign a material with a density (the step is implicit dynamic). Open **Mesh** and work down **Clip followability setup**:
+
+1. **Panel surface:** **Import panel…** reads binary/ASCII STL or STEP in mm. The original file is stored once by its SHA-256 digest; the analysis uses facets cropped to the seal ± **Panel crop margin** and coarsened to **Panel facet size**. Move or turn the panel only if its file coordinates need it (it turns about its bounding-box centre).
+2. **Seal position:** click **Place on panel**, then click the panel. The middle of the clip face goes to that point, held off by **Initial standoff**, and the seal turns so its clips face the panel from the clicked side. Use **Spin about the clip normal** and the translation/rotation fields to fine-tune. Rotations are about global X, then Y, then Z, in degrees.
+3. **Clip face and clip plates:** the clip face is a straight exterior section edge (automatic: the horizontal edge crossing X = 0). Plates default to 4 × 4 × 0.7 mm steel.
+4. **Clips and holes:** **Lay out at pitch** (clip pitch, centred on the seal), **Space evenly** (by count) or **Add by clicking the seal**. Holes found in the panel are shown as orange discs. **Bind every clip to its nearest hole**, or **Pick hole on panel** and click a hole to bind that clip to the hole centre (the pick passes through the seal); clicking elsewhere on the panel, or **Straight ahead**, uses a panel point. Targets are stored in panel-file coordinates and follow the panel.
+5. **Interaction properties** (general contact, hard normal, μ = 0.7 by default) and **Step and boundary conditions** (implicit dynamic, nlgeom; panel ENCASTRE; each clip's outer centre node driven U1–U3 to its hole with a ramp; seal ends free).
+
+Generate the mesh, prepare the deck and run. Results open in 3D; **Clip travel (CSV)** lists each clip's start, hole and travel. See [manual chapter 11](manual/en/11-clip-followability.md).
 
 ## 3D Welt W/S followability
 

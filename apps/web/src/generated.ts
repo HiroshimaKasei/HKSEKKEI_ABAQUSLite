@@ -914,6 +914,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/panels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Panel
+         * @description Store an STL/STEP panel surface; the setup then refers to its digest.
+         */
+        post: operations["import_panel_api_panels_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/panels/{digest}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Panel Summary */
+        get: operations["panel_summary_api_panels__digest__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/meshes": {
         parameters: {
             query?: never;
@@ -1475,13 +1512,13 @@ export interface components {
              * @default door_only
              * @enum {string}
              */
-            mode: "door_only" | "body_then_door" | "holding_force" | "welt_followability" | "otr_followability";
+            mode: "door_only" | "body_then_door" | "holding_force" | "welt_followability" | "otr_followability" | "clip_followability";
             /**
              * Template
              * @default implicit_dynamic_closing
              * @enum {string}
              */
-            template: "implicit_dynamic_closing" | "static_welt_followability" | "static_otr_followability";
+            template: "implicit_dynamic_closing" | "static_welt_followability" | "static_otr_followability" | "dynamic_clip_followability";
             holding?: components["schemas"]["HoldingForce-Input"];
             /**
              * Thickness
@@ -1520,13 +1557,13 @@ export interface components {
              * @default door_only
              * @enum {string}
              */
-            mode: "door_only" | "body_then_door" | "holding_force" | "welt_followability" | "otr_followability";
+            mode: "door_only" | "body_then_door" | "holding_force" | "welt_followability" | "otr_followability" | "clip_followability";
             /**
              * Template
              * @default implicit_dynamic_closing
              * @enum {string}
              */
-            template: "implicit_dynamic_closing" | "static_welt_followability" | "static_otr_followability";
+            template: "implicit_dynamic_closing" | "static_welt_followability" | "static_otr_followability" | "dynamic_clip_followability";
             holding: components["schemas"]["HoldingForce-Output"];
             /**
              * Thickness
@@ -1671,6 +1708,14 @@ export interface components {
              */
             units: string;
         };
+        /** Body_import_panel_api_panels_post */
+        Body_import_panel_api_panels_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
         /** Body_preview_cae_library_api_material_library_cae_preview_post */
         Body_preview_cae_library_api_material_library_cae_preview_post: {
             /**
@@ -1701,6 +1746,284 @@ export interface components {
             folder: string;
             /** Material Ids */
             material_ids?: string[];
+        };
+        /**
+         * ClipFollowability
+         * @description Clip-mounted seal installed on an imported panel (implicit dynamic).
+         */
+        "ClipFollowability-Input": {
+            seal?: components["schemas"]["Placement-Input"];
+            panel?: components["schemas"]["ClipPanel-Input"] | null;
+            /** Mount Edges */
+            mount_edges?: string[];
+            /** Clips */
+            clips?: components["schemas"]["ClipSpec-Input"][];
+            /**
+             * Clip Length
+             * @default 4
+             */
+            clip_length: number;
+            /**
+             * Clip Width
+             * @default 4
+             */
+            clip_width: number;
+            /**
+             * Clip Thickness
+             * @default 0.7
+             */
+            clip_thickness: number;
+            /**
+             * Clip Young
+             * @default 206000
+             */
+            clip_young: number;
+            /**
+             * Clip Poisson
+             * @default 0.3
+             */
+            clip_poisson: number;
+            /**
+             * Clip Density
+             * @default 7.65e-9
+             */
+            clip_density: number;
+            /**
+             * Friction
+             * @default 0.7
+             */
+            friction: number;
+            /**
+             * Facet Size
+             * @default 2
+             */
+            facet_size: number;
+            /**
+             * Crop Margin
+             * @default 20
+             */
+            crop_margin: number;
+            /**
+             * Duration
+             * @default 1
+             */
+            duration: number;
+            /**
+             * Initial Increment
+             * @default 0.0001
+             */
+            initial_increment: number;
+            /**
+             * Minimum Increment
+             * @default 1e-13
+             */
+            minimum_increment: number;
+            /**
+             * Max Increments
+             * @default 100000
+             */
+            max_increments: number;
+            /**
+             * Frames
+             * @default 50
+             */
+            frames: number;
+        };
+        /**
+         * ClipFollowability
+         * @description Clip-mounted seal installed on an imported panel (implicit dynamic).
+         */
+        "ClipFollowability-Output": {
+            seal: components["schemas"]["Placement-Output"];
+            panel: components["schemas"]["ClipPanel-Output"] | null;
+            /** Mount Edges */
+            mount_edges: string[];
+            /** Clips */
+            clips: components["schemas"]["ClipSpec-Output"][];
+            /**
+             * Clip Length
+             * @default 4
+             */
+            clip_length: number;
+            /**
+             * Clip Width
+             * @default 4
+             */
+            clip_width: number;
+            /**
+             * Clip Thickness
+             * @default 0.7
+             */
+            clip_thickness: number;
+            /**
+             * Clip Young
+             * @default 206000
+             */
+            clip_young: number;
+            /**
+             * Clip Poisson
+             * @default 0.3
+             */
+            clip_poisson: number;
+            /**
+             * Clip Density
+             * @default 7.65e-9
+             */
+            clip_density: number;
+            /**
+             * Friction
+             * @default 0.7
+             */
+            friction: number;
+            /**
+             * Facet Size
+             * @default 2
+             */
+            facet_size: number;
+            /**
+             * Crop Margin
+             * @default 20
+             */
+            crop_margin: number;
+            /**
+             * Duration
+             * @default 1
+             */
+            duration: number;
+            /**
+             * Initial Increment
+             * @default 0.0001
+             */
+            initial_increment: number;
+            /**
+             * Minimum Increment
+             * @default 1e-13
+             */
+            minimum_increment: number;
+            /**
+             * Max Increments
+             * @default 100000
+             */
+            max_increments: number;
+            /**
+             * Frames
+             * @default 50
+             */
+            frames: number;
+        };
+        /**
+         * ClipPanel
+         * @description Imported rigid panel surface. The triangulation lives in an artifact.
+         */
+        "ClipPanel-Input": {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "stl" | "step";
+            /**
+             * Filename
+             * @default
+             */
+            filename: string;
+            /** Digest */
+            digest: string;
+            /** Triangles */
+            triangles: number;
+            /** Bounds */
+            bounds: [
+                [
+                    number,
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number,
+                    number
+                ]
+            ];
+            placement?: components["schemas"]["Placement-Input"];
+        };
+        /**
+         * ClipPanel
+         * @description Imported rigid panel surface. The triangulation lives in an artifact.
+         */
+        "ClipPanel-Output": {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "stl" | "step";
+            /**
+             * Filename
+             * @default
+             */
+            filename: string;
+            /** Digest */
+            digest: string;
+            /** Triangles */
+            triangles: number;
+            /** Bounds */
+            bounds: [
+                [
+                    number,
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number,
+                    number
+                ]
+            ];
+            placement: components["schemas"]["Placement-Output"];
+        };
+        /**
+         * ClipSpec
+         * @description One clip plate tied to the seal's clip face and driven to a panel hole.
+         */
+        "ClipSpec-Input": {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Station */
+            station: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /** Target */
+            target?: [
+                number,
+                number,
+                number
+            ] | null;
+        };
+        /**
+         * ClipSpec
+         * @description One clip plate tied to the seal's clip face and driven to a panel hole.
+         */
+        "ClipSpec-Output": {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Station */
+            station: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /** Target */
+            target: [
+                number,
+                number,
+                number
+            ] | null;
         };
         /** Component */
         "Component-Input": {
@@ -2088,6 +2411,7 @@ export interface components {
         /** Extrusion */
         "Extrusion-Input": {
             otr?: components["schemas"]["OtrPanel-Input"] | null;
+            clip?: components["schemas"]["ClipFollowability-Input"] | null;
             /** Axial Size */
             axial_size?: number | null;
             /**
@@ -2114,6 +2438,7 @@ export interface components {
         /** Extrusion */
         "Extrusion-Output": {
             otr: components["schemas"]["OtrPanel-Output"] | null;
+            clip: components["schemas"]["ClipFollowability-Output"] | null;
             /** Axial Size */
             axial_size: number | null;
             /**
@@ -2944,7 +3269,7 @@ export interface components {
              * @default compression
              * @enum {string}
              */
-            simulation: "compression" | "holding_force" | "welt_followability" | "otr_followability";
+            simulation: "compression" | "holding_force" | "welt_followability" | "otr_followability" | "clip_followability";
             /** Mesh Size 2D */
             mesh_size_2d?: number | null;
             /** Mesh Size 3D */
@@ -3098,7 +3423,7 @@ export interface components {
              * @default compression
              * @enum {string}
              */
-            simulation: "compression" | "holding_force" | "welt_followability" | "otr_followability";
+            simulation: "compression" | "holding_force" | "welt_followability" | "otr_followability" | "clip_followability";
             /** Name */
             name: string;
             /**
@@ -3334,6 +3659,72 @@ export interface components {
             /** Sha256 */
             sha256?: string | null;
         };
+        /**
+         * Placement
+         * @description Rigid placement of a part: rotate about the part's own origin about
+         *     global X, then Y, then Z (degrees), then translate (mm).
+         */
+        "Placement-Input": {
+            /**
+             * Translate
+             * @default [
+             *       0,
+             *       0,
+             *       0
+             *     ]
+             */
+            translate: [
+                number,
+                number,
+                number
+            ];
+            /**
+             * Rotate
+             * @default [
+             *       0,
+             *       0,
+             *       0
+             *     ]
+             */
+            rotate: [
+                number,
+                number,
+                number
+            ];
+        };
+        /**
+         * Placement
+         * @description Rigid placement of a part: rotate about the part's own origin about
+         *     global X, then Y, then Z (degrees), then translate (mm).
+         */
+        "Placement-Output": {
+            /**
+             * Translate
+             * @default [
+             *       0,
+             *       0,
+             *       0
+             *     ]
+             */
+            translate: [
+                number,
+                number,
+                number
+            ];
+            /**
+             * Rotate
+             * @default [
+             *       0,
+             *       0,
+             *       0
+             *     ]
+             */
+            rotate: [
+                number,
+                number,
+                number
+            ];
+        };
         /** Plane */
         "Plane-Input": {
             /**
@@ -3478,7 +3869,7 @@ export interface components {
              * @default plane_stress
              * @enum {string}
              */
-            formulation: "plane_stress" | "extrusion_preview" | "welt_followability" | "otr_followability";
+            formulation: "plane_stress" | "extrusion_preview" | "welt_followability" | "otr_followability" | "clip_followability";
             /**
              * Units
              * @default N-mm-s-tonne
@@ -3526,7 +3917,7 @@ export interface components {
              * @default plane_stress
              * @enum {string}
              */
-            formulation: "plane_stress" | "extrusion_preview" | "welt_followability" | "otr_followability";
+            formulation: "plane_stress" | "extrusion_preview" | "welt_followability" | "otr_followability" | "clip_followability";
             /**
              * Units
              * @default N-mm-s-tonne
@@ -5727,6 +6118,70 @@ export interface operations {
                 "application/json": components["schemas"]["Project-Input"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_panel_api_panels_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_panel_api_panels_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    panel_summary_api_panels__digest__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                digest: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

@@ -327,7 +327,9 @@ def write_metadata(project, mesh, job_dir, fixture=None):
         write_json(Path(job_dir) / "result-metadata.json", metadata(project, mesh, fixture))
         return
     if project.is_followability:
-        if project.is_otr:
+        if project.is_clip:
+            from .clip import metadata
+        elif project.is_otr:
             from .otr import metadata
         else:
             from .welt import metadata

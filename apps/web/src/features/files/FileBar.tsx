@@ -263,6 +263,7 @@ export function FileBar({
           <option value="welt_followability">{t('welt.name')}</option>
           <option value="holding_force">{t('holding.name')}</option>
           <option value="otr_followability">{t('otr.name')}</option>
+          <option value="clip_followability">{t('clip.name')}</option>
         </select>
         <button
           className="primary"

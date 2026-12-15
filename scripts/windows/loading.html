@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="__LANG__">
+<head>
+<meta charset="utf-8">
+<title>Abaqus-Lite</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f4f6f8; --ink: #1d2a33; --soft: #5b6b76; --line: #d5dde3; --accent: #567f96; --bad: #b03a45; --card: #fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #14191d; --ink: #e8eef2; --soft: #9fb0bb; --line: #2f3a42; --accent: #86adc3; --bad: #f0868f; --card: #1c2328; } }
+  body { margin: 0; height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--ink); font: 15px/1.6 "Yu Gothic UI", "Meiryo", "Segoe UI", sans-serif; }
+  main { width: min(620px, calc(100vw - 48px)); text-align: center; }
+  h1 { font-size: 26px; font-weight: 600; margin: 0 0 4px; }
+  p { margin: 6px 0; color: var(--soft); overflow-wrap: anywhere; }
+  .bar { height: 4px; margin: 22px auto; width: 240px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 40%; border-radius: 2px; background: var(--accent); animation: slide 1.4s ease-in-out infinite; }
+  @keyframes slide { from { transform: translateX(-100%) } to { transform: translateX(250%) } }
+  @media (prefers-reduced-motion: reduce) { .bar i { animation: none; width: 100% } }
+  #line { font-size: 13px; min-height: 1.6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #error { display: none; text-align: left; border: 1px solid var(--line); border-left: 4px solid var(--bad); border-radius: 6px; background: var(--card); padding: 14px 18px; margin-top: 18px; }
+  #error h2 { font-size: 16px; margin: 0 0 6px; color: var(--bad); }
+  pre { white-space: pre-wrap; word-break: break-word; font: 12px/1.5 Consolas, "MS Gothic", monospace; max-height: 34vh; overflow: auto; margin: 10px 0; }
+  .failed .bar, .failed #line, .failed #lead, .failed #slow { display: none !important; }
+  .failed #error { display: block; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Abaqus-Lite</h1>
+  <p id="lead"></p>
+  <div class="bar" aria-hidden="true"><i></i></div>
+  <p id="line" role="status"></p>
+  <p id="slow" hidden></p>
+  <section id="error" role="alert"><h2 id="error-title"></h2><p id="error-help"></p><pre id="error-log"></pre><p id="error-path"></p></section>
+</main>
+<script>
+  const words = {
+    ja: { lead: '起動しています…', slow: '初回や更新後の起動には数分かかることがあります。このままお待ちください。',
+      title: '起動できませんでした', help: '下の内容を確認してください。ウィンドウを閉じてからもう一度起動するか、install-abaqus-lite.cmd を実行してください。', log: 'ログ：' },
+    en: { lead: 'Starting…', slow: 'The first start and the start after an update can take several minutes. Please wait.',
+      title: 'Abaqus-Lite could not start', help: 'Read the message below. Close this window and start again, or run install-abaqus-lite.cmd.', log: 'Log: ' },
+  }
+  const text = words[document.documentElement.lang] || words.en
+  const el = (id) => document.getElementById(id)
+  el('lead').textContent = text.lead
+  el('slow').textContent = text.slow
+  setTimeout(() => { el('slow').hidden = false }, 8000)
+  window.startStatus = (state, lines, log) => {
+    if (state === 'failed') {
+      document.body.className = 'failed'
+      el('error-title').textContent = text.title
+      el('error-help').textContent = text.help
+      el('error-log').textContent = lines.join('\n')
+      el('error-path').textContent = text.log + log
+    } else el('line').textContent = lines[0] || ''
+  }
+</script>
+</body>
+</html>

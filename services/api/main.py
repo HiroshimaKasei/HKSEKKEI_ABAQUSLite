@@ -204,7 +204,7 @@ async def local_writes(request: Request, call_next):
             return JSONResponse(
                 {
                     "detail": "This browser build does not match the running API. "
-                    "Close Abaqus QOL and start it again from start-abaqus-qol.cmd.",
+                    "Close Abaqus-Lite and start it again.",
                     "code": "compatibility.api_mismatch",
                 },
                 409,

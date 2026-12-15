@@ -8,6 +8,10 @@ idempotent:
 * missing repository-local dependencies and browser build outputs are prepared
   when the prerequisites are installed, with an actionable message otherwise;
 * the browser opens only after ``/api/health`` answers, never in test mode.
+
+``scripts/desktop.py`` runs this file with ``--window``: no browser opens, and the
+server stops by itself once the desktop window is closed, no page is using it and
+no job is active. Closing the window therefore never ends a running analysis.
 """
 
 import argparse
@@ -43,9 +47,28 @@ def lock_path(port):
     """One lock per port, so a custom-port launch never joins the default instance."""
     return ROOT / ".local" / f"serve-{port}.lock"
 
+
+def window_lock_path(port):
+    """Held by the desktop window on this port; the kernel releases it on a crash."""
+    return ROOT / ".local" / f"window-{port}.lock"
+
+
 # Imported by the API, the worker and the engineering package. Every name must
 # resolve before the server starts, otherwise the failure is a bare traceback.
 REQUIRED_MODULES = "fastapi,uvicorn,pydantic,ezdxf,gmsh,numpy,shapely,psutil,httpx"
+if os.name == "nt":
+    REQUIRED_MODULES += ",webview"  # the desktop window
+
+# The pinned numpy and pydantic-core publish no wheels for Python 3.14.
+PYTHON_MIN, PYTHON_END = (3, 11), (3, 14)
+
+# Node.js that install-abaqus-lite.cmd keeps inside the checkout.
+LOCAL_NODE = ROOT / ".local" / "node"
+
+# A closed window leaves the server up this long, so a quick reopen is instant and
+# a browser tab that still polls (throttled to once a minute in the background)
+# keeps it alive.
+WINDOW_GRACE = 90.0
 
 
 def venv_python():
@@ -80,11 +103,11 @@ def reexec_inside_venv():
         )
     python = venv_python()
     if not python.is_file():
-        if sys.version_info < (3, 11):
+        if not PYTHON_MIN <= sys.version_info[:2] < PYTHON_END:
             raise SystemExit(
-                f"{PRODUCT}: Python 3.11 or newer is required (found "
+                f"{PRODUCT}: Python 3.11, 3.12 or 3.13 is required (found "
                 f"{sys.version.split()[0]}).\n"
-                "Install a current Python and run start-abaqus-qol.cmd again."
+                "Run install-abaqus-lite.cmd, which brings its own Python."
             )
         print(f"{PRODUCT}: creating the local Python environment once…", flush=True)
         run([sys.executable, "-m", "venv", str(ROOT / ".venv")])
@@ -143,28 +166,41 @@ def newest(paths):
     return latest
 
 
+def find_npm():
+    """npm from the installer's private Node.js, otherwise from PATH."""
+    if (LOCAL_NODE / "npm.cmd").is_file():
+        # npm scripts start ``node`` by name, so the folder has to be on PATH.
+        folder = str(LOCAL_NODE)
+        if folder not in os.environ.get("PATH", "").split(os.pathsep):
+            os.environ["PATH"] = folder + os.pathsep + os.environ.get("PATH", "")
+        return str(LOCAL_NODE / "npm.cmd")
+    return shutil.which("npm")
+
+
 def ensure_web(rebuild=False):
-    npm = shutil.which("npm")
-    if npm is None:
-        raise SystemExit(
-            f"{PRODUCT}: the browser build is missing and Node.js is not on PATH.\n"
-            "Install Node.js 20 or newer, then run start-abaqus-qol.cmd again."
-        )
     pending = ROOT / ".local" / "refresh-web-dependencies"
-    if pending.is_file() or not (WEB / "node_modules").is_dir():
-        print(f"{PRODUCT}: installing the browser dependencies once…", flush=True)
-        lock = WEB / "package-lock.json"
-        run([npm, "ci"] if lock.is_file() else [npm, "install"], cwd=WEB)
-        pending.unlink(missing_ok=True)
-        rebuild = True
     dist = WEB / "dist" / "index.html"
     sources = max(
         newest([WEB / "src", WEB / "assets"]),
         newest([WEB / name for name in ("index.html", "package.json", "vite.config.ts")]),
     )
-    if rebuild or not dist.is_file() or dist.stat().st_mtime < sources:
-        print(f"{PRODUCT}: building the browser bundle…", flush=True)
-        run([npm, "run", "build"], cwd=WEB)
+    if not (
+        rebuild or pending.is_file() or not dist.is_file() or dist.stat().st_mtime < sources
+    ):
+        return  # A current build needs neither Node.js nor node_modules.
+    npm = find_npm()
+    if npm is None:
+        raise SystemExit(
+            f"{PRODUCT}: the browser build is missing or out of date and Node.js was not found.\n"
+            "Run install-abaqus-lite.cmd, or install Node.js 22 or newer and start again."
+        )
+    if pending.is_file() or not (WEB / "node_modules").is_dir():
+        print(f"{PRODUCT}: installing the browser dependencies once…", flush=True)
+        lock = WEB / "package-lock.json"
+        run([npm, "ci"] if lock.is_file() else [npm, "install"], cwd=WEB)
+        pending.unlink(missing_ok=True)
+    print(f"{PRODUCT}: building the browser bundle…", flush=True)
+    run([npm, "run", "build"], cwd=WEB)
 
 
 def health(port, timeout=1.0):
@@ -417,7 +453,69 @@ def updates_enabled():
         return True
 
 
-def serve(port, test_data=None, browser=True):
+class PageActivity:
+    """ASGI wrapper that remembers when a page last called the API.
+
+    The launcher's own health and job checks (urllib) do not count.
+    """
+
+    def __init__(self, app):
+        self.app = app
+        self.last = time.monotonic()
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            agent = dict(scope.get("headers") or ()).get(b"user-agent", b"")
+            if not agent.startswith(b"Python-urllib"):
+                self.last = time.monotonic()
+        await self.app(scope, receive, send)
+
+
+def window_open(port):
+    """True while a desktop window holds its lock on this port."""
+    from services import ownership
+
+    lock = ownership.FileLock(window_lock_path(port))
+    if not lock.acquire():
+        return True
+    lock.release()
+    return False
+
+
+def stop_after_window(server, activity, port, grace, interval=2.0):
+    """End ``server`` once nobody needs it; an active or unreadable job list keeps it.
+
+    Two idle readings in a row are required, so a job that is just being queued
+    is not missed.
+    """
+    idle = 0
+    while not server.should_exit:
+        time.sleep(interval)
+        if window_open(port) or time.monotonic() - activity.last < grace:
+            idle = 0
+            continue
+        idle = idle + 1 if active_jobs(port) == [] else 0
+        if idle >= 2:
+            print(f"{PRODUCT}: the window is closed and no job is active. Stopping.", flush=True)
+            server.should_exit = True
+
+
+def wait_for_previous_server(port, seconds=20.0):
+    """Let a server that is just shutting down release the data directory first."""
+    from services import ownership
+
+    root = store_root()
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline and not health(port, timeout=0.5):
+        owner = ownership.FileLock(root / ownership.OWNER_LOCK)
+        free = owner.acquire()
+        owner.release()
+        if free and ownership.worker_lock_free(root):
+            return
+        time.sleep(0.25)
+
+
+def serve(port, test_data=None, browser=True, window_grace=None):
     sys.path.insert(0, str(ROOT))
     os.chdir(ROOT)
     os.environ["ABAQUS_QOL_PORT"] = str(port)
@@ -491,7 +589,23 @@ def serve(port, test_data=None, browser=True):
             f"  interpreter {sys.executable}",
             flush=True,
         )
-        uvicorn.run("services.api.main:app", host="127.0.0.1", port=port, log_level="warning")
+        if window_grace is None:
+            uvicorn.run(
+                "services.api.main:app", host="127.0.0.1", port=port, log_level="warning"
+            )
+        else:
+            from services.api.main import app
+
+            activity = PageActivity(app)
+            server = uvicorn.Server(
+                uvicorn.Config(activity, host="127.0.0.1", port=port, log_level="warning")
+            )
+            threading.Thread(
+                target=stop_after_window,
+                args=(server, activity, port, window_grace),
+                daemon=True,
+            ).start()
+            server.run()
     finally:
         if worker is not None and worker.poll() is None:
             stop.touch()
@@ -564,7 +678,17 @@ def main(argv=None):
     parser.add_argument("--prepare", action="store_true", help="Prepare dependencies and exit")
     parser.add_argument("--update", action="store_true",
                         help="Check the current Git branch for a fast-forward update before launch")
+    parser.add_argument("--stop", action="store_true",
+                        help="Stop the idle workbench of this checkout and exit")
+    parser.add_argument("--window", action="store_true",
+                        help="Serve the desktop window: no browser, stop when it is closed and idle")
+    parser.add_argument("--window-grace", type=float, default=WINDOW_GRACE, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    args.no_browser = args.no_browser or args.window
+    for stream in (sys.stdout, sys.stderr):
+        # A Japanese console or log file is cp932, which lacks some characters printed here.
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
 
     if args.test_data:
         # Automated tests supply the interpreter and expect no bootstrap side effects.
@@ -576,6 +700,22 @@ def main(argv=None):
     if not in_project_venv():
         reexec_inside_venv()
         return 0  # Unreachable: os.execv replaces the process.
+
+    if args.stop:
+        if not health(args.port):
+            print(f"{PRODUCT}: nothing is serving port {args.port}.")
+            return 0
+        if window_open(args.port):
+            print(f"{PRODUCT}: the Abaqus-Lite window is open. Close it first.")
+            return 1
+        if quiesce_workbench(args.port):
+            print(f"{PRODUCT}: the workbench on port {args.port} was stopped.")
+            return 0
+        print(
+            f"{PRODUCT}: the workbench on port {args.port} was kept. A job is active, or it was "
+            "started from another folder. Close it after its jobs have finished."
+        )
+        return 1
 
     if args.update and not (args.status or args.prepare) and not updates_enabled():
         print("Abaqus-Lite: update check on launch is turned off in Settings.", flush=True)
@@ -614,7 +754,7 @@ def main(argv=None):
         else:
             print(f"{PRODUCT}: nothing is serving port {args.port}.")
         return 0
-    if args.update and existing and compatibility(existing) in {"different-api", "different-build"}:
+    if (args.update or args.window) and existing and compatibility(existing) in {"different-api", "different-build"}:
         if quiesce_workbench(args.port):
             existing = None
         else:
@@ -695,6 +835,8 @@ def main(argv=None):
             f"{PRODUCT}: port {args.port} is used by another application.\n"
             f"Choose a free port, for example: start-abaqus-qol.cmd --port {args.port + 1}"
         )
+    if args.window:
+        wait_for_previous_server(args.port)
     lock = acquire_lock(args.port)
     if lock is not True:
         # A simultaneous launch won the race; join it instead of starting another worker.
@@ -708,7 +850,10 @@ def main(argv=None):
             time.sleep(0.25)
         raise SystemExit(f"{PRODUCT}: another launch did not become ready in time.")
     try:
-        serve(args.port, browser=not args.no_browser)
+        if args.window:
+            serve(args.port, browser=False, window_grace=args.window_grace)
+        else:
+            serve(args.port, browser=not args.no_browser)
     finally:
         lock_path(args.port).unlink(missing_ok=True)
     return 0

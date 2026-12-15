@@ -1,6 +1,6 @@
 # Current agent handoff
 
-Updated 14 December 2026 for 3D clip-mounted seal followability (see below; uncommitted at handoff unless git log says otherwise). Earlier documentation baseline: commit 193b653. At entry the only untracked path was .codex/; preserve this local configuration and do not commit it by default.
+Updated 15 December 2026 for the client installer and desktop window (see below; uncommitted at handoff unless git log says otherwise). Earlier documentation baseline: commit 193b653. At entry the only untracked path was .codex/; preserve this local configuration and do not commit it by default.
 
 ## Start here
 
@@ -51,6 +51,24 @@ Evidence: full Python suite 638 passed / 32 skipped; typecheck, i18n (1,694 keys
 15 December evidence: full Python suite 642 passed / 32 skipped; typecheck, i18n (1,710 keys), encoding and build passed; full browser suite 241 passed / 32 skipped / 0 failed. The C3D8R rerun of 5R45 brought peak CPRESS to 10.55 MPa (supplied 21.06 MPa), and final max U to 26.76 mm (supplied 27.34 mm); mid-step U is still 13.5 vs 17.3 mm. The supplied combi.stp is a 50 mm seal extrusion, not a panel, and the supplied panel has no holes, so hole detection was checked on a synthetic STEP plate only.
 
 Next slice: test with a real customer STEP panel that has clip holes; explain the mid-step displacement difference (seal wedges, R3D3 vs R3D4 facets, mesh density), then mesh/increment sensitivity; capture manual screens for chapter 11; consider deformed-surface export. Noticed: choosing a simulation type right after the Dashboard loads can be lost, creating a compression model (cause not investigated; the clip spec retries the selection).
+
+## Installer and desktop window (15 December 2026, uncommitted at handoff)
+
+A new client PC runs [install-abaqus-lite.cmd](install-abaqus-lite.cmd) once and then starts Abaqus-Lite from its desktop icon, in its own window.
+
+- **Window**: [scripts/desktop.py](scripts/desktop.py), started by `Abaqus-Lite.exe` ([source](scripts/windows/AbaqusLite.cs)). It follows HKAI_AIKENSA (pywebview 6.2.1 on Edge WebView2, loading page first, server as a separate process), but resizable and not full screen. `Abaqus-Lite.exe --browser` and `start-abaqus-qol.cmd` still open a browser.
+- **Closing never ends an analysis**: the hidden `serve.py --window` stops itself only when the window lock is free, no page called the API for 90 s and `/api/jobs` is empty twice. An unreadable job list keeps it running. `serve.py --stop` stops an idle workbench and refuses while the window is open or a job is active.
+- **Installer**: [install.ps1](scripts/windows/install.ps1) uses its own Python 3.11.18 in `.local/python` (the build HKAI_AIKENSA uses), Node.js 24.24.0 in `.local/node` when none is installed, and the WebView2 bootstrapper when Windows lacks the runtime. Versions and SHA-256 values are pinned at its top. Abaqus is only looked for. It ends with `desktop.py --check`.
+- **Also changed**: a current web build no longer needs Node.js; Python 3.14 is refused, because the pinned numpy and pydantic-core have no wheels for it; `serve.py` no longer fails on a cp932 pipe.
+- `adapt_webview` replaces two methods of pywebview 6.2.1. Review it when changing that version.
+
+Checked on this PC, in a separate copy with isolated data and the launcher double: the full install with Python, Node.js and Git hidden from PATH, in a folder with Japanese characters and a space; a second run; repair after moving the folder; refusal while the window is open. In the real window: DXF upload, the viewport and results, INP and CSV downloads (link and blob) through the Save dialog, the INP in a second window, the Tk file dialog, closing during a run (the run completed, then the server ended), and the failure page.
+
+Suites: full Python 673 passed / 33 skipped, then the window and startup tests again after the last edits with the real-window test on (69 passed); i18n (1,710 keys), encoding, typecheck and build passed; browser suite result in the line below.
+
+BROWSER_RESULT
+
+**Not checked**: a PC that never had these tools, Windows 10, a PC without WebView2 (only the download and its Microsoft signature were checked), a proxy, antivirus or AppLocker, the desktop shortcut step itself, a PC without a GPU, and a licensed solve started from the window.
 
 ## Client UI delivery (HKSEKKEI_ABAQUSLite, 11 December 2026)
 

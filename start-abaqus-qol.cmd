@@ -20,22 +20,22 @@ rem No repository environment yet. Find a bootstrap interpreter once; serve.py
 rem creates .venv, installs the pinned dependencies and builds the bundle.
 where py >nul 2>nul
 if not errorlevel 1 (
-  py -3.11 -c "import sys; raise SystemExit(0 if sys.version_info[:2] >= (3,11) else 1)" >nul 2>nul
+  py -3.11 -c "import sys; raise SystemExit(0 if (3,11) <= sys.version_info[:2] < (3,14) else 1)" >nul 2>nul
   if not errorlevel 1 goto py311
-  py -3 -c "import sys; raise SystemExit(0 if sys.version_info[:2] >= (3,11) else 1)" >nul 2>nul
+  py -3 -c "import sys; raise SystemExit(0 if (3,11) <= sys.version_info[:2] < (3,14) else 1)" >nul 2>nul
   if not errorlevel 1 goto py3
 )
 
 where python >nul 2>nul
 if not errorlevel 1 (
-  python -c "import sys; raise SystemExit(0 if sys.version_info[:2] >= (3,11) else 1)" >nul 2>nul
+  python -c "import sys; raise SystemExit(0 if (3,11) <= sys.version_info[:2] < (3,14) else 1)" >nul 2>nul
   if not errorlevel 1 goto path_python
 )
 
 echo.
-echo Abaqus QOL: Python 3.11 or newer was not found.
-echo Install Python from https://www.python.org/downloads/ and tick
-echo "Add python.exe to PATH", then run this file again.
+echo Abaqus QOL: Python 3.11, 3.12 or 3.13 was not found.
+echo Double-click install-abaqus-lite.cmd in this folder. It installs everything
+echo that Abaqus-Lite needs, including its own Python.
 echo.
 echo Alternatively create the environment once from this folder:
 echo     py -3.11 -m venv .venv

@@ -106,7 +106,7 @@ export const ja = {
   'compat.staleTab':
     'このタブは実行中の API と異なるビルドを表示しています。ページを再読み込みしてください。',
   'compat.apiMismatch':
-    'この画面と実行中の API の版が一致しません。Abaqus-Lite を閉じ、start-abaqus-qol.cmd から起動し直してください。',
+    'この画面と実行中の API の版が一致しません。Abaqus-Lite を閉じて、起動し直してください。',
   'compat.unreachable':
     'ローカル API に接続できません。Abaqus-Lite が起動しているか確認し、再読み込みしてください。',
   'compat.reload': '再読み込み',
@@ -687,7 +687,7 @@ export const ja = {
     '{path} はこのセッションの保存後に変更されています。新しいファイルを上書きしますか？',
   'file.resultFolder': '結果の保存先',
   'file.resultFolderHint':
-    '抽出成功後に、保存したモデルの隣へ .aqresult を書き出します。ブラウザを閉じていても実行されます。',
+    '抽出成功後に、保存したモデルの隣へ .aqresult を書き出します。ウィンドウを閉じていても実行されます。',
   'file.resultFolderDerived': '保存したモデルファイルによって決まります。結果はその隣に書き出されます。',
   'file.resultFolderSaveFirst':
     '先にモデルを保存してください。.aqresult はその .aqmodel ファイルの隣に書き出されます。',

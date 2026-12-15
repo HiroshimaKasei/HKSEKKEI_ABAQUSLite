@@ -1,7 +1,10 @@
 annotated-types==0.8.0
 anyio==4.16.0
+bottle==0.13.5; sys_platform == "win32"
 certifi==2026.10.23
+cffi==2.1.1; sys_platform == "win32"
 click==8.5.1
+clr_loader==0.3.1; sys_platform == "win32"
 colorama==0.4.6
 ezdxf==1.4.2
 fastapi==0.116.1
@@ -15,13 +18,17 @@ iniconfig==2.3.1
 numpy==2.2.6
 packaging==26.3
 pluggy==1.7.0
+proxy_tools==0.1.0; sys_platform == "win32"
 psutil==7.0.0
+pycparser==3.12; sys_platform == "win32"
 pydantic==2.11.7
 pydantic_core==2.33.2
 Pygments==2.21.0
 pyparsing==3.3.3
 pytest==8.4.1
 python-multipart==0.0.20
+pythonnet==3.2.1; sys_platform == "win32"
+pywebview==6.2.1; sys_platform == "win32"
 shapely==2.1.2
 starlette==0.47.3
 typing-inspection==0.4.5

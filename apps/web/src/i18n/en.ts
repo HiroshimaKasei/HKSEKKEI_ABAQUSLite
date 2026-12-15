@@ -105,7 +105,7 @@ export const en: Dictionary = {
   'compat.staleTab':
     'This tab shows a different browser build than the running API. Reload the page.',
   'compat.apiMismatch':
-    'This interface and the running API are different generations. Close Abaqus-Lite and start it again from start-abaqus-qol.cmd.',
+    'This interface and the running API are different generations. Close Abaqus-Lite and start it again.',
   'compat.unreachable':
     'The local API cannot be reached. Check that Abaqus-Lite is running, then reload.',
   'compat.reload': 'Reload',
@@ -695,7 +695,7 @@ export const en: Dictionary = {
     '{path} changed on disk since this session saved it. Overwrite the newer file?',
   'file.resultFolder': 'Results will be saved in',
   'file.resultFolderHint':
-    'The worker writes the .aqresult beside the saved model after a successful extraction, even when the browser is closed.',
+    'The worker writes the .aqresult beside the saved model after a successful extraction, even when the window is closed.',
   'file.resultFolderDerived': 'Fixed by the saved model file; the result is written beside it.',
   'file.resultFolderSaveFirst':
     'Save the model first. The .aqresult is written beside that exact .aqmodel file.',

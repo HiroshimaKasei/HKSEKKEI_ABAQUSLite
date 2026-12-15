@@ -1,6 +1,6 @@
 # Current agent handoff
 
-Updated 15 December 2026 for the client installer and desktop window (see below; uncommitted at handoff unless git log says otherwise). Earlier documentation baseline: commit 193b653. At entry the only untracked path was .codex/; preserve this local configuration and do not commit it by default.
+Updated 15 December 2026 for the client installer and desktop window (see below; commit 29eca73). Earlier documentation baseline: commit 193b653. At entry the only untracked path was .codex/; preserve this local configuration and do not commit it by default.
 
 ## Start here
 
@@ -52,7 +52,7 @@ Evidence: full Python suite 638 passed / 32 skipped; typecheck, i18n (1,694 keys
 
 Next slice: test with a real customer STEP panel that has clip holes; explain the mid-step displacement difference (seal wedges, R3D3 vs R3D4 facets, mesh density), then mesh/increment sensitivity; capture manual screens for chapter 11; consider deformed-surface export. Noticed: choosing a simulation type right after the Dashboard loads can be lost, creating a compression model (cause not investigated; the clip spec retries the selection).
 
-## Installer and desktop window (15 December 2026, uncommitted at handoff)
+## Installer and desktop window (15 December 2026, commit 29eca73)
 
 A new client PC runs [install-abaqus-lite.cmd](install-abaqus-lite.cmd) once and then starts Abaqus-Lite from its desktop icon, in its own window.
 
@@ -64,9 +64,7 @@ A new client PC runs [install-abaqus-lite.cmd](install-abaqus-lite.cmd) once and
 
 Checked on this PC, in a separate copy with isolated data and the launcher double: the full install with Python, Node.js and Git hidden from PATH, in a folder with Japanese characters and a space; a second run; repair after moving the folder; refusal while the window is open. In the real window: DXF upload, the viewport and results, INP and CSV downloads (link and blob) through the Save dialog, the INP in a second window, the Tk file dialog, closing during a run (the run completed, then the server ended), and the failure page.
 
-Suites: full Python 673 passed / 33 skipped, then the window and startup tests again after the last edits with the real-window test on (69 passed); i18n (1,710 keys), encoding, typecheck and build passed; browser suite result in the line below.
-
-BROWSER_RESULT
+Suites: full Python 673 passed / 33 skipped, then the window and startup tests again after the last edits with the real-window test on (69 passed); i18n (1,710 keys), encoding, typecheck and build passed; full browser suite 241 passed / 32 skipped / 0 failed.
 
 **Not checked**: a PC that never had these tools, Windows 10, a PC without WebView2 (only the download and its Microsoft signature were checked), a proxy, antivirus or AppLocker, the desktop shortcut step itself, a PC without a GPU, and a licensed solve started from the window.
 

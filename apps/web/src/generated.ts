@@ -821,6 +821,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{pid}/components/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Components
+         * @description Delete imported parts as one new revision; earlier revisions keep them.
+         */
+        post: operations["remove_components_api_projects__pid__components_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{pid}/partition": {
         parameters: {
             query?: never;
@@ -943,6 +963,26 @@ export interface paths {
         };
         /** Panel Summary */
         get: operations["panel_summary_api_panels__digest__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/panels/{digest}/holes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Panel Holes
+         * @description Hole features found in the stored panel file (panel file coordinates).
+         */
+        get: operations["panel_holes_api_panels__digest__holes_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2058,6 +2098,16 @@ export interface components {
              * @enum {string}
              */
             role: "seal" | "moving_panel" | "vehicle_body" | "unassigned";
+        };
+        /** ComponentRemoval */
+        ComponentRemoval: {
+            /**
+             * Base
+             * Format: uuid
+             */
+            base: string;
+            /** Components */
+            components: string[];
         };
         /** Contact */
         "Contact-Input": {
@@ -5971,6 +6021,41 @@ export interface operations {
             };
         };
     };
+    remove_components_api_projects__pid__components_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComponentRemoval"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Revision"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     partition_model_api_projects__pid__partition_post: {
         parameters: {
             query?: never;
@@ -6173,6 +6258,37 @@ export interface operations {
         };
     };
     panel_summary_api_panels__digest__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                digest: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    panel_holes_api_panels__digest__holes_get: {
         parameters: {
             query?: never;
             header?: never;

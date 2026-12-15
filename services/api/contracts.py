@@ -233,6 +233,11 @@ class HoldingWalls(Contract):
     strokes: list[Stroke] = Field(min_length=2, max_length=2)
 
 
+class ComponentRemoval(Contract):
+    base: UUID
+    components: list[str] = Field(min_length=1, max_length=512)
+
+
 class PartitionApply(Contract):
     base: UUID
     cut: PartitionCut | None = None

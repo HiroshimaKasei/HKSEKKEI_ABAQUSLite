@@ -356,13 +356,13 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
   const [wallEditing, setWallEditing] = useState(false)
   const [wallStart, setWallStart] = useState<[number, number] | null>(null)
   const [wallHover, setWallHover] = useState<[number, number] | null>(null)
-  function savedWalls(): WallStroke[] {
-    const vertices = new Map(p.vertices.map(v => [v.id, v.xyz]))
-    return p.edges.filter(e => ['holding-wall-1', 'holding-wall-2'].includes(e.component)).map(e => ({
+  function savedWalls(setup = p): WallStroke[] {
+    const vertices = new Map(setup.vertices.map(v => [v.id, v.xyz]))
+    return setup.edges.filter(e => ['holding-wall-1', 'holding-wall-2'].includes(e.component)).map(e => ({
       a: vertices.get(e.start)!.slice(0, 2) as [number, number], b: vertices.get(e.end)!.slice(0, 2) as [number, number],
     }))
   }
-  const [wallStrokes, setWallStrokes] = useState<WallStroke[]>(savedWalls)
+  const [wallStrokes, setWallStrokes] = useState<WallStroke[]>(() => savedWalls())
   function cancelWalls() {
     setWallStrokes(savedWalls()); setWallStart(null); setWallHover(null)
     setWallActive(false); setWallEditing(false)
@@ -387,6 +387,23 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
     })
     setWallActive(false); setWallEditing(false); setWallStart(null)
     replaceRoute('workspace/' + saved.id); setRev(saved); setP(saved.setup)
+  }
+  async function deleteComponent(id: string) {
+    const base = await save()
+    const saved = await request<Revision>('/api/projects/' + base.project + '/components/remove', 'POST', {
+      base: base.id, components: [id],
+    })
+    resetCut(); setCutTarget(null)
+    const removed = new Set([id, ...p.faces.filter(f => f.component === id).map(f => f.id)])
+    select(old => old && [old.component, ...(old.componentIds ?? []), ...(old.faceIds ?? [])]
+      .some(value => value && removed.has(value)) ? null : old)
+    hide(old => old.filter(value => value !== id))
+    if (!wallEditing) setWallStrokes(savedWalls(saved.setup))
+    // Update in place: a route change would rebuild the page and show every
+    // hidden part again. The next write must start from this revision.
+    autosave.forget()
+    setRev(saved); setP(saved.setup)
+    refresh(g => g + 1)
   }
   const [cutTarget, setCutTarget] = useState<string | null>(null)
   const [cutArmed, setCutArmed] = useState(false)
@@ -2224,6 +2241,9 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
               else select({ kind, id, entity: id, component: componentId })
             }}
             onRename={renameComponent}
+            onDelete={followability || locked || archivedModel ? undefined
+              : (id) => void execute(() => deleteComponent(id))}
+            deleting={busy}
           />
         </aside>
         <section className="canvas-card card">

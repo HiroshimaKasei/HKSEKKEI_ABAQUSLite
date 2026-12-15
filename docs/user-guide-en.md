@@ -433,6 +433,12 @@ stay unchanged, so a rename does not force a remesh. Component rows in the mesh 
 display name, role, inclusion, element type and count; an intentionally excluded body panel is marked
 “Excluded from analysis”, not “no elements”.
 
+**Delete detected parts (2D compression and holding force).** The red bin beside the eye icon removes a
+part from the model, not only from view. It acts at once, with no confirmation. Its edges, regions, local
+mesh sizes and selection entries go with it; a boundary shared with a remaining region is kept. The mesh
+must be generated again. The last part cannot be deleted. To get a part back, import the drawing again.
+Earlier runs and the original drawing file are not changed.
+
 **Paste laboratory data.** In a hyperfoam card, **Paste table data** parses the clipboard into a review.
 Three columns are expected (stress, axial nominal strain, lateral nominal strain), values are kept in
 source order without rounding or sorting, blank lines are ignored, and one documented header line is

@@ -68,7 +68,7 @@ When you open a model, the Workspace shows:
 | **Properties** | The settings for the selected stage or object. |
 | **Explanation card** | On Motion (2D) and on the guide, panel and wall settings (3D): a plain-language summary, a figure that follows your values, and a legend giving each symbol's field, value and meaning. Point at a legend row or click a field to highlight its mark; **Enlarge the figure** opens it full size. |
 | **Viewport** | The drawing, mesh or result. Wheel zooms, Shift + drag or middle drag pans, **F** or the frame button fits the view. **2D / 3D** switches the view. |
-| **Assembly tree** | Every component with its role. The pencil renames a component (the CAD identity is kept). |
+| **Assembly tree** | Every component with its role. The pencil renames a component (the CAD identity is kept) and the eye hides it. In 2D compression and holding force, the red bin deletes it from the model at once, without asking. |
 
 ## 1.6 Saving and files
 

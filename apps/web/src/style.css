@@ -2427,8 +2427,14 @@ button.destructive.solid:hover:not(:disabled) {
   text-overflow: ellipsis;
 }
 .tree-row .tree-rename-open,
-.tree-row > button:last-child {
+.tree-row > button:not(.tree-item) {
   flex: none;
+}
+.tree-row .tree-delete svg {
+  color: var(--color-danger);
+}
+.tree-row .tree-delete:hover:not(:disabled) {
+  background: var(--color-danger-surface);
 }
 
 /* --------------------------------------------- analysis action group (left) */

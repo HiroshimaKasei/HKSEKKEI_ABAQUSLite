@@ -1,5 +1,12 @@
 # Implementation report
 
+## Delete detected parts in 2D models · 15 December 2026
+
+In 2D compression and holding force, each row of the Assembly tree has a red bin directly after the hide button. It deletes the part from the model immediately, without a confirmation.
+
+- [components.py](../packages/engineering/components.py) removes the part with its regions, edges, unused vertices, local mesh sizes and selection entries. A boundary that a remaining region still uses passes to that region's part. Other IDs and settings are unchanged, so the step sequence follows the remaining roles and the mesh becomes out of date.
+- `POST /api/projects/{pid}/components/remove` saves the result as a new revision, like the partition and retaining-wall routes; the general save route still refuses geometry changes. Earlier revisions and the drawing file are kept. The last part, and parts of 3D followability models, are refused.
+
 ## Clip pitch, panel holes and C3D8R clips · 15 December 2026
 
 Clip followability now works from a STEP panel's own hole features. Users can also design the clip pitch inside the app.

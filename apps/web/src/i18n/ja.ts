@@ -372,6 +372,8 @@ export const ja = {
   'workspace.renameSave': '{name} の名前を保存',
   'workspace.renameCancel': '{name} の名前変更をキャンセル',
   'workspace.toggleVisibility': '{name} の表示を切り替え',
+  'workspace.deletePart': '{name} をモデルから削除',
+  'workspace.deleteLastPart': '最後の部品は削除できません。別の図面を取り込んでください。',
   'workspace.geometryViewport': '形状ビューポート',
   'workspace.view3d': '3D モデル',
   'workspace.view2d': '断面 XY',

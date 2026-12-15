@@ -370,6 +370,8 @@ export const en: Dictionary = {
   'workspace.renameSave': 'Save name for {name}',
   'workspace.renameCancel': 'Cancel renaming {name}',
   'workspace.toggleVisibility': 'Toggle visibility {name}',
+  'workspace.deletePart': 'Delete {name} from the model',
+  'workspace.deleteLastPart': 'The last part cannot be deleted. Import another drawing instead.',
   'workspace.geometryViewport': 'Geometry viewport',
   'workspace.view3d': '3D MODEL',
   'workspace.view2d': 'SECTION XY',

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Box, Check, ChevronDown, ChevronRight, Eye, EyeOff, Layers3, Pencil, ScanLine, X } from 'lucide-react'
+import { Box, Check, ChevronDown, ChevronRight, Eye, EyeOff, Layers3, Pencil, ScanLine, Trash2, X } from 'lucide-react'
 import type { Project } from '../../api'
 import { useTranslate } from '../../i18n'
 import type { SelectionMode } from '../../viewportModel'
@@ -24,6 +24,8 @@ export function AssemblyTree({
   onVisibility,
   onPick,
   onRename,
+  onDelete,
+  deleting,
 }: {
   project: Project
   currentComponent?: string
@@ -36,6 +38,9 @@ export function AssemblyTree({
   onVisibility: (componentId: string) => void
   onPick: (kind: SelectionMode, id: string, component: string, multi?: boolean) => void
   onRename: (componentId: string, alias: string) => void
+  /** Absent where parts cannot be deleted (3D followability, read-only models). */
+  onDelete?: (componentId: string) => void
+  deleting?: boolean
 }) {
   const t = useTranslate()
   const [editing, setEditing] = useState<string | null>(null)
@@ -146,6 +151,19 @@ export function AssemblyTree({
               >
                 {hidden.includes(component.id) ? <EyeOff /> : <Eye />}
               </button>
+              {onDelete && (
+                <button
+                  type="button"
+                  className="tree-delete"
+                  aria-label={t('workspace.deletePart', { name: label })}
+                  title={project.components.length > 1
+                    ? t('workspace.deletePart', { name: label }) : t('workspace.deleteLastPart')}
+                  disabled={deleting || project.components.length < 2}
+                  onClick={() => onDelete(component.id)}
+                >
+                  <Trash2 />
+                </button>
+              )}
             </div>
             {open && (
               <div className="children">

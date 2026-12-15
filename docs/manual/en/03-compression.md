@@ -47,6 +47,8 @@ If the import is refused, the message names the problem curve; see [9. Troublesh
    - **Door panel** for the moving rigid profile;
    - **Body panel** for an optional rigid profile that is seated before the door closes.
 3. Optionally rename components with the pencil icon. Renaming never forces a new mesh.
+4. Delete parts you do not need with the red bin beside the eye icon. There is no confirmation and no
+   undo button; import the drawing again to get a part back. Generate the mesh again afterwards.
 
 ![Roles assigned](../images/en/c03-components-roles.jpg)
 

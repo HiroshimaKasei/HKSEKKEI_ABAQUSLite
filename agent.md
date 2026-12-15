@@ -52,6 +52,12 @@ Evidence: full Python suite 638 passed / 32 skipped; typecheck, i18n (1,694 keys
 
 Next slice: test with a real customer STEP panel that has clip holes; explain the mid-step displacement difference (seal wedges, R3D3 vs R3D4 facets, mesh density), then mesh/increment sensitivity; capture manual screens for chapter 11; consider deformed-surface export. Noticed: choosing a simulation type right after the Dashboard loads can be lost, creating a compression model (cause not investigated; the clip spec retries the selection).
 
+## Delete detected parts (15 December 2026)
+
+2D compression and holding force: a red bin after the eye icon in the Assembly tree deletes a part at once, with no confirmation and no undo. `POST /api/projects/{pid}/components/remove` → [components.py](packages/engineering/components.py); UI in [AssemblyTree.tsx](apps/web/src/features/workspace/AssemblyTree.tsx) and `deleteComponent` in Workspace. It updates in place (no route change, so hidden parts stay hidden) and calls `autosave.forget()` so the next write uses the new revision. The last part and 3D followability parts cannot be deleted.
+
+Suites: full Python 678 passed / 34 skipped; i18n (1,712 keys), encoding, typecheck and build passed; full browser suite 245 passed / 32 skipped / 0 failed. Tests: [test_component_removal.py](tests/test_component_removal.py), [component-delete.spec.ts](apps/web/tests/component-delete.spec.ts). Not tried on a customer drawing; no solver run (the solver deck code is unchanged).
+
 ## Installer and desktop window (15 December 2026, commit 29eca73)
 
 A new client PC runs [install-abaqus-lite.cmd](install-abaqus-lite.cmd) once and then starts Abaqus-Lite from its desktop icon, in its own window.

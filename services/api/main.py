@@ -62,6 +62,7 @@ from .contracts import (
     NewProjectGroup,
     OpenFileRequest,
     PackageResultRequest,
+    ComponentRemoval,
     HoldingWalls,
     PartitionApply,
     PartitionPreview,
@@ -1176,6 +1177,18 @@ def holding_walls(pid: UUID, body: HoldingWalls):
         raise store.Conflict("The base revision belongs to another model.")
     from packages.engineering.holding import with_walls
     candidate = with_walls(Project.model_validate(previous["setup"]), body.strokes)
+    return revision_payload(store.save(candidate.model_dump(mode="json"), str(pid), str(body.base), previous["source_id"]))
+
+
+@app.post("/api/projects/{pid}/components/remove", response_model=Revision)
+def remove_components(pid: UUID, body: ComponentRemoval):
+    """Delete imported parts as one new revision; earlier revisions keep them."""
+    assert_editable(pid)
+    previous = store.revision(body.base)
+    if previous["project"] != str(pid):
+        raise store.Conflict("The base revision belongs to another model.")
+    from packages.engineering.components import without_components
+    candidate = without_components(Project.model_validate(previous["setup"]), body.components)
     return revision_payload(store.save(candidate.model_dump(mode="json"), str(pid), str(body.base), previous["source_id"]))
 
 

@@ -34,7 +34,7 @@ forces are always calculated.
 
 The submitted run is frozen: it keeps the exact deck, mesh and setup. Editing the model afterwards
 never changes it. Results are written next to the `.aqmodel` as
-`<model>-<run>-<time>-<id>.aqresult`, even if you close the browser.
+`<model>-<run>-<time>-<id>.aqresult`, even if you close the window.
 
 ## 7.3 Follow progress
 

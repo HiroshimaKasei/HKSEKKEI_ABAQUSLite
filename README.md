@@ -28,31 +28,47 @@ Choose the simulation type beside **New model**. **2D compression** supports sin
 > Dassault Systèmes. "Abaqus" is a trademark of its owner and is used here only to describe the
 > solver format this tool reads and writes.
 
-## Internal client checkout
+## Install on a client PC
 
-Clone the client’s private release repository on first installation. For updates, let active jobs finish, close the workbench from its launcher window, and run the following commands in the checkout. The first installation prerequisites are listed below.
+1. Put the Abaqus-Lite folder somewhere you can write, with a short path such as `C:\Abaqus-Lite` (not Program Files). Cloning the client's private release repository is the preferred way, because only a Git checkout updates itself:
 
-~~~powershell
-git pull --ff-only
-.\start-abaqus-qol.cmd
-~~~
+   ~~~powershell
+   git clone https://github.com/HiroshimaKasei/HKSEKKEI_ABAQUSLite.git C:\Abaqus-Lite
+   ~~~
 
-If the update changes Python requirements or the npm lockfile, refresh the affected dependencies before starting: `.\.venv\Scripts\python.exe -m pip install -r requirements.txt` and `npm --prefix apps/web ci`, respectively. Use `.\start-abaqus-qol.cmd --rebuild` to force a fresh frontend build.
+2. Double-click **`install-abaqus-lite.cmd`** in that folder. No administrator rights are needed. It needs an internet connection and about 1 GB of disk space.
+3. Start **Abaqus-Lite** from its desktop icon.
+
+The installer prepares everything the workbench needs, inside the folder where possible:
+
+| Part | What the installer does |
+|---|---|
+| Windows | Requires 64-bit Windows 10 (1809 or later) or 11 with .NET Framework 4.8, and stops with a message otherwise |
+| Python | Puts its own Python 3.11 in `.local\python`. An installed Python is neither needed nor changed |
+| Python packages | Creates `.venv` and installs the versions in `requirements.lock.txt` |
+| Web UI | Uses an installed Node.js 22 or newer, otherwise puts its own in `.local\node`, then builds the UI |
+| Window | Installs the Microsoft Edge WebView2 Runtime when Windows does not have it (Windows 11 does) |
+| Shortcut | Builds `Abaqus-Lite.exe` and places **Abaqus-Lite** on the desktop |
+| Abaqus | Reports whether a launcher was found. Abaqus is licensed software and is never installed |
+| Git | Reports when it is missing. It is needed only for automatic updates |
+
+It ends by opening the window once on temporary data, checking the page and its 3D view, and closing it. Downloads are checked against fixed SHA-256 values, or the Microsoft signature for WebView2. Run the file again at any time to repair an installation or after moving the folder: finished steps are skipped, and models and results are not touched. It refuses to run while the window is open or an analysis is active. The log is `.local\install.log`. Options are described at the top of [install.ps1](scripts/windows/install.ps1), for example `-NoShortcut` and `-Language en`.
 
 ## Start on Windows
 
-Double-click `create-abaqus-lite-shortcut.cmd` once to build `Abaqus-Lite.exe` and add **Abaqus-Lite** to your Windows desktop. The same action is available as **Create shortcut** in the first-run welcome guide and in **Settings → Data and about**. The shortcut starts the workbench and checks the current branch’s configured GitHub upstream. It applies fast-forward updates, preserves local edits, and uses the local checkout when offline. If an analysis is active, the launcher keeps that session open. Open the shortcut again after the analysis finishes to apply the update. `Abaqus-Lite.exe --no-update` starts directly from disk.
+The **Abaqus-Lite** desktop icon opens the workbench in its own window: a normal, resizable window with a title bar. No browser is involved. A second click brings the open window to the front. Saving a download asks for the folder, and **Inspect input deck** opens the INP in a second window.
 
-The shortcut follows the configured upstream; it does not switch branches or repositories. A client tracking `origin/main` only receives commits published to that repository’s `main`. A shortcut to the batch file needs `--update`, and a browser bookmark never updates the checkout. If the EXE still opens an older version, let jobs finish and inspect the launcher console for a deferred update or fetch/merge error. In the client checkout, `git branch -vv` shows the tracked branch and `git remote -v` shows the repository. Missing Git, offline/authentication failures, conflicting local edits, or a diverged branch leave the local version in place; the updater never force-resets client changes. Recreate an old shortcut with `create-abaqus-lite-shortcut.cmd` after updating the checkout.
+**Closing the window does not stop an analysis.** When a job is running or waiting, the window names it and asks before closing. The server continues hidden in the background. It stops by itself about 90 seconds after the window is closed, once no job is active. Open Abaqus-Lite again to see the running job. If a start fails, the window shows the reason and the log file in `.local\logs`.
 
-You can also double-click **`start-abaqus-qol.cmd`**. With Python 3.11+ and Node.js
-installed, the first launch creates the repository environment, installs the pinned dependencies,
-builds the browser bundle, starts the workbench and its worker, waits until `/api/health` reports
-ready, and opens the default browser. A second double-click reuses the running instance. If a
-prerequisite is missing, or the port belongs to another application, the launcher prints exactly what
-to do. No execution-policy change and no login are required.
+The icon also checks the current branch's configured GitHub upstream before it opens. It applies fast-forward updates, preserves local edits, and uses the local version when offline. If an analysis is active, that session is kept. Open the icon again after the analysis finishes to apply the update. The check can be turned off in **Settings**. `Abaqus-Lite.exe --no-update` skips it once.
 
-To set it up manually instead:
+The shortcut follows the configured upstream; it does not switch branches or repositories. A client tracking `origin/main` only receives commits published to that repository's `main`. If an older version still opens, let jobs finish and read the newest file in `.local\logs` for a deferred update or a fetch/merge error. `git branch -vv` shows the tracked branch and `git remote -v` shows the repository. Missing Git, offline or authentication failures, conflicting local edits, or a diverged branch leave the local version in place; the updater never force-resets client changes. The first start after updating an installation from before 15 December 2026 still opens the browser once; the next start uses the window. After a manual `git pull`, run `install-abaqus-lite.cmd` again; it refreshes the packages, the UI and the icon.
+
+The icon can be recreated with `create-abaqus-lite-shortcut.cmd`, or with **Create shortcut** in the welcome guide and in **Settings → Data and about**.
+
+### Start in a browser (development)
+
+Double-click **`start-abaqus-qol.cmd`**, or run `Abaqus-Lite.exe --browser`. This shows the server's console and opens the default browser. It uses the same environment and the same data, and joins a server that is already running. To set it up without the installer, use Python 3.11 to 3.13 and Node.js 22 or newer:
 
 ~~~powershell
 py -3.11 -m venv .venv
@@ -62,8 +78,7 @@ npm --prefix apps/web run build
 .\.venv\Scripts\python scripts/serve.py
 ~~~
 
-Useful launcher flags: `--port 8766` (different port), `--no-browser`, `--rebuild` (force a browser
-rebuild), `--prepare` (prepare the environment and exit).
+Useful `start-abaqus-qol.cmd` flags: `--port 8766` (different port), `--no-browser`, `--rebuild` (force a UI rebuild), `--prepare` (prepare the environment and exit), `--status`, and `--stop` (stop this folder's workbench when its window is closed and no job is active). To run the window from source on another port, use `.\.venv\Scripts\python scripts\desktop.py --port 8766` with its own `SEAL_DATA`. `--check` runs the installer's window test.
 
 ### Matched browser and API releases
 
@@ -74,8 +89,8 @@ running instance is using. `/api/health` reports the pinned release, its entry a
 generation (`api`) and the data-directory identity (`data`).
 
 A tab compares the release it actually loaded with `/api/health`. If the pair is incompatible it shows
-one recovery message: **Reload** for a stale tab, or close the workbench and start it again from
-`start-abaqus-qol.cmd` when the API generation differs. Model creation, import, deck preparation and
+one recovery message: **Reload** for a stale tab, or close the workbench and start it again
+when the API generation differs. Model creation, import, deck preparation and
 submission stay disabled until the pair matches. The API also rejects a *write* that identifies itself
 from a different release or API generation (HTTP 409), and an unidentified script keeps the older
 contract.
@@ -85,7 +100,7 @@ One data directory has one owner. A second API/worker pair on another port point
 separate `SEAL_DATA` for an independent test instance. `--takeover` stops the old instance only when
 no job is active **and** the running job list was readable.
 
-Open [the local workbench](http://127.0.0.1:8765). The command starts FastAPI, serves the built UI
+With a browser start, open [the local workbench](http://127.0.0.1:8765). The command starts FastAPI, serves the built UI
 and starts an independent worker. Close the browser freely. Press **Ctrl+C** in the serving terminal
 to stop the API and let the worker finish its current operation. Queued work resumes at the next
 start. The database and artifacts stay in `%LOCALAPPDATA%\SimplifyAbaqus` — the directory keeps its

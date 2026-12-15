@@ -38,13 +38,23 @@ machine. The interface is Japanese by default; use the language selector in the 
 English. The choice is remembered across reloads. Engineering values — numbers, units, material IDs,
 node and element numbers — never change with the interface language.
 
-Start it by double-clicking `start-abaqus-qol.cmd`. The first launch prepares the repository-local
-Python environment and browser bundle when Python 3.11+ and Node.js are installed, starts the workbench
-and its worker, waits until the application reports ready, and opens the default browser. Starting it
-again reuses a matching instance. If startup fails, the double-click window keeps the reason visible
-until you press a key. If it identifies another checkout on the same port, check its jobs, close the
-idle workbench from its own launcher window, then double-click the launcher in the intended checkout.
-No login is required.
+**Install.** On a new PC, double-click `install-abaqus-lite.cmd` in the Abaqus-Lite folder once. It
+brings its own Python, adds Node.js if it is missing, installs the packages and the window component, adds the desktop
+icon, reports whether Abaqus was found and opens the window once as a test. Run it again to repair an
+installation or after moving the folder. See the [README](../README.md#install-on-a-client-pc).
+
+**Start.** Double-click the **Abaqus-Lite** icon on the desktop. The workbench opens in its own window,
+which you can move, resize and maximise like any other. No login is required. A second double-click
+brings the open window to the front. If the start fails, the window shows the reason.
+
+**Close.** Close the window at any time. A running or waiting analysis continues in the background; the
+window names it and asks before closing. Open Abaqus-Lite again to follow it. When no job is active, the
+background server stops by itself about 90 seconds later.
+
+**Files.** A download asks where to save the file. **Inspect input deck** opens the INP in a second window.
+
+To work in a browser instead, double-click `start-abaqus-qol.cmd`. Its console window must stay open
+while you work.
 
 The illustrated internal manual covers the OTR compression case. Read the [Japanese PDF](manual/internal/simulation-guide-ja.pdf). To revise a figure, open the [Word master](manual/internal/simulation-guide-ja.docx), replace the image using the adjacent `figures` folder, and export the PDF.
 

@@ -4,16 +4,15 @@
 
 ## 1.1 Start Abaqus-Lite
 
-1. Double-click **`start-abaqus-qol.cmd`** in the Abaqus-Lite folder, or the **Abaqus-Lite** icon on
-   your desktop.
-2. The first start prepares Python and the browser bundle (Python 3.11+ and Node.js must be
-   installed). Later starts take a few seconds and reuse a running instance.
-3. Your browser opens the **Dashboard**. Everything runs on your PC: no login, and no model data
-   leaves the machine.
+1. On a new PC, double-click **`install-abaqus-lite.cmd`** in the Abaqus-Lite folder once. It installs
+   everything except Abaqus itself, and adds the **Abaqus-Lite** icon to your desktop.
+2. Double-click the **Abaqus-Lite** icon. The **Dashboard** opens in its own window. Everything runs on
+   your PC: no login, and no model data leaves the machine.
+3. Close the window when you are done. A running analysis continues in the background. Open Abaqus-Lite
+   again to follow it.
 
-If startup fails, the black launcher window stays open with the reason. Press a key to close it after
-reading. If it reports another copy running on the same port, close that copy from its own launcher
-window first.
+If the start fails, the window shows the reason. If a part is missing, run `install-abaqus-lite.cmd`
+again. To use a browser instead of the window, double-click `start-abaqus-qol.cmd`.
 
 ## 1.2 The welcome guide
 

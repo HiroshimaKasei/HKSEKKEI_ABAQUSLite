@@ -55,6 +55,8 @@ with `SEAL_TEST_PYTHON` and `SEAL_TEST_PORT`.
 | Abaqus 2024 bundled Python | 3.10.5; manufactured extractor tests and separately recorded 2024 solves |
 | Abaqus/Standard 2026 | Recorded 3D followability and holding solver/extractor cases; see engineering validation |
 | Node.js | 24.x |
+| Desktop window | pywebview 6.2.1 with the installed WebView2 Runtime (158 tested) |
+| Installer downloads | Python 3.11.18 (python-build-standalone 20261211), Node.js 24.24.0 |
 | npm | 11.x |
 
 Python dependencies are pinned in `requirements.txt` / `requirements.lock.txt`; npm dependencies are
@@ -150,6 +152,15 @@ locked by `apps/web/package-lock.json` and installed with `npm ci`.
 
 22. At 1280 and 390 px in both languages verify the default result multiplier fits a single compact row; exercise zero, decimal, invalid and reset. Compare the raw and displayed exports.
 23. Run the file-identity and retry regressions in `tests/test_documents.py` and `tests/test_portable_files.py`. Record each open failure before a release decision. Open the Japanese manual and its editable source and check the documented labels against this build.
+
+24. Verify the installer on a PC (or virtual machine) without Python, Node.js and Git: run
+    `install-abaqus-lite.cmd`, confirm every step reports OK, then run it again and confirm it skips finished
+    steps. Repeat once on Windows 10 without the WebView2 Runtime. Confirm it refuses to run while the window
+    is open or a job is active, and that the Abaqus step reports both a found and a missing launcher.
+25. Verify the window from the desktop icon: it is resizable and not full screen; a second click focuses it;
+    drawing upload, the 3D view, the INP and CSV downloads, the ZIP and the Open/Save dialogs work. Close it
+    during a run: the question names the job, the run completes, and the server ends about 90 seconds later.
+    `ABAQUS_QOL_WINDOW_TEST=1` adds a real window to `tests/test_desktop_window.py`.
 
 ## Optional licensed checks (never in public CI)
 

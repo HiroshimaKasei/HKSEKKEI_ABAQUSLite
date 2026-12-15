@@ -32,8 +32,9 @@ existing directory is the safe default and requires no migration.
 
 Moving to a differently named directory is therefore **explicit and optional**:
 
-1. Stop the application completely (close the browser, press Ctrl+C in the serving terminal and wait
-   for the worker to exit).
+1. Stop the application completely. Close the Abaqus-Lite window, then run `start-abaqus-qol.cmd --stop`;
+   it refuses while a job is active. After a browser start, press Ctrl+C in the serving terminal instead and
+   wait for the worker to exit.
 2. Copy the whole directory, including `workbench.sqlite3`, `workbench.sqlite3-wal`,
    `workbench.sqlite3-shm`, `jobs/` and `drawings/`, to the new location.
 3. Set `SEAL_DATA` (or `ABAQUS_QOL_DATA`) to the new path and start the application.

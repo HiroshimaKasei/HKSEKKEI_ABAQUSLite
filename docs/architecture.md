@@ -34,7 +34,27 @@ worker   services/worker  ── Gmsh, ezdxf, Abaqus launcher, ODB extractor
 Three processes are independent. The browser polls persisted state; closing a tab or restarting the API
 does not stop the worker or lose a queued job.
 
-`start-abaqus-qol.cmd` is a thin bootstrap: it locates a Python 3.11+ interpreter once and delegates to
+### Desktop window
+
+`Abaqus-Lite.exe` ([source](../scripts/windows/AbaqusLite.cs)) starts `scripts/desktop.py` with the
+repository's `pythonw`. The approach follows HKAI_AIKENSA: pywebview on Edge WebView2, a local loading page
+first, and the server as a separate process. `desktop.py` holds `.local/window-<port>.lock`, starts a
+hidden `serve.py --window`, writes its output to `.local/logs` and loads the page when the API answers. An
+answer counts only from a server newer than this start, or after `serve.py` ended because it keeps the
+running one; an older server may still answer while it is being updated.
+
+`serve.py --window` opens no browser. It stops itself when the window lock is free, no page has called
+the API for 90 seconds and `/api/jobs` is empty twice in a row. An active or unreadable job list keeps it
+running, so closing or killing the window never ends an analysis. The lock is released by Windows when
+the window process ends for any reason. `desktop.py` replaces two methods of the pinned pywebview 6.2.1
+(new-window requests and WebView2 settings); review `adapt_webview` when changing that version.
+
+`install-abaqus-lite.cmd` runs `scripts/windows/install.ps1`. Its Python and Node.js versions are pinned
+with SHA-256 values at the top of that script.
+
+### Browser start
+
+`start-abaqus-qol.cmd` is a thin bootstrap: it locates a Python 3.11 to 3.13 interpreter once and delegates to
 `scripts/serve.py`. The launcher prepares the repository-local `.venv` and browser bundle when they are
 missing, verifies `GET /api/health` reports `product: "Abaqus QOL"`, reuses an instance only when its
 build, API generation and data-directory identity match this checkout, refuses to start when another

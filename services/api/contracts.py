@@ -238,6 +238,14 @@ class ComponentRemoval(Contract):
     components: list[str] = Field(min_length=1, max_length=512)
 
 
+class StepMeshRequest(Contract):
+    """Element size and type for meshing an imported STEP part (mm)."""
+
+    size: float = Field(gt=0, le=1000, allow_inf_nan=False)
+    shortest: float = Field(gt=0, le=1000, allow_inf_nan=False)
+    element: Literal["C3D10H", "C3D10", "C3D10M", "C3D10MH", "C3D4H", "C3D4", "S3", "S3R", "R3D3"]
+
+
 class PartitionApply(Contract):
     base: UUID
     cut: PartitionCut | None = None

@@ -61,7 +61,7 @@ When you open a model, the Workspace shows:
 
 | Area | What it is for |
 |---|---|
-| **Sidebar** (left) | Dashboard, Workspace, Materials and Settings; language, light/dark switch, welcome guide. It collapses to icons on busy screens; **Collapse sidebar** toggles it. |
+| **Sidebar** (left) | Dashboard, Workspace, Materials, [STEP to mesh](12-step-to-mesh.md) and Settings; language, light/dark switch, welcome guide. It collapses to icons on busy screens; **Collapse sidebar** toggles it. |
 | **Model header** | Model name, dimension (2D/3D), simulation type, unit system, source drawing; save state, **Save**, **Save As…**, **Duplicate setup**. |
 | **Quick-action bar** | The next thing to do, with **Open this step**, then **Generate mesh → Prepare deck → Run Abaqus**. The highlighted button is next; a tick means done; hover a grey button to see what is missing. |
 | **Workflow** | The stages. A green tick means the stage is complete; an empty circle means something is missing (hover it); a warning triangle means it is usable but needs review (for example mesh-quality warnings). |

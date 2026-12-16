@@ -90,6 +90,10 @@ On the Dashboard, select **3D clip-mounted seal followability** and click **New 
 
 Generate the mesh, prepare the deck and run. Results open in 3D; **Clip travel (CSV)** lists each clip's start, hole and travel. See [manual chapter 11](manual/en/11-clip-followability.md).
 
+## STEP to Abaqus mesh
+
+**STEP to mesh** in the sidebar is a separate tool, not a simulation. It meshes a STEP part that Abaqus/CAE cannot mesh well and saves an INP file. Import the file, choose an element type (solid C3D10H by default, or a shell or rigid surface) and an element size, generate the mesh, check the lowest quality, then choose **Save INP file**. In Abaqus/CAE use **File > Import > Model**. Each solid becomes an orphan-mesh part with the set `ALL_ELEMENTS` and the surface `OUTER_SKIN`. Sections and materials are assigned in Abaqus. See [manual chapter 12](manual/en/12-step-to-mesh.md).
+
 ## 3D Welt W/S followability
 
 1. On the dashboard, choose **3D Welt W/S followability** beside **New model**, then create the model. Choose **2D compression (single or multiple W/S)** for a closing simulation with door or body panels.

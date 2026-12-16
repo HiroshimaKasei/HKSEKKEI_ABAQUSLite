@@ -6,6 +6,18 @@ Documentation review: 11 December 2026, source baseline 193b653. This refresh ad
 
 The latest multipartition entries establish workflow/mesh/deck preparation, including shared nodes; they do not establish a solved three-material NONAME_3 model. The supplied holding recovery establishes completion and extraction for one unchanged-mesh time-resolution correction. Earlier 2024 and later 2026 cases are separate installed-runtime evidence, not a blanket certification of every solver version or formulation. Consult the [current handoff](../agent.md) for outstanding work and the [documentation index](README.md) for operating guides.
 
+## STEP to mesh: supplied corner moulding · 16 December 2026
+
+**Part.** A supplied NX export of a moulded seal corner: one solid, 588 faces, 125 × 43 × 125 mm, 36,129 mm³, average wall 2.5 mm, shortest edge about 0.001 mm, plus a 0.01 mm³ void that crosses the outer skin. The STEP, INP and solver files stay local.
+
+**Why it fails elsewhere.** Abaqus/CAE 2026 imported the file as 588 faces and **0 cells** with default import settings, so it had no solid to mesh. Other import and repair options were not tried. Plain Gmsh at 1.5 mm gave 203,177 tetrahedra, of which 3,065 had quality below 0.1.
+
+**Result of the tool at 1.5 mm, C3D10H.** 165,379 elements, 289,349 nodes, none below quality 0.1, volume within 0.1% of the CAD, largest movement of touching walls 0.015 mm, about 45 to 65 s. The mesher now runs single-threaded, so the same file and settings give the same mesh; these figures come from an earlier multi-threaded run. Runs at 0.8, 1, 2, 3 and 4 mm also gave no inverted elements and none below 0.1.
+
+**Abaqus checks (2026).** CAE imported the INP with its sets and surface. Analysis checks: 0 failed, 5 distortion warnings. Standard datacheck: completed, 0 errors. At 3 mm (37,210 elements) CAE gave 0 failed and 19 warnings, and a static step with one end fixed and the other moved 1 mm completed in 4 increments and 20 s. Small C3D10M, C3D4, S3 and R3D3 files on synthetic shapes also imported with 0 failed elements.
+
+**Not established.** The solve used invented Neo-Hookean values and only shows that the mesh runs. There is no contact run, mesh sensitivity study or physical correlation.
+
 ## Clip followability: 5R45 rerun with C3D8R clips · 15 December 2026
 
 **Change.** The app now writes the clip plates as C3D8R (reduced integration, default hourglass control), as the supplied deck does. The 5R45 case was rebuilt through the API with the same inputs as the 14 December entry; the new deck differs from the earlier one only in the clip `*Element, type=` line. Files stay in the local scratchpad.

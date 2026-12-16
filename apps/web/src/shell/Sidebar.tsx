@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   Compass,
+  FileBox,
   FlaskConical,
   Languages,
   LayoutDashboard,
@@ -18,7 +19,7 @@ import { useTheme } from '../theme/theme'
 
 const COLLAPSE_KEY = 'abaqus-qol.sidebar'
 
-export type Section = 'dashboard' | 'workspace' | 'materials' | 'settings'
+export type Section = 'dashboard' | 'workspace' | 'materials' | 'settings' | 'step-mesh'
 
 type Preference = 'auto' | 'collapsed' | 'expanded'
 
@@ -118,6 +119,7 @@ export function Sidebar({
   onWorkspace,
   onMaterials,
   onSettings,
+  onStepMesh,
   onGuide,
   dense,
 }: {
@@ -126,6 +128,7 @@ export function Sidebar({
   onWorkspace: () => void
   onMaterials: () => void
   onSettings: () => void
+  onStepMesh: () => void
   onGuide: () => void
   /** Dense engineering screens (Workspace, run views) start with an icon-only sidebar. */
   dense: boolean
@@ -180,6 +183,13 @@ export function Sidebar({
           label={t('nav.materials')}
           onClick={onMaterials}
           testId="nav-materials"
+        />
+        <Item
+          active={section === 'step-mesh'}
+          icon={<FileBox />}
+          label={t('nav.stepMesh')}
+          onClick={onStepMesh}
+          testId="nav-step-mesh"
         />
         <span className="sidebar-heading sidebar-label">{t('nav.sectionSystem')}</span>
         <Item

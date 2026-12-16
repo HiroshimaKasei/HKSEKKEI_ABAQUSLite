@@ -18,6 +18,7 @@ rubber or metal, how it is mounted, and how the panel moves.
 | Does a Welt seal follow a curved base guide without collapsing? | **3D Welt W/S followability** | [5. Welt followability](05-welt-followability.md) |
 | Does an OTR seal bonded to a floor stay seated against the wall as it follows a curved baseline? | **3D OTR W/S followability** | [6. OTR followability](06-otr-followability.md) |
 | How does a straight seal deform when its clips are pulled into holes in an STL/STEP body panel? | **3D clip-mounted seal followability** | [11. Clip followability](11-clip-followability.md) |
+| How do I get a usable mesh of a STEP part that Abaqus cannot mesh? | **STEP to mesh** (tool) | [12. STEP to Abaqus mesh](12-step-to-mesh.md) |
 
 If you are unsure, start with 2D compression: it is the most common analysis and teaches every step
 the other simulations reuse.
@@ -54,6 +55,7 @@ The **quick-action bar** under the model header always shows the next step:
 9. [Troubleshooting](09-troubleshooting.md): import, mesh, readiness and solver problems.
 10. [Reference](10-reference.md): units, sign conventions, element types, defaults, shortcuts and glossary.
 11. [3D clip followability](11-clip-followability.md): a straight seal pulled onto an imported panel by clips tied to its clip face.
+12. [STEP to Abaqus mesh](12-step-to-mesh.md): mesh a difficult STEP part and save it as an orphan-mesh INP file.
 
 ## Before you trust a number
 

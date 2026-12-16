@@ -20,6 +20,7 @@ CAD 図面から報告できる結果までを説明します。
 | Troubleshooting · トラブルシューティング | [9](en/09-troubleshooting.md) | [9](ja/09-troubleshooting.md) |
 | Reference · リファレンス | [10](en/10-reference.md) | [10](ja/10-reference.md) |
 | 3D clip followability · 3D クリップ取付追従性 | [11](en/11-clip-followability.md) | [11](ja/11-clip-followability.md) |
+| STEP to Abaqus mesh · STEP から Abaqus メッシュ | [12](en/12-step-to-mesh.md) | [12](ja/12-step-to-mesh.md) |
 
 The [internal illustrated guide](internal/simulation-guide-ja.pdf) (Japanese, PDF) remains the record of the
 measured OTR/APLR examples. This manual uses only fictional practice drawings.

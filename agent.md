@@ -52,6 +52,16 @@ Evidence: full Python suite 638 passed / 32 skipped; typecheck, i18n (1,694 keys
 
 Next slice: test with a real customer STEP panel that has clip holes; explain the mid-step displacement difference (seal wedges, R3D3 vs R3D4 facets, mesh density), then mesh/increment sensitivity; capture manual screens for chapter 11; consider deformed-surface export. Noticed: choosing a simulation type right after the Dashboard loads can be lost, creating a compression model (cause not investigated; the clip spec retries the selection).
 
+## STEP to Abaqus mesh (16 December 2026)
+
+Sidebar → **STEP to mesh**: import a STEP part, mesh it as a solid or a surface, save an orphan-mesh INP. Code: [skin.py](packages/engineering/skin.py) (clean-up), [stepmesh.py](packages/engineering/stepmesh.py) (mesh and INP), [services/stepmesh.py](services/stepmesh.py) (storage, one process per mesh), [StepMeshPage.tsx](apps/web/src/features/stepmesh/StepMeshPage.tsx). Guide: [manual chapter 12](docs/manual/en/12-step-to-mesh.md). Evidence: [validation record](docs/engineering-validation.md#step-to-mesh-supplied-corner-moulding--16-december-2026).
+
+The supplied corner part was checked in Abaqus/CAE (import), datacheck at 1.5 mm and a short solve at 3 mm. Only this one customer part was tried. The clean-up is pure Python, about 0.4 ms per surface triangle, so very fine meshes take minutes. Possible next steps if users ask: named face groups for loads, local sizes, mid-surface shells, tied bodies.
+
+Suites: full Python 687 passed / 33 skipped; i18n (1,786 keys), encoding, typecheck and build passed. Last full browser run: 246 passed / 32 skipped / 1 failed (restoring an archived material card, while the PC was heavily loaded); that spec then passed in a 27-test rerun of the affected specs. Tests: [test_stepmesh.py](tests/test_stepmesh.py), [stepmesh.spec.ts](apps/web/tests/stepmesh.spec.ts).
+
+Open point: one meshing process stopped silently during surface meshing, with no log and no Windows crash record. Cause not found. Gmsh was then multi-threaded and gave differing meshes for the same file; it now runs on one thread, and eight full repeats under load were byte-identical. The page shows the exit code if it happens again.
+
 ## Delete detected parts (15 December 2026)
 
 2D compression and holding force: a red bin after the eye icon in the Assembly tree deletes a part at once, with no confirmation and no undo. `POST /api/projects/{pid}/components/remove` → [components.py](packages/engineering/components.py); UI in [AssemblyTree.tsx](apps/web/src/features/workspace/AssemblyTree.tsx) and `deleteComponent` in Workspace. It updates in place (no route change, so hidden parts stay hidden) and calls `autosave.forget()` so the next write uses the new revision. The last part and 3D followability parts cannot be deleted.

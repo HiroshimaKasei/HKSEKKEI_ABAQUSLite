@@ -26,6 +26,8 @@ export interface DisplayPrimitive {
   kind: 'edge' | 'face'
   points: number[][]
   cells: number[][]
+  /** Draw the edge of every cell: the surface is an element mesh. */
+  meshEdges?: boolean
 }
 export interface Display {
   wall_start_distance?: number
@@ -933,7 +935,7 @@ export function makeScene(props: ViewportProps): Scene {
           : p.entity.startsWith('otr-') || p.entity === 'clip-panel' ? '#80949b'
             : p.entity.startsWith('clip-') ? '#3c4a52'
               : cadColor(p.source ?? p.entity, p.component, props.colors ?? {}),
-      meshEdges: false,
+      meshEdges: p.meshEdges ?? false,
     })
   }
   return { surfaces, range: null }

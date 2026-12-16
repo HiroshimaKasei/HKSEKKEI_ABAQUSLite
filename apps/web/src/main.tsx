@@ -5,6 +5,7 @@ import Dashboard from './Dashboard'
 import MaterialsPage from './MaterialsPage'
 import Workspace from './Workspace'
 import SettingsPage from './SettingsPage'
+import { StepMeshPage } from './features/stepmesh/StepMeshPage'
 import { RunView } from './RunView'
 import { err, go, rememberModel, replaceRouteSilent, request, workspaceTarget, type Revision, type Summary, type Job } from './api'
 import { I18nProvider, useI18n } from './i18n'
@@ -21,7 +22,7 @@ import { applyTheme } from './theme/theme'
 applyTheme()
 
 // Routes that are pages of their own rather than an opened model.
-const PAGES = ['dashboard', 'diagnostics', 'results', 'materials', 'settings']
+const PAGES = ['dashboard', 'diagnostics', 'results', 'materials', 'settings', 'step-mesh']
 
 function App() {
   const { t } = useI18n()
@@ -58,7 +59,7 @@ function App() {
   const section: Section =
     view === 'dashboard' || view === 'diagnostics' || view === 'results'
       ? 'dashboard'
-      : view === 'materials' || view === 'settings'
+      : view === 'materials' || view === 'settings' || view === 'step-mesh'
         ? view
         : 'workspace'
   const requestedMultiplier = view === 'results' && option ? Number(option) : 1
@@ -122,6 +123,7 @@ function App() {
         onWorkspace={workspace}
         onMaterials={() => go('materials')}
         onSettings={() => go('settings')}
+        onStepMesh={() => go('step-mesh')}
         onGuide={() => setGuide(true)}
         dense={section === 'workspace' || view === 'diagnostics' || view === 'results'}
       />
@@ -131,6 +133,8 @@ function App() {
           <SettingsPage notify={notify} onGuide={() => setGuide(true)} />
         ) : view === 'materials' ? (
           <MaterialsPage notify={notify} />
+        ) : view === 'step-mesh' ? (
+          <StepMeshPage id={id} notify={notify} />
         ) : view === 'dashboard' ? (
           <Dashboard notify={notify} />
         ) : view === 'diagnostics' || view === 'results' ? (

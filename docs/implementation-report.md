@@ -1,5 +1,14 @@
 # Implementation report
 
+## STEP to Abaqus mesh · 16 December 2026
+
+A separate tool (sidebar → **STEP to mesh**, route `#step-mesh`) meshes a STEP part outside Abaqus and saves an INP file that Abaqus/CAE imports as an orphan mesh.
+
+- [skin.py](../packages/engineering/skin.py) cleans the CAD triangulation without regard to CAD face borders: it merges short edges, flips and relaxes triangles, keeps edges sharper than 35° and open borders, splits walls that share an edge, and moves crossing walls apart.
+- [stepmesh.py](../packages/engineering/stepmesh.py) reads the file with Gmsh/OpenCASCADE, drops speck-sized voids, fills each closed skin with tetrahedra (HXT, then Delaunay as a fallback, with Netgen optimisation), adds midside nodes in Abaqus order and writes one `*Part` per solid with `ALL_ELEMENTS`, `ALL_NODES`, `SKIN_NODES` and the surface `OUTER_SKIN`. Element types: C3D10H, C3D10, C3D10M, C3D10MH, C3D4H, C3D4, S3, S3R, R3D3.
+- [services/stepmesh.py](../services/stepmesh.py) keeps each import in `<data>/stepmesh/<id>/` and meshes in a separate process, one part at a time. These are not worker jobs: they do not appear in the run list, and they belong to no model.
+- API: `GET/POST /api/stepmesh`, `GET /api/stepmesh/{id}`, and `POST …/mesh`, `…/cancel`, `…/delete`, `GET …/surface`, `…/part.inp`. Page: [StepMeshPage.tsx](../apps/web/src/features/stepmesh/StepMeshPage.tsx).
+
 ## Delete detected parts in 2D models · 15 December 2026
 
 In 2D compression and holding force, each row of the Assembly tree has a red bin directly after the hide button. It deletes the part from the model immediately, without a confirmation.

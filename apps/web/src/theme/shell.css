@@ -272,6 +272,14 @@
   }
 }
 
+/* Eight icons and the brand have to fit a 390 px phone. */
+@media (max-width: 430px) {
+  .sidebar .sidebar-item,
+  .sidebar[data-collapsed='true'] .sidebar-item {
+    width: 38px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sidebar {
     transition: none;
@@ -302,7 +310,8 @@
   .app-main {
     min-height: 0;
   }
-  .settings-page.page {
+  .settings-page.page,
+  .stepmesh-page.page {
     flex: 1 1 auto;
     min-height: 0;
     overflow: auto;

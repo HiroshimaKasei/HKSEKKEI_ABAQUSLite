@@ -1,0 +1,204 @@
+/* STEP part → orphan mesh. Settings on the left, 3D view on the right. */
+.stepmesh-layout {
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.stepmesh-side {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.stepmesh-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+.stepmesh-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.stepmesh-card h2 svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--color-text-muted);
+}
+.stepmesh-card dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 14px;
+  margin: 0;
+}
+.stepmesh-card dt {
+  color: var(--color-text-muted);
+}
+.stepmesh-card dd {
+  margin: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.stepmesh-card fieldset {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.stepmesh-card select {
+  width: 100%;
+}
+.stepmesh-note {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+.stepmesh-note.good {
+  color: var(--color-good);
+}
+.stepmesh-note.warn {
+  color: var(--color-warning);
+}
+.stepmesh-card .error-text small {
+  display: block;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.stepmesh-progress {
+  display: grid;
+  gap: 6px;
+}
+.stepmesh-progress progress {
+  width: 100%;
+  accent-color: var(--color-primary);
+}
+.stepmesh-card table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.stepmesh-card th,
+.stepmesh-card td {
+  padding: 5px 4px;
+  text-align: end;
+  border-bottom: 1px solid var(--color-divider);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stepmesh-card th:first-child,
+.stepmesh-card td:first-child {
+  width: 36%;
+  text-align: start;
+}
+.stepmesh-facts {
+  margin: 0;
+  padding-inline-start: 18px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.stepmesh-download {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.stepmesh-download:hover {
+  background: var(--color-primary-hover);
+}
+.stepmesh-download svg {
+  width: 17px;
+  height: 17px;
+}
+.stepmesh-recent {
+  list-style: none;
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow: auto;
+}
+.stepmesh-recent li {
+  display: flex;
+  align-items: center;
+  border-radius: 4px;
+}
+.stepmesh-recent li.current {
+  background: var(--color-primary-soft);
+}
+.stepmesh-recent button {
+  background: transparent;
+  border: 0;
+  padding: 6px;
+}
+.stepmesh-recent .stepmesh-open {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  justify-content: stretch;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.stepmesh-open small {
+  color: var(--color-text-muted);
+}
+.stepmesh-delete svg {
+  width: 15px;
+  height: 15px;
+  color: var(--color-danger);
+}
+.stepmesh-view {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 160px);
+  min-height: 420px;
+}
+.stepmesh-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.stepmesh-canvas .seal-viewport {
+  position: absolute;
+  inset: 0;
+}
+.stepmesh-empty {
+  margin: auto;
+  padding: 24px;
+  max-width: 46ch;
+  text-align: center;
+  line-height: 1.6;
+  color: var(--color-text-muted);
+}
+.stepmesh-empty svg {
+  width: 44px;
+  height: 44px;
+}
+@media (max-width: 900px) {
+  .stepmesh-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stepmesh-view {
+    position: static;
+    height: 55vh;
+    min-height: 320px;
+    order: -1;
+  }
+}

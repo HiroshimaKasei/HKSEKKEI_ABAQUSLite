@@ -23,6 +23,7 @@ from services import (
     documents,
     material_library,
     panels,
+    stepmesh,
     portable_files,
     progress as progress_rules,
     readiness,
@@ -64,6 +65,7 @@ from .contracts import (
     PackageResultRequest,
     ComponentRemoval,
     HoldingWalls,
+    StepMeshRequest,
     PartitionApply,
     PartitionPreview,
     PickedPath,
@@ -220,7 +222,7 @@ async def local_writes(request: Request, call_next):
                 409,
             )
         length = request.headers.get("content-length", "")
-        limit = panels.MAX_PANEL if request.url.path == "/api/panels" else MAX_DRAWING
+        limit = panels.MAX_PANEL if request.url.path in {"/api/panels", "/api/stepmesh"} else MAX_DRAWING
         if not length.isdigit() or int(length) > limit + 1024 * 1024:
             return JSONResponse(
                 {"detail": "Request exceeds the local upload limit or lacks a length."}, 413
@@ -1351,6 +1353,50 @@ def panel_summary(digest: str):
 def panel_holes(digest: str):
     """Hole features found in the stored panel file (panel file coordinates)."""
     return panels.holes(digest)
+
+
+@app.get("/api/stepmesh")
+def step_parts():
+    """STEP parts imported for meshing, newest first."""
+    return stepmesh.listing()
+
+
+@app.post("/api/stepmesh")
+def step_import(file: UploadFile = File(...)):
+    """Store a STEP file and report its size and a suggested element size."""
+    return stepmesh.save_upload(file.filename, file.file)
+
+
+@app.get("/api/stepmesh/{part}")
+def step_part(part: UUID):
+    return stepmesh.read(part)
+
+
+@app.post("/api/stepmesh/{part}/delete")
+def step_delete(part: UUID):
+    return stepmesh.delete(part)
+
+
+@app.post("/api/stepmesh/{part}/mesh", status_code=202)
+def step_mesh(part: UUID, body: StepMeshRequest):
+    return stepmesh.start(part, body.size, body.shortest, body.element)
+
+
+@app.post("/api/stepmesh/{part}/cancel")
+def step_cancel(part: UUID):
+    return stepmesh.cancel(part)
+
+
+@app.get("/api/stepmesh/{part}/surface")
+def step_surface(part: UUID, cad: bool = False):
+    """Triangles for the 3D view: the CAD shape, or the skin of the mesh."""
+    return stepmesh.surface(part, cad)
+
+
+@app.get("/api/stepmesh/{part}/part.inp")
+def step_download(part: UUID):
+    path, name = stepmesh.input_file(part)
+    return FileResponse(path, filename=name, media_type="text/plain")
 
 
 @app.post("/api/meshes", response_model=Job)

@@ -1196,6 +1196,7 @@ export const en: Dictionary = {
   'results.contactPressureHelp': 'Clear before preparing the deck to skip global contact stress, panel pressure graphs and arrows. Contact and panel reaction forces are still calculated.',
   'results.noRuns': 'No runs have been submitted for this model.',
 
+  'workspace.followed': 'This model was changed outside this page. The page now shows the new state.',
   'status.validation': 'Validation',
   'status.unsaved': 'Unsaved changes',
   'status.historical': 'Submitted setup',

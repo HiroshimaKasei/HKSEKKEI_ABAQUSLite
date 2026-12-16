@@ -54,14 +54,15 @@ test('the body and door previews animate and return without mutating the setup',
   await expect(page.getByTestId('preview-door')).toContainText('Preview door panel motion')
   await expect.poll(translation).toBe('')
 
+  // Nothing was saved or queued by any preview.
+  expect(writes).toHaveLength(0)
+
   // A zero stroke is a hold with no animation to run.
   const stroke = page.getByLabel('Door panel stroke (mm)')
   await stroke.fill('0')
   await stroke.press('Tab')
   await expect(page.getByTestId('preview-door')).toBeDisabled()
 
-  // Nothing was saved or queued by any preview.
-  expect(writes).toHaveLength(0)
   const stored: Revision = await (await request.get('/api/revisions/' + revision.id)).json()
   expect(stored.setup.motion.body.stroke).toBe(5)
   expect(stored.setup.motion.stroke).toBe(10)

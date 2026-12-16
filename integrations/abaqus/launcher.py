@@ -187,6 +187,41 @@ def _start(path, arguments, job_dir, log_stream):
     return subprocess.Popen([str(path), *arguments], **kwargs)
 
 
+def tokens(cpus):
+    """Analysis tokens Abaqus/Standard checks out for this many CPUs."""
+    return math.floor(5 * cpus ** 0.422 + 1e-9)
+
+
+def license_usage(timeout=60):
+    """Issued and used Abaqus licenses. Asking the server takes no license.
+
+    Only counts are returned: the server's answer also names colleagues and PCs.
+    """
+    import tempfile
+
+    launcher = configured_launcher()
+    with tempfile.TemporaryDirectory(prefix="abaqus-license-") as folder, \
+            open(Path(folder) / "license.log", "w+b") as log:
+        process = _start(launcher, ["licensing", "lmstat", "-a"], folder, log)
+        try:
+            process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            stop_process(process)
+            return {"known": False, "features": {}, "detail": "The license server did not answer in time."}
+        log.seek(0)
+        text = log.read().decode("utf-8", "replace")
+    features = {}
+    for name, issued, used in re.findall(
+        r"Users of (\w+):\s+\(Total of (\d+) licenses? issued;\s+Total of (\d+) licenses? in use\)", text
+    ):
+        if name in ("abaqus", "standard", "cae"):
+            features[name] = {"issued": int(issued), "used": int(used), "free": int(issued) - int(used)}
+    if "abaqus" not in features:
+        return {"known": False, "features": features,
+                "detail": "This license server does not report usage. Abaqus waits by itself when none is free."}
+    return {"known": True, "features": features, "detail": ""}
+
+
 def start_solver(launcher, job_dir, cpus, log_stream):
     if type(cpus) is not int or not 1 <= cpus <= 32:
         raise ValueError("Choose an integer CPU count from 1 to 32.")

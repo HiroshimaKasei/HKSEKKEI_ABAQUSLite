@@ -56,6 +56,7 @@ The **quick-action bar** under the model header always shows the next step:
 10. [Reference](10-reference.md): units, sign conventions, element types, defaults, shortcuts and glossary.
 11. [3D clip followability](11-clip-followability.md): a straight seal pulled onto an imported panel by clips tied to its clip face.
 12. [STEP to Abaqus mesh](12-step-to-mesh.md): mesh a difficult STEP part and save it as an orphan-mesh INP file.
+13. [Work with an AI assistant](13-ai-assistant.md): let Claude set up, run and explain simulations.
 
 ## Before you trust a number
 

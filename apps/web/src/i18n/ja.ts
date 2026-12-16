@@ -1183,6 +1183,7 @@ export const ja = {
   'results.contactPressureHelp': 'チェックを外して入力デッキを作成すると、全体の接触応力とパネル面圧のグラフ・矢印の出力を省略します。接触とパネル反力は引き続き計算します。',
   'results.noRuns': 'このモデルの解析はまだ実行されていません。',
 
+  'workspace.followed': 'このモデルはこの画面の外で変更されました。新しい状態を表示しています。',
   'status.validation': '検証',
   'status.unsaved': '未保存の変更があります',
   'status.historical': '投入時の設定',

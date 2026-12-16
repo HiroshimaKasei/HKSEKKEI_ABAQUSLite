@@ -238,6 +238,21 @@ class ComponentRemoval(Contract):
     components: list[str] = Field(min_length=1, max_length=512)
 
 
+class ComponentMove(ComponentRemoval):
+    """Turn parts about a point, then shift them (mm, degrees counterclockwise)."""
+
+    translate: tuple[float, float] = (0, 0)
+    rotate: float = Field(default=0, ge=-360, le=360, allow_inf_nan=False)
+    about: tuple[float, float] | None = None
+
+
+class RevisionRestore(Contract):
+    """Make an earlier revision of the same model current again."""
+
+    base: UUID
+    revision: UUID
+
+
 class StepMeshRequest(Contract):
     """Element size and type for meshing an imported STEP part (mm)."""
 

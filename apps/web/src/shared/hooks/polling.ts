@@ -7,6 +7,8 @@
  */
 export const ACTIVE_POLL_MS = 1400
 export const IDLE_POLL_MS = 10000
+/** How soon an open model shows a change made by an assistant or another window. */
+export const FOLLOW_MS = 2500
 
 /** Terminal states from the job contract; any other state can still change. */
 const TERMINAL = new Set(['Completed', 'Failed', 'Cancelled'])

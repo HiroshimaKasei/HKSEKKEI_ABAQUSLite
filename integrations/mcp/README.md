@@ -1,45 +1,65 @@
-# Local Abaqus QOL MCP server
+# Abaqus-Lite tools for AI assistants (MCP)
 
-This Windows stdio server connects to the workbench API and worker on the same machine. Start the workbench from this checkout with `start-abaqus-qol.cmd`. The default API port is 8765. Set `ABAQUS_QOL_MCP_PORT` in the MCP server environment for another local port.
+With this local server an assistant such as Claude can use every function of Abaqus-Lite: import a drawing, move parts, assign materials, mesh, start Abaqus, read results and convert STEP parts. It talks to the running application on the same PC, so it meets the same checks as a person in the window.
 
-## Installation
+> **Data.** Abaqus-Lite itself sends nothing to the internet. What an assistant reads through these tools (part names, dimensions, pictures, results) goes to that assistant's service. Use it only for data you may share with that service.
 
-From the repository root, install the optional SDK in its own environment.
+User guide with example requests: [English](../../docs/manual/en/13-ai-assistant.md) · [日本語](../../docs/manual/ja/13-ai-assistant.md)
+
+## Set up
+
+Double-click `install-mcp.cmd` in the Abaqus-Lite folder, or run it in a terminal. It installs the MCP SDK in `.local\mcp-venv`, checks that the tools load and prints what to enter for your assistant. It changes no other program.
+
+| Assistant | What to do |
+|---|---|
+| Claude Code, opened in this folder | Nothing. [.mcp.json](../../.mcp.json) registers `abaqus-lite`; allow it when Claude asks. |
+| Claude Code, in any folder | Run the printed `claude mcp add --scope user …` command once. |
+| Claude Desktop | Settings → Developer → Edit Config: add the printed block, restart Claude. |
+| Another stdio client | Command: `.local\mcp-venv\Scripts\python.exe`. Argument: `integrations\mcp\server.py`. Use absolute paths. |
+
+Abaqus-Lite must be open; `start_workbench` can open it. For a port other than 8765 set `ABAQUS_QOL_MCP_PORT` in the server's environment.
+
+## Tools
+
+| Group | Tools |
+|---|---|
+| Start | `workbench_status` `start_workbench` `simulation_guide` `show_in_app` |
+| Models | `list_models` `import_drawing` `create_example_model` `open_model_file` `save_model` `copy_model` `inspect_model` `model_history` `restore_revision` `archive_model` `recover_model` `delete_model` `relocate_file` `add_files_to_list` `save_original_drawing` |
+| See | `view_picture` (model, mesh, result, STEP part) |
+| Parts | `assign_roles` `move_parts` `delete_parts` `partition_region` `set_holding_walls` `seal_edges` `select_mounting_edges` |
+| Settings | `change_settings` `configure_compression` |
+| Clip model | `import_panel` `place_part` `list_panel_holes` `set_clips` |
+| Materials | `list_materials` `read_material` `assign_material_by_name` `assign_material` `add_material` `update_material` `copy_material` `archive_material` `register_model_materials` `preview_cae_library` `import_cae_library` `export_cae_library` |
+| Prepare | `check_readiness` `prepare_analysis` `generate_mesh` `mesh_report` `fix_mounting` `resolve_mounting_nodes` `set_mesh_fixture` `prepare_deck` |
+| Run | `license_status` `submit_run` `wait_for_job` `job_status` `list_runs` `list_activity` `preview_running` `cancel_job` `recover_results` `model_of_run` |
+| Logs | `diagnose_run` `read_log` |
+| Results | `run_figures` `field_peaks` `compare_runs` `final_closing_load` `result_index` `open_results` `export_result` `save_result_file` |
+| STEP to mesh | `convert_step` `step_parts` `cancel_step` `delete_step_part` |
+| Application | `read_settings` `change_app_settings` `open_data_folder` `create_desktop_shortcut` |
+
+`prepare_analysis` does mesh, fixed nodes, input deck and model file in one call and stops with the reason when something is missing. `change_settings` covers all settings of all simulation types; `inspect_model` lists their names, units and meaning.
+
+## Safety
+
+- **Licenses.** `submit_run` is for runs the user asked for. It first reads how many license tokens are free, which takes none. Without enough tokens nothing is submitted unless `wait_for_license=true`. Repeating the call never starts a second run.
+- **Undo.** Every edit is a new revision. `restore_revision` brings back an earlier one, including deleted parts.
+- **Deleting.** Deleting and cancelling tools are marked as destructive, so a client can ask first. `delete_model` needs an archived model and its exact name; without the name it only shows what would be deleted.
+- **Files.** An existing file is not overwritten unless the call says so.
+- **Evidence.** Tools return solver state, extraction state and figures separately, with units, thickness and reporting width.
+- **License server.** Only counts are returned, not the names of colleagues or PCs.
+
+An open model page follows the assistant's changes within a few seconds. An edit you have not saved yet is merged as with two windows.
+
+## Develop
+
+The modules beside [server.py](server.py) hold the tools; [bench.py](bench.py) holds the HTTP client, waiting and wording. To add a tool, write a function with `@tool()`, `@tool(READ)` or `@tool(REMOVE)`.
 
 ```powershell
-.\.venv\Scripts\python.exe -m venv .local\mcp-venv
-.\.local\mcp-venv\Scripts\python.exe -m pip install -r integrations\mcp\requirements.txt
+.\.local\mcp-venv\Scripts\python.exe integrations\mcp\check_tools.py
 ```
 
-A workstation-local `.codex/config.toml` may register `abaqus_qol` from the repository root; that configuration is not a tracked installation prerequisite. For another stdio MCP client, configure the absolute path to `.local\mcp-venv\Scripts\python.exe` as the command and the absolute path to `integrations\mcp\server.py` as its sole argument.
+```powershell
+.\.local\mcp-venv\Scripts\python.exe integrations\mcp\check_compression_tools.py
+```
 
-## Single weatherstrip workflow
-
-Example request: “Import `examples/SingleWS.dwg`, assign the upper door, seal and lower body, and preview any material partition line found in the drawing. Give me the workspace link.”
-
-1. Call `import_drawing` once for a new draft, then poll `job_status` with its import job ID. The completed import returns the saved revision, component and face IDs, warnings, and recognized DWG guides. Relative paths resolve against the project root. Each import starts a separate model.
-2. Use `inspect_model` to review the component Y ranges. `assign_roles` without an explicit mapping applies the upper-door convention to three components with one filled seal and profiles entirely above and below it. Supply the component-to-role map when the drawing uses a different orientation or the rule is ambiguous.
-3. For each detected guide, review the source handle, target face and XY stroke in millimetres. Group strokes for the same face and call `partition_region`. Inspect the returned child count and areas, then repeat with the same revision, face, strokes and `apply=true` to save the split. Use the resulting revision for subsequent edits. An isolated straight DWG LINE extending beyond both sides of a closed outline qualifies as a guide. Set `detect_partition_guides=false` for ordinary strict import. The original DWG remains available in the workbench.
-4. Use `list_materials` and `assign_material` to pin library versions to the resulting material regions. Supply the engineering motion and section parameters through `configure_compression`. Use `seal_edges` and `select_mounting_edges` with the specified mounting feature.
-5. Call `generate_mesh`, wait for completion, then use `resolve_mounting_nodes` to review the instance-qualified labels. Pass these to `set_mesh_fixture` with the mesh's current fixture hash (empty string initially). Prepare the deck with the returned fixture hash. `check_readiness` reports outstanding findings.
-6. `save_model` writes a portable model and returns its document ID. On a request to run the licensed analysis, use that ID and the prepared deck with `submit_run`. Keep the same UUID token when retrying mesh, deck or run requests. `job_status` reports solver and extraction states separately. `result_index` reads the published results after extraction.
-
-The inspected SingleWS reference contains one filled section, two cavities and two open panel profiles. Its model-space inventory contains no independent crossing LINE. The material interface needs a drawing revision containing the guide or specified XY coordinates. The drawing alone also leaves material cards, fixture choice and physical loading unspecified.
-
-## Run and review a single W/S
-
-For a model with the mounting and motion specified, try:
-
-> Apply the registered material “Dense EPDM” to the mounting foot and “Sponge EPDM” to the bulb. Save the model and prepare the deck. Run with 4 CPUs. Once extraction completes, open the results in my browser with 係数 2. Tell me the archived and displayed final door closing loads, with units.
-
-Use names from your material library and identify the matching seal regions. `assign_material_by_name` pins the requested version or the current version for a unique name. `submit_run` defaults to 1 CPU. The agent can use `job_status` to wait for solver and extraction completion.
-
-`open_results` takes a run ID or local `.aqresult` path. Each call opens a results view at the requested display multiplier, initially 1. Use the returned run ID and the same multiplier with `final_closing_load`. This reads the signed reference reaction along the closing direction at the end of Closing. It reports both values, N or N/mm, time, reference node, direction, solver thickness and reporting width. Partial or missing endpoint measurements return a diagnostic.
-
-To revisit a result, say “Open this .aqresult with 係数 0.5 and read the final load.” To repeat the optional MCP checks, run `.\.local\mcp-venv\Scripts\python.exe integrations\mcp\check_compression_tools.py` in the repository root.
-
-## Scope and evidence
-
-The tools currently expose the single-W/S compression setup and result workflow described here. The browser also supports holding force, Welt and OTR; do not assume compression-only configuration or final_closing_load applies to those analyses. Preserve the latest returned revision and fixture hash through edits. Drawing guides and automatic role suggestions do not specify physical materials, mounting or loads.
-
-The local MCP configuration and private drawing paths remain workstation-specific. Keep them out of shared configuration and commits. A successful mesh/deck request is preparation evidence; report solver and extraction states separately. See the [current agent handoff](../../agent.md) and [validation record](../../docs/engineering-validation.md).
+`check_tools.py` starts an isolated Abaqus-Lite with a license-free stand-in for Abaqus and works through it as a real client. It fails when an app function has no tool and no stated reason in `NOT_OFFERED`. Both scripts also run inside `pytest` when the MCP environment is installed.

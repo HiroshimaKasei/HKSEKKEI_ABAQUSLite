@@ -52,11 +52,21 @@ Evidence: full Python suite 638 passed / 32 skipped; typecheck, i18n (1,694 keys
 
 Next slice: test with a real customer STEP panel that has clip holes; explain the mid-step displacement difference (seal wedges, R3D3 vs R3D4 facets, mesh density), then mesh/increment sensitivity; capture manual screens for chapter 11; consider deformed-surface export. Noticed: choosing a simulation type right after the Dashboard loads can be lost, creating a compression model (cause not investigated; the clip spec retries the selection).
 
+## Tools for AI assistants (16 December 2026)
+
+81 MCP tools for every app function. Guide: [integrations/mcp](integrations/mcp/README.md), user chapter [13](docs/manual/en/13-ai-assistant.md). A new API route needs a tool or an entry in `NOT_OFFERED` ([check_tools.py](integrations/mcp/check_tools.py)). Tested over stdio with the license-free double for all five simulation types (Welt, OTR and clip up to the prepared deck) and STEP conversion.
+
+A small licensed run started and read entirely through the tools completed ([validation record](docs/engineering-validation.md#licensed-run-started-through-the-mcp-tools--16-december-2026)). `serve.py --test-data` always installs the license-free double; for a real run on isolated data start `serve.py --port 8877 --no-browser` with `SEAL_DATA` set to an empty folder.
+
+Open: buttons in the window for moving parts and for returning to an earlier revision.
+
+Suites: full Python 699 passed / 33 skipped with the MCP checks; i18n (1,788 keys), encoding, typecheck and build passed. Full browser run: 247 passed / 32 skipped / 1 failed (motion-preview.spec.ts asserted "no writes" after its own edit, a race with autosave); the assertion now stands before the edit, and a 34-test rerun of the affected specs passed.
+
 ## STEP to Abaqus mesh (16 December 2026)
 
 Sidebar → **STEP to mesh**: import a STEP part, mesh it as a solid or a surface, save an orphan-mesh INP. Code: [skin.py](packages/engineering/skin.py) (clean-up), [stepmesh.py](packages/engineering/stepmesh.py) (mesh and INP), [services/stepmesh.py](services/stepmesh.py) (storage, one process per mesh), [StepMeshPage.tsx](apps/web/src/features/stepmesh/StepMeshPage.tsx). Guide: [manual chapter 12](docs/manual/en/12-step-to-mesh.md). Evidence: [validation record](docs/engineering-validation.md#step-to-mesh-supplied-corner-moulding--16-december-2026).
 
-The supplied corner part was checked in Abaqus/CAE (import), datacheck at 1.5 mm and a short solve at 3 mm. A second customer corner with unmeshable sliver faces works since the sliver fix; its INP has not been imported in Abaqus yet (licenses in use). The clean-up is pure Python, about 0.4 ms per surface triangle, so very fine meshes take minutes. Possible next steps if users ask: named face groups for loads, local sizes, mid-surface shells, tied bodies.
+The supplied corner part was checked in Abaqus/CAE (import), datacheck at 1.5 mm and a short solve at 3 mm. A second customer corner with unmeshable sliver faces works since the sliver fix; CAE import and datacheck of its 1.5 mm INP passed. The clean-up is pure Python, about 0.4 ms per surface triangle, so very fine meshes take minutes. Possible next steps if users ask: named face groups for loads, local sizes, mid-surface shells, tied bodies.
 
 Suites: full Python 687 passed / 33 skipped; i18n (1,786 keys), encoding, typecheck and build passed. Last full browser run: 246 passed / 32 skipped / 1 failed (restoring an archived material card, while the PC was heavily loaded); that spec then passed in a 27-test rerun of the affected specs. Tests: [test_stepmesh.py](tests/test_stepmesh.py), [stepmesh.spec.ts](apps/web/tests/stepmesh.spec.ts).
 

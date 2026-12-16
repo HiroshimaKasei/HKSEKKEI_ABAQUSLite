@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "abaqus-lite": {
+      "command": "cmd",
+      "args": ["/c", "${CLAUDE_PROJECT_DIR:-.}\\integrations\\mcp\\start.cmd"]
+    }
+  }
+}

@@ -61,7 +61,7 @@ import {
 import { useI18n, labelFrom } from './i18n'
 import type { TranslationKey } from './i18n'
 import { progressOf } from './features/run/progress'
-import { ACTIVE_POLL_MS, IDLE_POLL_MS, anyActive } from './shared/hooks/polling'
+import { ACTIVE_POLL_MS, FOLLOW_MS, IDLE_POLL_MS, anyActive } from './shared/hooks/polling'
 import { Facts } from './shared/components/Facts'
 import { NumberInput } from './shared/components/NumberInput'
 import { hasInvalidField, useAnyInvalidField } from './shared/components/draftGuard'
@@ -751,6 +751,36 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
       clearInterval(timer)
     }
   }, [rev.id, rev.project, locked, generation, problem, active])
+  // An assistant or another window can change this model. Follow it while nothing
+  // is being edited here; with an unsaved edit the save merges both as before.
+  const followable = !locked && !archivedModel && !dirty && !busy && savePhase === 'saved' && !cutArmed && !wallEditing
+  const follow = useRef({ id: rev.id, ready: followable })
+  follow.current = { id: rev.id, ready: followable }
+  useEffect(() => {
+    if (!followable) return
+    let live = true
+    const here = () => live && follow.current.ready && follow.current.id === rev.id
+    const timer = setInterval(async () => {
+      if (document.hidden) return
+      try {
+        const { revision } = await request<{ revision: string }>('/api/workspace/' + rev.project + '/head')
+        if (revision === rev.id || !here()) return
+        const next = await request<Revision>('/api/workspace/' + rev.project)
+        if (next.id === rev.id || !here()) return
+        const ids = new Set([...next.setup.components, ...next.setup.faces, ...next.setup.edges].map((item) => item.id))
+        select((old) => old && ids.has(old.id) ? old : null)
+        setWallStrokes(savedWalls(next.setup))
+        autosave.forget()
+        setRev(next); setP(next.setup)
+        refresh((g) => g + 1)
+        notify(t('workspace.followed'))
+      } catch {
+        // The regular polling reports a lost connection.
+      }
+    }, FOLLOW_MS)
+    return () => { live = false; clearInterval(timer) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [followable, rev.id, rev.project])
   // Mesh identity is decided by the saved revision, never by the draft: editing a
   // motion value must reuse the mesh, editing geometry or mesh controls must not.
   const completedMeshes = meshJobs.filter((j) => j.mode === 'MESH' && j.status === 'Completed')

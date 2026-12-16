@@ -205,7 +205,7 @@ solver job.
 
 ## Documentation
 
-- [Local MCP server for drawing setup, meshing and analysis](integrations/mcp/README.md)
+- [Tools for AI assistants (MCP): set up, run and read simulations](integrations/mcp/README.md)
 
 | Document | Contents |
 |---|---|

@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import re
 import subprocess
@@ -10,7 +11,7 @@ from typing import Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -21,8 +22,10 @@ from packages.engineering.model import Project
 from services import (
     activity,
     documents,
+    insight,
     material_library,
     panels,
+    pictures,
     stepmesh,
     portable_files,
     progress as progress_rules,
@@ -63,7 +66,9 @@ from .contracts import (
     NewProjectGroup,
     OpenFileRequest,
     PackageResultRequest,
+    ComponentMove,
     ComponentRemoval,
+    RevisionRestore,
     HoldingWalls,
     StepMeshRequest,
     PartitionApply,
@@ -291,6 +296,18 @@ def capabilities():
     result["odaRequired"] = False
     result["schemaVersion"] = CAPABILITIES_VERSION
     return result
+
+
+@app.get("/api/licenses")
+def licenses(cpus: int = Query(default=1, ge=1, le=32)):
+    """Free Abaqus licenses now, and what a run with this many CPUs needs. Takes no license."""
+    from integrations.abaqus import launcher
+
+    usage = launcher.license_usage()
+    need = launcher.tokens(cpus)
+    free = usage["features"].get("abaqus", {}).get("free")
+    return {**usage, "cpus": cpus, "tokens_needed": need,
+            "enough_free": None if not usage["known"] else free >= need}
 
 
 # ------------------------------------------------ settings
@@ -933,6 +950,13 @@ def current_model(model_id: UUID):
     return revision_payload(store.revision(head))
 
 
+@app.get("/api/workspace/{model_id}/head")
+def current_head(model_id: UUID, response: Response):
+    """Only the current revision's ID, so an open page can notice a change made elsewhere."""
+    response.headers["Cache-Control"] = "no-store"
+    return {"revision": store.head_revision(model_id)}
+
+
 @app.post("/api/projects/{pid}/duplicate", response_model=Revision)
 def duplicate_model(pid: UUID, body: DuplicateModel = DuplicateModel()):
     """Copy the current model into a new, independent model.
@@ -1194,6 +1218,30 @@ def remove_components(pid: UUID, body: ComponentRemoval):
     return revision_payload(store.save(candidate.model_dump(mode="json"), str(pid), str(body.base), previous["source_id"]))
 
 
+@app.post("/api/projects/{pid}/components/move", response_model=Revision)
+def move_components(pid: UUID, body: ComponentMove):
+    """Move imported parts as one new revision. The mesh must be generated again."""
+    assert_editable(pid)
+    previous = store.revision(body.base)
+    if previous["project"] != str(pid):
+        raise store.Conflict("The base revision belongs to another model.")
+    from packages.engineering.components import moved_components
+    candidate = moved_components(
+        Project.model_validate(previous["setup"]), body.components, *body.translate, body.rotate, body.about
+    )
+    return revision_payload(store.save(candidate.model_dump(mode="json"), str(pid), str(body.base), previous["source_id"]))
+
+
+@app.post("/api/projects/{pid}/restore-revision", response_model=Revision)
+def restore_revision(pid: UUID, body: RevisionRestore):
+    """Undo: copy an earlier revision to the front. Nothing in the history is removed."""
+    assert_editable(pid)
+    earlier = store.revision(body.revision)
+    if earlier["project"] != str(pid):
+        raise store.Conflict("That revision belongs to another model.")
+    return revision_payload(store.save(earlier["setup"], str(pid), str(body.base), earlier["source_id"]))
+
+
 @app.post("/api/projects/{pid}/partition", response_model=Revision)
 def partition_model(pid: UUID, body: PartitionApply):
     """Persist one projected material partition as a new revision.
@@ -1397,6 +1445,84 @@ def step_surface(part: UUID, cad: bool = False):
 def step_download(part: UUID):
     path, name = stepmesh.input_file(part)
     return FileResponse(path, filename=name, media_type="text/plain")
+
+
+# ------------------------------------------------ pictures and figures
+
+
+def _png(content):
+    return Response(content, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+
+def _region(text):
+    if not text:
+        return None
+    try:
+        values = [float(v) for v in text.split(",")]
+    except ValueError:
+        values = []
+    if len(values) != 4 or not all(math.isfinite(v) for v in values):
+        raise ValueError("Give the region as x0,y0,x1,y1 in mm.")
+    return values
+
+
+@app.get("/api/revisions/{rid}/gaps")
+def part_gaps(rid: UUID):
+    """Distances between the 2D parts as drawn. No mesh or roles needed."""
+    from packages.engineering.components import part_gaps as measure
+
+    return measure(Project.model_validate(store.revision(rid)["setup"]))
+
+
+@app.get("/api/revisions/{rid}/picture.png", response_class=Response)
+def model_picture(rid: UUID, view: str = "iso", region: str = ""):
+    """The model as a picture. The number on each 2D part is its place in the part list."""
+    setup = Project.model_validate(store.revision(rid)["setup"])
+    if setup.is_empty:
+        raise ValueError("This model has no drawing yet.")
+    return _png(pictures.model(setup, display(setup), view=view, region=_region(region)))
+
+
+@app.get("/api/meshes/{jid}/picture.png", response_class=Response)
+def mesh_picture(jid: UUID, view: str = "iso", region: str = ""):
+    """The mesh as a picture, with its saved fixed nodes in red."""
+    job = store.job(jid)
+    if job["mode"] != "MESH" or job["status"] != "Completed":
+        raise store.Conflict(f"This mesh is not ready: {job['status']}. {job['diagnostic']}")
+    labels = (job["fixture"] or {}).get("labels") or []
+    data = mesh_artifact(jid)
+    return _png(pictures.mesh(data, [engineering.fixture.parse(v)[1] for v in labels], view=view, region=_region(region)))
+
+
+@app.get("/api/meshes/{jid}/report")
+def mesh_report(jid: UUID):
+    return insight.mesh_report(jid)
+
+
+@app.get("/api/jobs/{jid}/picture.png", response_class=Response)
+def result_picture(jid: UUID, field: str = "Mises", frame: int = -1, scale: float = Query(default=1, ge=0, le=1000),
+                   view: str = "iso", region: str = ""):
+    """The deformed shape of one frame coloured by a stored field."""
+    _, data, root, _ = insight.index(jid)
+    _, _, stored = insight.frame(data, root, frame)
+    return _png(pictures.result(data, stored, field, insight.values(stored, field), unit=insight.unit(field),
+                                scale=scale, view=view, region=_region(region)))
+
+
+@app.get("/api/jobs/{jid}/figures")
+def result_figures(jid: UUID, points: int = Query(default=40, ge=2, le=2000)):
+    return insight.figures(jid, points)
+
+
+@app.get("/api/jobs/{jid}/peaks")
+def result_peaks(jid: UUID, field: str = "Mises", frame: int = -1, count: int = Query(default=5, ge=1, le=50),
+                 part: str = ""):
+    return insight.peaks(jid, field, frame, count, part)
+
+
+@app.get("/api/stepmesh/{part}/picture.png", response_class=Response)
+def step_picture(part: UUID, cad: bool = False, view: str = "iso"):
+    return _png(pictures.surface(stepmesh.surface(part, cad)["bodies"], view=view, edges=not cad))
 
 
 @app.post("/api/meshes", response_model=Job)

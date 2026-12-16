@@ -6,6 +6,16 @@ Documentation review: 11 December 2026, source baseline 193b653. This refresh ad
 
 The latest multipartition entries establish workflow/mesh/deck preparation, including shared nodes; they do not establish a solved three-material NONAME_3 model. The supplied holding recovery establishes completion and extraction for one unchanged-mesh time-resolution correction. Earlier 2024 and later 2026 cases are separate installed-runtime evidence, not a blanket certification of every solver version or formulation. Consult the [current handoff](../agent.md) for outstanding work and the [documentation index](README.md) for operating guides.
 
+## Licensed run started through the MCP tools · 16 December 2026
+
+A stdio client imported the fictional practice drawing `bulb-seal-door.dxf`, moved the door to a measured 1 mm gap, fixed the 19 nodes of the base edge, prepared and submitted the run with 1 CPU, and read the result, using only MCP tools on an isolated data folder.
+
+**Solver execution and extraction.** Abaqus/Standard 2026: 63 increments, no cutbacks, about 20 s; extraction succeeded, availability complete. The tools reported 8 of 12 tokens free before the run.
+
+**Figures.** 2D plane stress, 1 mm thickness, reported for 100 mm. No force at 0.6 mm of travel, 3.0 N at 1.2 mm, 31.4 N at 3 mm; first contact was predicted at 1 mm. Largest stored von Mises 0.41 MPa at the inner crown.
+
+**Not established.** The rubber constants were invented and the mesh size was 0.8 mm. This shows that the tools drive a real analysis. It is no statement about a product, mesh convergence or physical correlation.
+
 ## STEP to mesh: second corner, sliver CAD faces · 16 December 2026
 
 **Part.** A supplied NX export of a weatherstrip corner: one solid, 599 faces, 79 × 43 × 108 mm, 20,552 mm³, average wall 2.4 mm. The STEP and INP files stay local.
@@ -16,7 +26,7 @@ The latest multipartition entries establish workflow/mesh/deck preparation, incl
 
 **Result, C3D10H.** 4 mm 12,603 elements; 3 mm 21,249; 2 mm 49,080; 1.5 mm 94,715; 1 mm 221,102. None below quality 0.1. Volume within 0.5% of the CAD at 4 mm and 0.1% at 2 mm and finer. C3D4, C3D10M, S3 and R3D3 also completed at 1.5 mm. The 1.5 mm INP was read back: closed skin, no inverted element, every outer face in `OUTER_SKIN`.
 
-**Not established.** This INP has not been imported in Abaqus/CAE: all analysis licenses were in use.
+**Abaqus checks (2026).** CAE imported the 1.5 mm INP with its sets and surface. Analysis checks: 0 failed, 4 distortion warnings. Standard datacheck: completed, 0 errors. No solve was run on this part.
 
 ## STEP to mesh: supplied corner moulding · 16 December 2026
 

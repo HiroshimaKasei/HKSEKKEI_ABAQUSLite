@@ -25,16 +25,16 @@ If a run fails, open Diagnostics. It now distinguishes reported license, disk, e
 These checks prevent identifiable setup and artifact errors. They do not guarantee nonlinear convergence or establish mesh/rate sensitivity or physical accuracy. No automatic change to friction, material, mounting, stroke or solver tolerances is made.
 
 
-## Set up a drawing with an MCP agent
+## Work with an AI assistant
 
-For single W/S compression, give the agent the registered material name for each seal region, the specified mounting and motion, and the requested CPU count (default 1). For example, “Run with 4 CPUs. When extraction completes, open the results in my browser at ×2 and report the final door closing load with units.” A local `.aqresult` can also be opened by path. The load readout distinguishes the archived reaction projected along the closing direction from the display-scaled value.
+An assistant such as Claude can use every function of Abaqus-Lite: import, move or delete parts, assign materials, mesh, run Abaqus, explain results and convert STEP parts. Double-click `install-mcp.cmd` once to connect it. Examples and the points you decide yourself are in [manual chapter 13](manual/en/13-ai-assistant.md); all tools are in the [MCP guide](../integrations/mcp/README.md). An open model page follows the assistant's changes within a few seconds.
 
-Start the local workbench and connect the agent using the [MCP setup guide](../integrations/mcp/README.md). Ask it to import `examples/SingleWS.dwg`, assign the upper door and lower body, and preview any detected partition guides. It returns a workspace link and the CAD IDs used for assignment. An ambiguous layout requires an explicit component mapping. A material split requires a crossing DWG line or specified XY endpoints in millimetres. The inspected reference has two cavities and no crossing guide.
+What an assistant reads goes to its own service. Use it only for data you may share with that service.
 
 Audience: design and analysis engineers working on weatherstrip sections.
 
 Abaqus QOL is a single-user workbench that runs entirely on the local PC. No project data leaves the
-machine. The interface is Japanese by default; use the language selector in the header to switch to
+machine, unless you connect an AI assistant. The interface is Japanese by default; use the language selector in the header to switch to
 English. The choice is remembered across reloads. Engineering values — numbers, units, material IDs,
 node and element numbers — never change with the interface language.
 

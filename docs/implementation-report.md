@@ -1,5 +1,14 @@
 # Implementation report
 
+## Tools for AI assistants (MCP) · 16 December 2026
+
+The local MCP server covered 2D compression with 21 tools. It now has 81 and covers every function of the application; [check_tools.py](../integrations/mcp/check_tools.py) fails when an API route has neither a tool nor a stated reason.
+
+- **App functions added for it.** Move 2D parts and measure the gaps between them ([components.py](../packages/engineering/components.py)), return to an earlier revision, free license counts ([launcher.py](../integrations/abaqus/launcher.py) `license_usage`, no license taken, no names returned), result figures and field peaks ([insight.py](../services/insight.py)), and PNG pictures of models, meshes, results and STEP parts ([pictures.py](../services/pictures.py), NumPy only). Moving parts and returning to a revision have no button in the window yet.
+- **Server.** [bench.py](../integrations/mcp/bench.py) and the `*_tools.py` modules. `prepare_analysis` runs mesh, fixed nodes, deck and model file in one repeatable call. `submit_run` checks free tokens first and never starts the same run twice.
+- **Open pages.** A model page without unsaved edits follows changes made elsewhere every 2.5 s.
+- **Setup.** `install-mcp.cmd` and `.mcp.json`. The SDK stays in its own environment, `.local\mcp-venv`.
+
 ## STEP to mesh: sliver CAD faces · 16 December 2026
 
 [stepmesh.py](../packages/engineering/stepmesh.py) `_mesh_faces` no longer gives up on a part because of one sliver face, and [skin.py](../packages/engineering/skin.py) `fill_slits` closes the gap it leaves. The page states how many faces were closed this way. The CAD preview uses the same function, so such parts are drawn as well. Cause and figures: [validation record](engineering-validation.md#step-to-mesh-second-corner-sliver-cad-faces--16-december-2026).

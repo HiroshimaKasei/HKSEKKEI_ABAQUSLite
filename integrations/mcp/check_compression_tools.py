@@ -1,9 +1,12 @@
 """Run with the optional MCP environment: python integrations/mcp/check_compression_tools.py."""
+import time
 import unittest
 from unittest.mock import patch
 from uuid import uuid4
 
-from server import final_closing_load, open_results, submit_run
+import server  # noqa: F401 - registers every tool once
+from result_tools import final_closing_load, open_results
+from run_tools import submit_run
 
 
 class CompressionToolsTest(unittest.TestCase):
@@ -22,7 +25,7 @@ class CompressionToolsTest(unittest.TestCase):
         }
 
     def read(self, multiplier=1):
-        with patch("server.api", side_effect=[self.status, self.index]) as api:
+        with patch("result_tools.api", side_effect=[self.status, self.index]) as api:
             result = final_closing_load(self.job, multiplier)
             self.assertIn("/results/2/results.json", api.call_args.args[1])
             return result
@@ -48,15 +51,27 @@ class CompressionToolsTest(unittest.TestCase):
             self.read()
 
     def test_explicit_cpu_and_default(self):
-        def accept(method, route, json):
-            return {"id": "run", "status": "Queued", "cpus": json["cpus"]}
-        with patch("server.api", side_effect=accept):
+        free = {"enough_free": True}
+
+        def accept(method, route, json=None, params=None):
+            if route == "settings":
+                return {"settings": {"solver": {"cpus": 1}}}
+            if route == "licenses":
+                return {**free, "tokens_needed": 5, "features": {"abaqus": {"free": 2}}}
+            return {"id": "run", "status": "Queued", "cpus": json["cpus"], "created": time.time()}
+        with patch("run_tools.api", side_effect=accept) as api:
             args = dict(revision_id=uuid4(), deck_job=uuid4(), document="saved", name="test", token=uuid4())
             self.assertEqual(submit_run(**args)["cpus"], 1)
             self.assertEqual(submit_run(**args, cpus=4)["cpus"], 4)
+            # No free license: nothing is submitted unless the user chose to wait.
+            free["enough_free"] = False
+            api.reset_mock()
+            self.assertFalse(submit_run(**args)["submitted"])
+            self.assertNotIn("runs", [c.args[1] for c in api.call_args_list])
+            self.assertTrue(submit_run(**args, wait_for_license=True)["submitted"])
 
     def test_open_results_uses_local_route_and_keeps_zero_multiplier(self):
-        with patch("server.api", return_value=self.status), patch("server.webbrowser.open_new_tab") as browser:
+        with patch("result_tools.api", return_value=self.status), patch("result_tools.webbrowser.open_new_tab") as browser:
             result = open_results(self.job, 0)
             browser.assert_called_once_with(result["url"])
             self.assertTrue(result["url"].endswith(f"/#results/{self.job}/0"))

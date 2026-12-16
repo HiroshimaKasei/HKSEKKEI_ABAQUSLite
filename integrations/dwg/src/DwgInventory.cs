@@ -225,9 +225,9 @@ internal static class DwgInventory
             }
             else
             {
-                Matrix4 basis = Matrix4.GetArbitraryAxis(arc.Normal);
+                OcsBasis basis = new OcsBasis(arc.Normal);
                 double ocsSweep = NormalizeSweep(arc.EndAngle - arc.StartAngle);
-                XYZ center = basis * arc.Center;
+                XYZ center = basis.ToWorld(arc.Center);
                 XYZ ocsStart = new XYZ(
                     arc.Center.X + arc.Radius * Math.Cos(arc.StartAngle),
                     arc.Center.Y + arc.Radius * Math.Sin(arc.StartAngle),
@@ -242,9 +242,9 @@ internal static class DwgInventory
                     arc.Center.Z);
                 item.Center = center;
                 item.Radius = arc.Radius;
-                item.Start = basis * ocsStart;
-                item.End = basis * ocsEnd;
-                item.Mid = basis * ocsMid;
+                item.Start = basis.ToWorld(ocsStart);
+                item.End = basis.ToWorld(ocsEnd);
+                item.Mid = basis.ToWorld(ocsMid);
                 item.OcsCenter = arc.Center;
                 item.OcsStartAngle = arc.StartAngle;
                 item.OcsEndAngle = arc.EndAngle;
@@ -266,7 +266,7 @@ internal static class DwgInventory
             }
             else
             {
-                item.Center = Matrix4.GetArbitraryAxis(circle.Normal) * circle.Center;
+                item.Center = new OcsBasis(circle.Normal).ToWorld(circle.Center);
                 item.Radius = circle.Radius;
             }
         }
@@ -288,11 +288,11 @@ internal static class DwgInventory
             }
             else
             {
-                Matrix4 basis = Matrix4.GetArbitraryAxis(polyline.Normal);
+                OcsBasis basis = new OcsBasis(polyline.Normal);
                 double bulgeSign = polyline.Normal.Z < 0 ? -1.0 : 1.0;
                 item.Vertices = polyline.Vertices.Select(v => new VertexReport
                 {
-                    Point = basis * new XYZ(v.Location.X, v.Location.Y, polyline.Elevation),
+                    Point = basis.ToWorld(new XYZ(v.Location.X, v.Location.Y, polyline.Elevation)),
                     Bulge = bulgeSign * v.Bulge
                 }).ToList();
                 item.Elevation = polyline.Elevation;
@@ -322,7 +322,7 @@ internal static class DwgInventory
         }
         else if (insert != null)
         {
-            item.Start = insert.InsertPoint;
+            item.Normal = insert.Normal;
             item.Rotation = insert.Rotation;
             item.ScaleX = insert.XScale;
             item.ScaleY = insert.YScale;
@@ -331,6 +331,13 @@ internal static class DwgInventory
             item.Columns = (int)insert.ColumnCount;
             item.Rows = (int)insert.RowCount;
             report.Add(item);
+            if (!IsPlanar(insert.Normal))
+            {
+                item.TransformError = "unsupported-nonplanar";
+                Warnings.Add("insert " + item.Handle + ": extrusion (" + insert.Normal + ") is not parallel to the world Z axis; the planar 2D model cannot represent the block.");
+                return;
+            }
+            item.Start = new OcsBasis(insert.Normal).ToWorld(insert.InsertPoint);
             if (depth >= MaxInsertDepth)
             {
                 Warnings.Add("insert " + item.Handle + ": nesting deeper than " + MaxInsertDepth + " levels, block geometry not expanded.");
@@ -392,6 +399,44 @@ internal static class DwgInventory
         return Math.Abs(normal.X / length) < 1e-9
             && Math.Abs(normal.Y / length) < 1e-9
             && Math.Abs(normal.Z / length) > 1.0 - 1e-9;
+    }
+
+    // The DXF/DWG arbitrary axis algorithm. CSMath's Matrix4.GetArbitraryAxis omits
+    // the 1/64 test and crosses with world Z for every normal that is not exactly
+    // (0, 0, +/-1), so rounding noise such as (0, -1.3e-15, -1), which CAD writes after
+    // a mirror or 3D rotate, turned the entity about the origin.
+    private sealed class OcsBasis
+    {
+        private readonly XYZ ax;
+        private readonly XYZ ay;
+        private readonly XYZ az;
+
+        public OcsBasis(XYZ normal)
+        {
+            az = Unit(normal);
+            bool nearWorldZ = Math.Abs(az.X) < 1.0 / 64.0 && Math.Abs(az.Y) < 1.0 / 64.0;
+            ax = Unit(Cross(nearWorldZ ? new XYZ(0, 1, 0) : new XYZ(0, 0, 1), az));
+            ay = Unit(Cross(az, ax));
+        }
+
+        public XYZ ToWorld(XYZ p)
+        {
+            return new XYZ(
+                ax.X * p.X + ay.X * p.Y + az.X * p.Z,
+                ax.Y * p.X + ay.Y * p.Y + az.Y * p.Z,
+                ax.Z * p.X + ay.Z * p.Y + az.Z * p.Z);
+        }
+
+        private static XYZ Cross(XYZ a, XYZ b)
+        {
+            return new XYZ(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X);
+        }
+
+        private static XYZ Unit(XYZ v)
+        {
+            double length = Math.Sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z);
+            return new XYZ(v.X / length, v.Y / length, v.Z / length);
+        }
     }
 
     private static double NormalizeSweep(double sweep)
@@ -508,20 +553,24 @@ internal static class DwgInventory
                 warnings.Add("insert " + insert.Handle.ToString("X", CultureInfo.InvariantCulture) + ": mirrored block instance expanded with its signed scale; arc sweep direction is reversed.");
             }
             XYZ origin = insert.InsertPoint;
-            Start = Apply(Start, origin, radians, sx, sy, sz);
-            End = Apply(End, origin, radians, sx, sy, sz);
-            Center = Apply(Center, origin, radians, sx, sy, sz);
-            Mid = Apply(Mid, origin, radians, sx, sy, sz);
-            StartTangent = ApplyDirection(StartTangent, radians, sx, sy);
-            EndTangent = ApplyDirection(EndTangent, radians, sx, sy);
-            MajorAxis = ApplyDirection(MajorAxis, radians, sx, sy);
+            // Insertion point, rotation and scale live in the block reference's own
+            // object plane. A -Z extrusion mirrors that plane once more.
+            OcsBasis basis = new OcsBasis(insert.Normal);
+            bool reversed = mirrored != (insert.Normal.Z < 0);
+            Start = Apply(Start, basis, origin, radians, sx, sy, sz);
+            End = Apply(End, basis, origin, radians, sx, sy, sz);
+            Center = Apply(Center, basis, origin, radians, sx, sy, sz);
+            Mid = Apply(Mid, basis, origin, radians, sx, sy, sz);
+            StartTangent = ApplyDirection(StartTangent, basis, radians, sx, sy);
+            EndTangent = ApplyDirection(EndTangent, basis, radians, sx, sy);
+            MajorAxis = ApplyDirection(MajorAxis, basis, radians, sx, sy);
             if (ControlPoints != null)
             {
-                ControlPoints = ControlPoints.Select(p => ApplyPoint(p, origin, radians, sx, sy, sz)).ToList();
+                ControlPoints = ControlPoints.Select(p => ApplyPoint(p, basis, origin, radians, sx, sy, sz)).ToList();
             }
             if (FitPoints != null)
             {
-                FitPoints = FitPoints.Select(p => ApplyPoint(p, origin, radians, sx, sy, sz)).ToList();
+                FitPoints = FitPoints.Select(p => ApplyPoint(p, basis, origin, radians, sx, sy, sz)).ToList();
             }
             if (Vertices != null && Vertices.Count > 0)
             {
@@ -531,8 +580,8 @@ internal static class DwgInventory
                 }
                 Vertices = Vertices.Select(v => new VertexReport
                 {
-                    Point = ApplyPoint(v.Point, origin, radians, sx, sy, sz),
-                    Bulge = mirrored ? -v.Bulge : v.Bulge
+                    Point = ApplyPoint(v.Point, basis, origin, radians, sx, sy, sz),
+                    Bulge = reversed ? -v.Bulge : v.Bulge
                 }).ToList();
             }
             if (Radius.HasValue)
@@ -545,7 +594,7 @@ internal static class DwgInventory
             }
             if (Sweep.HasValue)
             {
-                Sweep = mirrored ? -Sweep.Value : Sweep.Value;
+                Sweep = reversed ? -Sweep.Value : Sweep.Value;
             }
             if (StartAngle.HasValue && Start.HasValue && Center.HasValue)
             {
@@ -562,26 +611,26 @@ internal static class DwgInventory
             return true;
         }
 
-        private static XYZ? Apply(XYZ? point, XYZ origin, double radians, double sx, double sy, double sz)
+        private static XYZ? Apply(XYZ? point, OcsBasis basis, XYZ origin, double radians, double sx, double sy, double sz)
         {
             if (!point.HasValue)
             {
                 return null;
             }
-            return ApplyPoint(point.Value, origin, radians, sx, sy, sz);
+            return ApplyPoint(point.Value, basis, origin, radians, sx, sy, sz);
         }
 
-        private static XYZ ApplyPoint(XYZ point, XYZ origin, double radians, double sx, double sy, double sz)
+        private static XYZ ApplyPoint(XYZ point, OcsBasis basis, XYZ origin, double radians, double sx, double sy, double sz)
         {
             double x = point.X * sx;
             double y = point.Y * sy;
             double z = point.Z * sz;
             double cos = Math.Cos(radians);
             double sin = Math.Sin(radians);
-            return new XYZ(x * cos - y * sin + origin.X, x * sin + y * cos + origin.Y, z + origin.Z);
+            return basis.ToWorld(new XYZ(x * cos - y * sin + origin.X, x * sin + y * cos + origin.Y, z + origin.Z));
         }
 
-        private static XYZ? ApplyDirection(XYZ? vector, double radians, double sx, double sy)
+        private static XYZ? ApplyDirection(XYZ? vector, OcsBasis basis, double radians, double sx, double sy)
         {
             if (!vector.HasValue)
             {
@@ -591,7 +640,7 @@ internal static class DwgInventory
             double y = vector.Value.Y * sy;
             double cos = Math.Cos(radians);
             double sin = Math.Sin(radians);
-            return new XYZ(x * cos - y * sin, x * sin + y * cos, vector.Value.Z);
+            return basis.ToWorld(new XYZ(x * cos - y * sin, x * sin + y * cos, vector.Value.Z));
         }
 
         public void WriteTo(Json json)

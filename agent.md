@@ -52,6 +52,14 @@ Evidence: full Python suite 638 passed / 32 skipped; typecheck, i18n (1,694 keys
 
 Next slice: test with a real customer STEP panel that has clip holes; explain the mid-step displacement difference (seal wedges, R3D3 vs R3D4 facets, mesh density), then mesh/increment sensitivity; capture manual screens for chapter 11; consider deformed-surface export. Noticed: choosing a simulation type right after the Dashboard loads can be lost, creating a compression model (cause not investigated; the clip spec retries the selection).
 
+## DWG curves with noisy extrusions (16 December 2026)
+
+A supplied DWG imported with its rubber unfilled because one arc, extrusion (0, −1.28e‑15, −1), was read at (−7, −19.88) instead of (7, 19.88) mm, which opened the outline. The cause was CSMath `GetArbitraryAxis`; the reader now applies the DWG rule itself (`OcsBasis` in [DwgInventory.cs](integrations/dwg/src/DwgInventory.cs), `dwg-inventory.exe` rebuilt). No geometry is repaired or closed. Models imported before this need the drawing imported again. [tests/test_dwg_extrusion.py](tests/test_dwg_extrusion.py) writes a synthetic DWG with the .NET compiler and reads it back.
+
+Evidence: full Python suite 712 passed, 33 skipped. With the old reader, the three noisy-normal cases of the new test fail. The supplied drawing went through upload, worker, material regions and a 0.4 mm mesh on an isolated server; no deck or solve. Frontend unchanged, so no frontend checks were run.
+
+Open: a block reference with a −Z extrusion is still placed without its mirror (verified on a synthetic block: line read at x −10…−7, should be 10…7). The `arc_placement` repair in [dwg_repair.py](packages/engineering/dwg_repair.py) worked around the same fault for +Z arcs and should no longer trigger; it stays for old records.
+
 ## Version line and updates (16 December 2026)
 
 The Dashboard shows the GitHub version and why a PC did not update. A simulated client updated from `5c6370e` in 11 s; the cause on the reported client PC is not known yet. A PC that cannot update needs one manual `git pull` to receive this.

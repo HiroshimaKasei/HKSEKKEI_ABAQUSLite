@@ -5,7 +5,7 @@
 bytes directly and prints a model-space inventory as JSON on stdout.
 
 - Source: `src/DwgInventory.cs`, build from `integrations/dwg` with the .NET Framework compiler
-  (`C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:exe /platform:x64 /optimize+ /out:bin/dwg-inventory.exe /reference:bin/ACadSharp.dll src/DwgInventory.cs`).
+  (`C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:exe /platform:x64 /optimize+ /out:bin\dwg-inventory.exe /reference:bin\ACadSharp.dll src\DwgInventory.cs`; use backslashes, `csc` misreads `src/`).
   Ship the rebuilt binary with `ACadSharp.dll` beside it.
 - Runtime: .NET Framework 4.8, present on Windows 10 1903+ and Windows 11. No SDK, no CAD
   converter, no network access and no CAD automation are required.
@@ -15,8 +15,10 @@ bytes directly and prints a model-space inventory as JSON on stdout.
   import can be traced to an exact drawing revision.
 - Coordinates: **this helper emits world coordinates (WCS)** for `LINE`, `ARC`, `CIRCLE` and
   `LWPOLYLINE`. It applies the entity's object coordinate system (OCS) exactly once, using the
-  ACadSharp/CSMath arbitrary-axis basis derived from the native extrusion normal, before block
-  insertion transforms. `LINE` endpoints are already WCS. `ARC` reports the WCS centre, radius,
+  DWG arbitrary-axis rule (`OcsBasis`) on the native extrusion normal, before block
+  insertion transforms. Do not use CSMath `Matrix4.GetArbitraryAxis`: it omits the rule's 1/64
+  test, so a normal with rounding noise such as (0, −1.3e‑15, −1) turns the curve about the origin.
+  The extrusion of a block reference (INSERT) itself is not applied yet. `LINE` endpoints are already WCS. `ARC` reports the WCS centre, radius,
   endpoints, interior midpoint and a **signed** sweep (negative when the extrusion reflects the
   source plane); `LWPOLYLINE` reports WCS vertices and a bulge sign corrected for reflection.
   A non-planar extrusion (normal not parallel to WCS Z) is reported as

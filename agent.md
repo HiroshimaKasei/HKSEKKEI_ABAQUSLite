@@ -56,9 +56,11 @@ Next slice: test with a real customer STEP panel that has clip holes; explain th
 
 A supplied DWG imported with its rubber unfilled because one arc, extrusion (0, −1.28e‑15, −1), was read at (−7, −19.88) instead of (7, 19.88) mm, which opened the outline. The cause was CSMath `GetArbitraryAxis`; the reader now applies the DWG rule itself (`OcsBasis` in [DwgInventory.cs](integrations/dwg/src/DwgInventory.cs), `dwg-inventory.exe` rebuilt). No geometry is repaired or closed. Models imported before this need the drawing imported again. [tests/test_dwg_extrusion.py](tests/test_dwg_extrusion.py) writes a synthetic DWG with the .NET compiler and reads it back.
 
-Evidence: full Python suite 712 passed, 33 skipped. With the old reader, the three noisy-normal cases of the new test fail. The supplied drawing went through upload, worker, material regions and a 0.4 mm mesh on an isolated server; no deck or solve. Frontend unchanged, so no frontend checks were run.
+Evidence: full Python suite 719 passed, 33 skipped. With the earlier readers, the three noisy-normal cases and all seven block cases of the new test fail. The supplied drawing went through upload, worker, material regions and a 0.4 mm mesh on an isolated server; no deck or solve. Frontend unchanged, so no frontend checks were run.
 
-Open: a block reference with a −Z extrusion is still placed without its mirror (verified on a synthetic block: line read at x −10…−7, should be 10…7). The `arc_placement` repair in [dwg_repair.py](packages/engineering/dwg_repair.py) worked around the same fault for +Z arcs and should no longer trigger; it stays for old records.
+Block references now apply their own extrusion too, so a block mirrored in 3D lands where CAD shows it; a tilted block is refused as `unsupported-nonplanar`.
+
+Open: the reader ignores a non-zero block base point and places only the first copy of a block array, both without a warning (verified on a synthetic drawing; none of the local drawings has an array). The `arc_placement` repair in [dwg_repair.py](packages/engineering/dwg_repair.py) worked around the same fault for +Z arcs and should no longer trigger; it stays for old records.
 
 ## Version line and updates (16 December 2026)
 

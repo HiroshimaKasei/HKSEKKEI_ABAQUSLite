@@ -18,11 +18,13 @@ bytes directly and prints a model-space inventory as JSON on stdout.
   DWG arbitrary-axis rule (`OcsBasis`) on the native extrusion normal, before block
   insertion transforms. Do not use CSMath `Matrix4.GetArbitraryAxis`: it omits the rule's 1/64
   test, so a normal with rounding noise such as (0, −1.3e‑15, −1) turns the curve about the origin.
-  The extrusion of a block reference (INSERT) is applied
-  the same way, after its scale, rotation and insertion point; a tilted block is reported as
-  `unsupported-nonplanar` and not expanded. Not applied yet, without a warning: a non-zero block
-  base point, and the extra copies of a block array (columns/rows). `LINE` endpoints are already WCS. `ARC` reports the WCS centre, radius,
-  endpoints, interior midpoint and a **signed** sweep (negative when the extrusion reflects the
+  A block reference (INSERT) places the block's base point on its insertion point: base point,
+  scale, rotation and insertion point are applied in that order, then the reference's own
+  extrusion the same way as above. A block array places every column and row, with the spacing
+  measured along the rotated axes and not scaled; an array that passes the 200,000-entity limit
+  is refused, not cut short. A tilted block is reported as `unsupported-nonplanar` and not
+  expanded. `LINE` endpoints are already WCS. `ARC` reports the WCS centre, radius, endpoints,
+  interior midpoint and a **signed** sweep (negative when the extrusion reflects the
   source plane); `LWPOLYLINE` reports WCS vertices and a bulge sign corrected for reflection.
   A non-planar extrusion (normal not parallel to WCS Z) is reported as
   `transformError: "unsupported-nonplanar"` instead of being projected, and the Python importer

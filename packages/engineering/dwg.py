@@ -312,7 +312,8 @@ def _import_inventory(inventory, name, units, digest, *, detect_guides):
             skipped.append({"handle": handle, "reason": "reference point, not section geometry"})
         elif kind == "INSERT":
             if any(
-                other.get("instance", "").startswith(handle + "/")
+                # A block inside another block follows the outer one: "outer/1/inner/2".
+                f"/{handle}/" in "/" + other.get("instance", "")
                 for other in inventory.get("entities", [])
             ):
                 continue  # block geometry is already expanded by the reader

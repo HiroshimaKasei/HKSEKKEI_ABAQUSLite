@@ -348,20 +348,39 @@ internal static class DwgInventory
                 Warnings.Add("insert " + item.Handle + ": block " + item.BlockName + " has no entities to expand.");
                 return;
             }
+            // A zero spacing stacks identical copies, so one copy is the same drawing.
+            int columns = insert.ColumnSpacing == 0 ? 1 : Math.Max(1, (int)insert.ColumnCount);
+            int rows = insert.RowSpacing == 0 ? 1 : Math.Max(1, (int)insert.RowCount);
+            long copies = (long)columns * rows;
+            List<string> repeated = new List<string>();
             int index = 0;
             foreach (Entity child in insert.Block.Entities)
             {
                 index = index + 1;
                 List<EntityReport> expanded = new List<EntityReport>();
                 Collect(child, item.Layer, expanded, depth + 1, item.BlockName);
-                foreach (EntityReport placed in expanded)
+                for (long copy = 0; copy < copies; copy++)
                 {
-                    placed.Instance = item.Handle + "/" + index;
-                    if (!placed.TryTransform(insert, Warnings))
+                    int column = (int)(copy % columns);
+                    int row = (int)(copy / columns);
+                    XYZ origin = BlockOrigin(insert, column, row);
+                    foreach (EntityReport source in expanded)
                     {
-                        continue;
+                        if (report.Count > MaxEntities)
+                        {
+                            // One over the limit: the importer refuses the drawing
+                            // instead of accepting part of an array.
+                            return;
+                        }
+                        EntityReport placed = source.Copy();
+                        placed.Instance = item.Handle + "/" + index + (copies > 1 ? "[" + column + "," + row + "]" : "")
+                            + (source.Instance == null ? "" : "/" + source.Instance); // a block inside this one
+                        // Every copy would repeat the first copy's warnings.
+                        if (placed.TryTransform(insert, origin, copy == 0 ? Warnings : repeated))
+                        {
+                            report.Add(placed);
+                        }
                     }
-                    report.Add(placed);
                 }
             }
             return;
@@ -385,6 +404,22 @@ internal static class DwgInventory
     private static string Handle(CadObject cadObject)
     {
         return cadObject.Handle.ToString("X", CultureInfo.InvariantCulture);
+    }
+
+    // Where the block definition's own origin lands, in the reference's object plane.
+    // The block base point sits on the insertion point, so it is scaled and rotated
+    // with the geometry. Array spacing is rotated but not scaled.
+    private static XYZ BlockOrigin(Insert insert, int column, int row)
+    {
+        XYZ basePoint = insert.Block.BlockEntity == null ? new XYZ(0, 0, 0) : insert.Block.BlockEntity.BasePoint;
+        double x = column * insert.ColumnSpacing - basePoint.X * insert.XScale;
+        double y = row * insert.RowSpacing - basePoint.Y * insert.YScale;
+        double cos = Math.Cos(insert.Rotation);
+        double sin = Math.Sin(insert.Rotation);
+        return new XYZ(
+            insert.InsertPoint.X + x * cos - y * sin,
+            insert.InsertPoint.Y + x * sin + y * cos,
+            insert.InsertPoint.Z - basePoint.Z * insert.ZScale);
     }
 
     // Within the 1e-9 rounding used by the inventory serializer, only a normal
@@ -534,9 +569,15 @@ internal static class DwgInventory
         public int? Columns;
         public int? Rows;
 
+        // Shallow is enough: TryTransform replaces the lists and never edits them.
+        public EntityReport Copy()
+        {
+            return (EntityReport)MemberwiseClone();
+        }
+
         // Applies the INSERT transform in place. False means the entity cannot be
         // placed exactly and must be reported rather than guessed.
-        public bool TryTransform(Insert insert, List<string> warnings)
+        public bool TryTransform(Insert insert, XYZ origin, List<string> warnings)
         {
             double sx = insert.XScale;
             double sy = insert.YScale;
@@ -552,7 +593,6 @@ internal static class DwgInventory
             {
                 warnings.Add("insert " + insert.Handle.ToString("X", CultureInfo.InvariantCulture) + ": mirrored block instance expanded with its signed scale; arc sweep direction is reversed.");
             }
-            XYZ origin = insert.InsertPoint;
             // Insertion point, rotation and scale live in the block reference's own
             // object plane. A -Z extrusion mirrors that plane once more.
             OcsBasis basis = new OcsBasis(insert.Normal);

@@ -1,4 +1,4 @@
-"""Extrusion normals carrying rounding noise, read from real DWG bytes.
+"""Extrusion normals and block placement, read from real DWG bytes.
 
 CAD writes normals such as (0, -1.3e-15, -1) after a mirror or 3D rotate. The
 reader once turned those entities about the origin, so the shared outline of a
@@ -41,7 +41,7 @@ def writer(tmp_path_factory):
     return program
 
 
-def assert_section_areas(project):
+def assert_section_areas(project, copies=1, scale=1):
     samples = sample_edges(project)
     areas = {
         cavity: sorted(
@@ -53,8 +53,10 @@ def assert_section_areas(project):
     sweep = 4 * math.atan(0.5)
     insert = 12 + 3.75**2 / 2 * (sweep - math.sin(sweep))
     dome = math.pi * 25 / 2
-    assert areas[True] == pytest.approx([math.pi, insert], rel=5e-3)
-    assert areas[False] == pytest.approx([100 - dome - math.pi, 50 + dome - insert], rel=5e-3)
+    expected = {True: [math.pi, insert], False: [100 - dome - math.pi, 50 + dome - insert]}
+    for cavity, values in expected.items():
+        placed = [value * scale**2 for value in values for _ in range(copies)]
+        assert areas[cavity] == pytest.approx(placed, rel=5e-3)
 
 
 @pytest.mark.parametrize(
@@ -114,6 +116,47 @@ def test_a_reversed_block_reference_places_its_curves(writer, tmp_path, placemen
     assert report["openChains"] == 0
     assert report["skipped"] == []
     assert_section_areas(project)
+
+
+# The base point is subtracted before the scale; array spacing is measured along the
+# rotated axes and is not scaled. Every case also has the -Z extrusion above.
+COPIES = {
+    "base-point": (2, [lambda x, y: (100 + 2 * (y - 5), 7 + 2 * (x - 15))]),
+    "nested": (1, [lambda x, y: (100 - (x - 15 + 30 - 3), 7 + (y - 5 - 4))]),
+    "array": (2, [
+        lambda x, y, c=c, r=r: (100 + 2 * y + 50 * r, 7 + 2 * x + 40 * c)
+        for r in range(2) for c in range(3)
+    ]),
+}
+
+
+@pytest.mark.parametrize("placement", COPIES)
+def test_block_base_points_and_arrays_place_every_copy(writer, tmp_path, placement):
+    path = tmp_path / "block.dwg"
+    subprocess.run([str(writer), str(path), "0", "0", placement], check=True, timeout=60)
+    native = dwg.read(path)
+    scale, worlds = COPIES[placement]
+
+    def placed(kind, key):
+        return sorted(
+            tuple(round(value, 6) for value in entity[key][:2])
+            for entity in native["entities"] if entity["type"] == kind
+        )
+
+    def expected(x, y):
+        return sorted(tuple(round(value, 6) for value in world(x, y)) for world in worlds)
+
+    assert placed("ARC", "center") == expected(15, 5)
+    assert placed("ARC", "mid") == expected(15, 10)
+    assert placed("CIRCLE", "center") == expected(15, 12.5)
+    curves = [entity["instance"] for entity in native["entities"] if entity["type"] != "INSERT"]
+    assert len(curves) == 9 * len(worlds)
+
+    project, report = import_inventory(native, "Placed block")
+    assert report["openChains"] == 0
+    assert len(set(curves)) == len(curves)
+    assert report["skipped"] == []
+    assert_section_areas(project, len(worlds), scale)
 
 
 def test_a_tilted_block_is_refused_by_name(writer, tmp_path):

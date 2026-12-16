@@ -8,7 +8,7 @@ using ACadSharp.Types.Units;
 using CSMath;
 
 // Writes a synthetic two-material section for tests/test_dwg_extrusion.py.
-// Usage: ExtrusionFixture.exe <out.dwg> <noiseX> <noiseY> [plain|quarter-turn|negative-scale|tilted]
+// Usage: ExtrusionFixture.exe <out.dwg> <noiseX> <noiseY> [plain|quarter-turn|negative-scale|tilted|base-point|array|nested]
 // The optional fourth argument draws the section inside a placed block.
 // World geometry is the same for every noise value: only the extrusions change.
 internal static class ExtrusionFixture
@@ -29,6 +29,18 @@ internal static class ExtrusionFixture
             block.Entities.Add((Entity)entity.Clone());
         }
         doc.BlockRecords.Add(block);
+        if (placement == "base-point" || placement == "nested")
+        {
+            block.BlockEntity.BasePoint = new XYZ(15, 5, 0);
+        }
+        if (placement == "nested")
+        {
+            var outer = new BlockRecord("OUTER");
+            outer.Entities.Add(new Insert(block) { InsertPoint = new XYZ(30, 0, 0) });
+            doc.BlockRecords.Add(outer);
+            outer.BlockEntity.BasePoint = new XYZ(3, 4, 0);
+            block = outer;
+        }
         var insert = new Insert(block)
         {
             InsertPoint = new XYZ(-100, 7, 0),
@@ -41,6 +53,18 @@ internal static class ExtrusionFixture
         else if (placement == "negative-scale")
         {
             insert.XScale = -1;
+        }
+        else if (placement == "base-point" || placement == "array")
+        {
+            insert.Rotation = Math.PI / 2;
+            insert.XScale = insert.YScale = insert.ZScale = 2;
+        }
+        if (placement == "array")
+        {
+            insert.ColumnCount = 3;
+            insert.ColumnSpacing = 40;
+            insert.RowCount = 2;
+            insert.RowSpacing = 50;
         }
         doc.Entities.Add(insert);
         return doc;

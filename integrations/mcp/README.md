@@ -35,7 +35,7 @@ Abaqus-Lite must be open; `start_workbench` can open it. For a port other than 8
 | Logs | `diagnose_run` `read_log` |
 | Results | `run_figures` `field_peaks` `compare_runs` `final_closing_load` `result_index` `open_results` `export_result` `save_result_file` |
 | STEP to mesh | `convert_step` `step_parts` `cancel_step` `delete_step_part` |
-| Application | `read_settings` `change_app_settings` `open_data_folder` `create_desktop_shortcut` |
+| Application | `check_for_updates` `read_settings` `change_app_settings` `open_data_folder` `create_desktop_shortcut` |
 
 `prepare_analysis` does mesh, fixed nodes, input deck and model file in one call and stops with the reason when something is missing. `change_settings` covers all settings of all simulation types; `inspect_model` lists their names, units and meaning.
 

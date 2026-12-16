@@ -719,6 +719,9 @@ def main(argv=None):
 
     if args.update and not (args.status or args.prepare) and not updates_enabled():
         print("Abaqus-Lite: update check on launch is turned off in Settings.", flush=True)
+        from checkout_update import record
+
+        record(ROOT, "off")
         args.update = False
     if args.update and not (args.status or args.prepare):
         from checkout_update import update

@@ -1,5 +1,9 @@
 # Implementation report
 
+## Version line and visible updates · 16 December 2026
+
+A client PC stayed on an old version and nothing on screen said so. [checkout_update.py](../scripts/checkout_update.py) now keeps the outcome of every check in `.local/update.json`, and the Dashboard shows the running version with that outcome ([version.py](../services/version.py), [VersionLine.tsx](../apps/web/src/features/version/VersionLine.tsx)). The updater also finds Git outside `PATH`, including the copy inside GitHub Desktop, and accepts a program folder owned by another Windows user. Local changes are still never overwritten. Routes: `GET /api/version`, `POST /api/version/check`.
+
 ## Tools for AI assistants (MCP) · 16 December 2026
 
 The local MCP server covered 2D compression with 21 tools. It now has 81 and covers every function of the application; [check_tools.py](../integrations/mcp/check_tools.py) fails when an API route has neither a tool nor a stated reason.

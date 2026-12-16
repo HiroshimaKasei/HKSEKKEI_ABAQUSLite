@@ -253,6 +253,11 @@ class RevisionRestore(Contract):
     revision: UUID
 
 
+class VersionCheck(Contract):
+    # True only when the user pressed the sign-in button: GitHub may then open its own window.
+    sign_in: bool = False
+
+
 class StepMeshRequest(Contract):
     """Element size and type for meshing an imported STEP part (mm)."""
 

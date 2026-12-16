@@ -167,7 +167,7 @@ class Tools(unittest.TestCase):
             data = {"history_csv", "input_deck", "section_dwg", "parts_zip", "otr_mesh_dxf", "linear_elastic", "neo_hookean",
                     "hyperfoam_test", "test_data", "moving_panel", "vehicle_body", "holding_force", "welt_followability",
                     "otr_followability", "clip_followability", "step_cad", "step_mesh", "first_contact_fraction", "quality_low", "ask_the_user",
-                    "straight_ahead", "part_gaps", "door_stroke", "mesh_size", "model_name", "seal_length", "bend_radius", "end_angle"}
+                    "straight_ahead", "part_gaps", "sign_in", "no_git", "local_changes", "door_stroke", "mesh_size", "model_name", "seal_length", "bend_radius", "end_angle"}
             self.assertEqual(set(), words - tools.keys() - parameters - data)
 
         self.session(steps)
@@ -179,6 +179,7 @@ class Tools(unittest.TestCase):
         async def steps(client, call):
             status = await call("workbench_status")
             self.assertTrue(status["running"] and status["abaqus"]["found"])
+            self.assertEqual(status["version"]["commit"], (await call("check_for_updates"))["commit"])
             made = await call("import_drawing", path=path, name="Seal")
             self.assertEqual("Completed", made["status"])
             model = await call("inspect_model", revision_id=made["revision"])

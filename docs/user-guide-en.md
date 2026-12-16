@@ -51,6 +51,8 @@ brings the open window to the front. If the start fails, the window shows the re
 window names it and asks before closing. Open Abaqus-Lite again to follow it. When no job is active, the
 background server stops by itself about 90 seconds later.
 
+**Version and updates.** The first line of the Dashboard shows the version and whether it is the newest. Abaqus-Lite updates itself when you close the window and start it again. If a PC cannot update, this line says why.
+
 **Files.** A download asks where to save the file. **Inspect input deck** opens the INP in a second window.
 
 To work in a browser instead, double-click `start-abaqus-qol.cmd`. Its console window must stay open

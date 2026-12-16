@@ -52,6 +52,10 @@ Evidence: full Python suite 638 passed / 32 skipped; typecheck, i18n (1,694 keys
 
 Next slice: test with a real customer STEP panel that has clip holes; explain the mid-step displacement difference (seal wedges, R3D3 vs R3D4 facets, mesh density), then mesh/increment sensitivity; capture manual screens for chapter 11; consider deformed-surface export. Noticed: choosing a simulation type right after the Dashboard loads can be lost, creating a compression model (cause not investigated; the clip spec retries the selection).
 
+## Version line and updates (16 December 2026)
+
+The Dashboard shows the GitHub version and why a PC did not update. A simulated client updated from `5c6370e` in 11 s; the cause on the reported client PC is not known yet. A PC that cannot update needs one manual `git pull` to receive this.
+
 ## Tools for AI assistants (16 December 2026)
 
 81 MCP tools for every app function. Guide: [integrations/mcp](integrations/mcp/README.md), user chapter [13](docs/manual/en/13-ai-assistant.md). A new API route needs a tool or an entry in `NOT_OFFERED` ([check_tools.py](integrations/mcp/check_tools.py)). Tested over stdio with the license-free double for all five simulation types (Welt, OTR and clip up to the prepared deck) and STEP conversion.

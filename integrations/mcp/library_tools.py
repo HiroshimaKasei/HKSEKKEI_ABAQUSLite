@@ -177,7 +177,8 @@ def delete_step_part(part: UUID) -> dict:
 
 @tool(READ)
 def workbench_status() -> dict:
-    """Start here: is Abaqus-Lite running, is Abaqus found, can DWG files be read, and what is running now."""
+    """Start here: is Abaqus-Lite running, its GitHub version and whether a newer one exists, is Abaqus found, can DWG files be
+    read, and what is running now."""
     try:
         health = api("GET", "health")
     except ValueError as exc:
@@ -185,7 +186,7 @@ def workbench_status() -> dict:
     from run_tools import list_activity
 
     able = api("GET", "capabilities")
-    return {"running": True, "url": URL, "version": health.get("git") or health["version"],
+    return {"running": True, "url": URL, "version": api("GET", "version"),
             "abaqus": {"found": able["abaqus"] == "Configured", "detail": able["abaqusDetail"], "path": able["abaqusPath"]},
             "dwg_reader": able["dwg"], "active_jobs": list_activity()}
 
@@ -219,6 +220,13 @@ def show_in_app(page: Literal["dashboard", "workspace", "results", "materials", 
     A model page that is already open follows your edits by itself."""
     url = f"{URL}/#{page}" + (f"/{id}" if id else "")
     return {"url": url, "opened": webbrowser.open_new_tab(url)}
+
+
+@tool(READ)
+def check_for_updates() -> dict:
+    """Ask GitHub whether a newer Abaqus-Lite exists. Updates are applied when the user closes the window and starts it again.
+    `update.state` says why this PC could not update, for example sign_in, offline, no_git or local_changes."""
+    return api("POST", "version/check", json={})
 
 
 @tool(READ)

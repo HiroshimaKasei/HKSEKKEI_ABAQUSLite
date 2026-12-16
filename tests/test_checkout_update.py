@@ -112,3 +112,85 @@ def test_windows_launcher_executes_the_fetched_version(checkouts, tmp_path):
     assert json.loads((desktop / "started.json").read_text()) == [*args, "--rebuild"]
     assert (desktop / ".local/refresh-python-dependencies").exists()
     assert (desktop / ".local/refresh-web-dependencies").exists()
+
+
+def state(desktop):
+    from scripts.checkout_update import read
+
+    return read(desktop)
+
+
+def test_every_outcome_is_kept_for_the_main_page(checkouts, tmp_path, monkeypatch):
+    from scripts import checkout_update
+
+    author, desktop = checkouts
+    found = checkout_update.check(desktop)
+    assert found["state"] == "available" and found["latest"]["title"] == "Second release"
+    assert (found["latest"]["number"], found["latest"]["commit"]) == (2, git(author, "rev-parse", "--short", "HEAD"))
+    assert (desktop / "version").read_text() == "one"  # Only looked.
+    update(desktop, lambda: False)
+    assert state(desktop)["state"] == "available"
+    (desktop / "version").write_text("edited here")
+    update(desktop, lambda: True)
+    assert (state(desktop)["state"], state(desktop)["files"]) == ("local_changes", ["version"])
+    git(desktop, "checkout", "version")
+    update(desktop, lambda: True)
+    assert state(desktop)["state"] == "updated"
+    assert checkout_update.check(desktop)["state"] == "current"
+    git(desktop, "-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "--allow-empty", "-m", "Ahead")
+    assert checkout_update.check(desktop)["state"] == "current"
+    git(desktop, "branch", "--unset-upstream")
+    assert checkout_update.check(desktop)["state"] == "no_upstream"
+    monkeypatch.setattr(checkout_update, "find_git", lambda: None)
+    assert update(desktop, lambda: True) == [] and state(desktop)["state"] == "no_git"
+    (tmp_path / "copy").mkdir()
+    assert checkout_update.check(tmp_path / "copy")["state"] == "not_cloned"
+
+
+@pytest.mark.parametrize("message, expected", [
+    ("fatal: Cannot prompt because user interactivity has been disabled.\nfatal: could not read Username for 'https://github.com'", "sign_in"),
+    ("remote: Repository not found.\nfatal: repository 'https://github.com/a/b.git/' not found", "sign_in"),
+    ("fatal: unable to access 'https://github.com/a/b.git/': The requested URL returned error: 403", "sign_in"),
+    ("fatal: unable to access 'https://github.com/a/b.git/': Could not resolve host: github.com", "offline"),
+    ("fatal: unable to access 'https://user:secret@github.com/a/b.git/': SSL certificate problem", "offline"),
+    ("fatal: bad object refs/heads/main", "failed"),
+])
+def test_git_messages_become_reasons_without_credentials(message, expected):
+    from scripts.checkout_update import reason
+
+    found, detail = reason(subprocess.CalledProcessError(128, "git", stderr=message))
+    assert found == expected and "secret" not in detail
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows folders")
+def test_git_is_found_outside_path_and_inside_github_desktop(tmp_path, monkeypatch):
+    from scripts import checkout_update
+
+    for name in ("ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"):
+        monkeypatch.setenv(name, str(tmp_path / "none"))
+    monkeypatch.setenv("PATH", "")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    assert checkout_update.find_git() is None
+    desktop = tmp_path / "GitHubDesktop/app-3.3.12/resources/app/git/cmd/git.exe"
+    own = tmp_path / "Programs/Git/cmd/git.exe"
+    for path in (desktop, own):
+        path.parent.mkdir(parents=True)
+        path.touch()
+        assert Path(checkout_update.find_git()) == path
+
+
+def test_the_app_reports_its_version(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setenv("SEAL_DATA", str(tmp_path))
+    monkeypatch.setenv("ABAQUS_QOL_BROWSER_SEED", "1")  # No network in tests.
+    from services import version
+    from services.api.main import GIT, app
+
+    monkeypatch.setattr(version.checkout_update, "read", lambda root: {"state": "sign_in", "checked": 1.0})
+    api = TestClient(app, base_url="http://127.0.0.1")
+    body = api.get("/api/version").json()
+    assert body["commit"] == GIT and body["update"]["state"] == "sign_in" and "@" not in body["repository"]
+    assert api.post("/api/version/check", json={}).json() == body
+    monkeypatch.setattr(version, "head", lambda: "fffffff")
+    assert api.get("/api/version").json()["update"]["state"] == ("restart" if GIT else "sign_in")

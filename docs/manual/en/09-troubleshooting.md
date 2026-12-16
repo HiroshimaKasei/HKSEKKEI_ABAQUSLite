@@ -67,6 +67,11 @@ three sizes.
 **Do I need Abaqus to learn the workflow?** No. You can import, mesh and prepare decks without it. Only
 **Run** needs a launcher and licence.
 
+**Why is this PC not on the newest version?** The first line of the Dashboard shows the version and the reason. Close
+the window before you start Abaqus-Lite again: a double-click while it is open only brings it to the front. If there is no
+version line, the installation is older than 16 December 2026. Close Abaqus-Lite, open PowerShell in its folder and run
+`git pull` once. A message there names the cause: a sign-in, no connection, or changed files.
+
 **Where are my files?** Models and results are where you saved them. The database and settings are in
 `%LOCALAPPDATA%\SimplifyAbaqus` (Settings → **Open data folder**).
 

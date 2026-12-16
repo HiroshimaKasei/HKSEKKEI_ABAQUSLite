@@ -2,7 +2,6 @@ import json
 import math
 import os
 import re
-import subprocess
 import shutil
 import time
 from contextlib import asynccontextmanager
@@ -34,6 +33,7 @@ from services import (
     run_preview,
     settings as settings_store,
     store,
+    version,
 )
 from .contracts import (
     Build,
@@ -71,6 +71,7 @@ from .contracts import (
     RevisionRestore,
     HoldingWalls,
     StepMeshRequest,
+    VersionCheck,
     PartitionApply,
     PartitionPreview,
     PickedPath,
@@ -125,23 +126,8 @@ def _fingerprint():
     return sha256("\n".join(entries).encode("utf-8")).hexdigest()[:16], RELEASE.entry
 
 
-def _git_head():
-    try:
-        completed = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"],
-            cwd=Path(__file__).resolve().parents[2],
-            capture_output=True,
-            text=True,
-            timeout=5,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    return completed.stdout.strip() if completed.returncode == 0 else ""
-
-
 BUILD, FRONTEND = _fingerprint()
-GIT = _git_head()
+GIT = version.head()
 
 
 
@@ -268,6 +254,19 @@ def health():
         **RELEASE.as_health(),
         "data": store.data_identity(),
     }
+
+
+@app.get("/api/version")
+def version_status(response: Response):
+    """The GitHub version that runs here and the outcome of the last update check."""
+    response.headers["Cache-Control"] = "no-store"
+    return version.current(GIT)
+
+
+@app.post("/api/version/check")
+def version_check(body: VersionCheck):
+    """Ask GitHub for a newer version. The update itself is applied at the next start."""
+    return version.check(GIT, body.sign_in)
 
 
 @app.get("/api/capabilities")

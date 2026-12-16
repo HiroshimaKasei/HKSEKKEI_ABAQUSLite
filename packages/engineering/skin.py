@@ -187,6 +187,60 @@ def split_pinches(points, faces):
     return np.array(points), faces
 
 
+def fill_slits(points, faces, width):
+    """Close open loops narrower than ``width``; wider openings stay open.
+
+    A sliver face that cannot be meshed leaves such a slit between its neighbours.
+    Cutting the shortest chord first zips the two sides together, with no new nodes.
+    """
+    edges, count, _ = edge_use(faces)
+    ring = {}
+    for a, b in edges[count == 1].tolist():
+        ring.setdefault(a, []).append(b)
+        ring.setdefault(b, []).append(a)
+    known = {tuple(e) for e in edges.tolist()}
+    added = []
+    for start in sorted(ring):
+        while ring[start]:
+            # Walk along unused open edges; a node met again closes one simple loop.
+            path = [start]
+            while ring[path[-1]]:
+                here = path[-1]
+                following = ring[here].pop()
+                ring[following].remove(here)
+                if following in path:
+                    loop = path[path.index(following):]
+                    path = path[:path.index(following) + 1]
+                    added.extend(_zip(points, loop, width, known))
+                else:
+                    path.append(following)
+            if len(path) > 1:
+                break  # A dead end: not a closed loop.
+    return np.concatenate([faces, np.array(added, faces.dtype)]) if added else faces
+
+
+def _zip(points, loop, width, known):
+    """Triangles of one loop, or none when it is a real opening."""
+    loop, triangles = list(loop), []
+    if len(loop) < 3:
+        return []
+    at = points[loop]
+    around = np.linalg.norm(at - np.roll(at, 1, 0), axis=1).sum()
+    while len(loop) > 3:
+        before, after = [loop[-1], *loop[:-1]], [*loop[1:], loop[0]]
+        chord = np.linalg.norm(points[before] - points[after], axis=1)
+        order = np.argsort(chord, kind="stable").tolist()
+        # A chord that is an edge already would join three or more triangles there.
+        cut = next((i for i in order if tuple(sorted((before[i], after[i]))) not in known), order[0])
+        triangles.append((before[cut], loop[cut], after[cut]))
+        known.add(tuple(sorted((before[cut], after[cut]))))
+        del loop[cut]
+    triangles.append(tuple(loop))
+    v = points[np.array(triangles)]
+    area = np.linalg.norm(np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0]), axis=1).sum() / 2
+    return triangles if 2 * area <= width * around else []
+
+
 def orient(faces):
     """Give every connected piece one consistent direction across shared edges."""
     faces = faces.copy()

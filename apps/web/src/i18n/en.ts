@@ -238,6 +238,7 @@ export const en: Dictionary = {
   'stepmesh.volume': "The volume differs from the CAD by {percent}%.",
   'stepmesh.repaired': "Sliver triangles cleaned up: {count}.",
   'stepmesh.moved': "Touching walls were moved apart by up to {distance} mm.",
+  'stepmesh.slivers': "Sliver CAD faces closed by their neighbours: {count}.",
   'stepmesh.specks': "Speck-sized voids removed from the CAD: {count}.",
   'stepmesh.crossings': "Triangles that still cross each other: {count}.",
   'stepmesh.download': "Save INP file",

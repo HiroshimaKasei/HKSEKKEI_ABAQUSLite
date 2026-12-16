@@ -241,6 +241,7 @@ export const ja = {
   'stepmesh.volume': "体積の CAD との差は {percent}% です。",
   'stepmesh.repaired': "微小な三角形を {count} 個整理しました。",
   'stepmesh.moved': "接している壁を最大 {distance} mm 離しました。",
+  'stepmesh.slivers': "極端に細い CAD 面 {count} 個を省き、隣の面をつないで閉じました。",
   'stepmesh.specks': "CAD 内のごく小さな空洞を {count} 個削除しました。",
   'stepmesh.crossings': "まだ交差している三角形が {count} 個あります。",
   'stepmesh.download': "INP ファイルを保存",

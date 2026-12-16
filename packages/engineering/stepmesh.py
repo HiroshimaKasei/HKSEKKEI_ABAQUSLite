@@ -61,6 +61,41 @@ def _session(work):
             gmsh.finalize()
 
 
+def _mesh_faces(gmsh, widest=None):
+    """Triangulate all CAD faces and return the ones that had to be left out.
+
+    Gmsh stops at the first face it cannot mesh, usually a sliver a few micrometres
+    wide whose two sides fall together. Such a face is meshed another way, then left
+    out. With ``widest`` a wider face is an error: leaving it out would change the part.
+    """
+    mesh, out, tried = gmsh.model.mesh, [], set()
+    gmsh.option.setNumber("Mesh.MeshOnlyVisible", 1)
+    mesh.generate(1)
+    while True:
+        gmsh.logger.start()
+        try:
+            mesh.generate(2)
+            return out
+        except Exception as exc:
+            names = [re.search(r"Meshing surface (\d+)", line) for line in gmsh.logger.get()]
+            names = [int(found.group(1)) for found in names if found]
+            if not names or names[-1] in out:
+                raise
+            face = names[-1]
+            if face not in tried:
+                tried.add(face)
+                mesh.setAlgorithm(2, face, 1)
+                continue
+            around = sum(gmsh.model.occ.getMass(1, abs(e)) for _, e in gmsh.model.getBoundary([(2, face)], oriented=False))
+            if widest is not None and 2 * abs(gmsh.model.occ.getMass(2, face)) > widest * around:
+                x, y, z = gmsh.model.occ.getCenterOfMass(2, face)
+                raise ValueError(f"CAD face {face} near X {x:.1f}, Y {y:.1f}, Z {z:.1f} could not be meshed: {exc}") from exc
+            out.append(face)
+            gmsh.model.setVisibility([(2, face)], 0)
+        finally:
+            gmsh.logger.stop()
+
+
 def part_name(text, used):
     """A short ASCII Abaqus part name that is unique in the file."""
     base = re.sub(r"[^A-Za-z0-9_-]+", "_", text.split("/")[-1]).strip("_-")[:60] or "PART"
@@ -131,7 +166,7 @@ def _picture(gmsh, span, target):
     gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 16)
     gmsh.option.setNumber("Mesh.MeshSizeMin", span / 400)
     try:
-        gmsh.model.mesh.generate(2)
+        _mesh_faces(gmsh)
     except Exception:
         pass
     tags, coords, _ = gmsh.model.mesh.getNodes()
@@ -146,7 +181,7 @@ def _picture(gmsh, span, target):
 
 def _triangulate(path, size, shortest, title):
     """CAD triangulation of every body. Falls back to other methods and healing."""
-    problem = "no triangles"
+    problem, solid = "", None
     for algorithm, heal in ((6, False), (5, False), (1, False), (6, True), (1, True)):
 
         def work(gmsh):
@@ -156,16 +191,21 @@ def _triangulate(path, size, shortest, title):
             option("Mesh.MeshSizeMin", shortest)
             option("Mesh.MeshSizeFromCurvature", 8)
             option("Mesh.Algorithm", algorithm)
-            gmsh.model.mesh.generate(2)
+            bodies = _bodies(gmsh)
+            nonlocal solid
+            if solid is None:
+                solid = bool(bodies and bodies[0][0])
+            elif solid and not bodies[0][0]:
+                raise ValueError("repairing the CAD file breaks its solid apart")
+            slivers = set(_mesh_faces(gmsh, 0.2 * shortest))
             tags, coords, _ = gmsh.model.mesh.getNodes()
             lookup = np.zeros(int(tags.max()) + 1, np.int64)
             lookup[tags.astype(np.int64)] = np.arange(len(tags))
             coords = coords.reshape(-1, 3)
             found, used = [], set()
-            bodies = _bodies(gmsh)
             for tag, faces in bodies:
                 parts = []
-                for face in faces:
+                for face in (f for f in faces if f not in slivers):
                     nodes = gmsh.model.mesh.getElementsByType(2, face)[1]
                     if not len(nodes):
                         raise ValueError(f"CAD face {face} has no triangles")
@@ -178,13 +218,14 @@ def _triangulate(path, size, shortest, title):
                     "name": part_name(label or title, used),
                     "volume": abs(gmsh.model.occ.getMass(3, tag)) if tag else None,
                     "mesh": skin.compact(coords, np.concatenate(parts)),
+                    "slivers": len(slivers.intersection(faces)),
                 })
             return found
 
         try:
             return _session(work), heal
         except Exception as exc:
-            problem = str(exc)
+            problem = problem or str(exc)  # The first reason describes the untouched CAD.
     raise StepError("stepmesh.surface_failed", "The CAD surface could not be meshed: " + problem)
 
 
@@ -205,9 +246,11 @@ def _drop_specks(points, faces, shortest):
     return points, faces, dropped
 
 
-def _close(points, faces, size):
+def _close(points, faces, size, slit=0.0):
     """Join CAD faces that only touch within a small gap."""
     points, faces = skin.weld(points, faces, 0)
+    if slit:
+        faces = skin.fill_slits(points, faces, slit)
     for share in (0.001, 0.01, 0.05):
         if (skin.edge_use(faces)[1] != 1).all():
             break
@@ -330,7 +373,7 @@ def build(source, options, folder, progress=lambda phase: None):
         )
         for number, body in enumerate(bodies, 1):
             progress(f"clean {number}/{len(bodies)}")
-            points, faces = _close(*body["mesh"], size)
+            points, faces = _close(*body["mesh"], size, 0.2 * shortest if body["slivers"] else 0)
             faces = skin.orient(faces)
             specks = 0
             closed = bool((skin.edge_use(faces)[1] == 2).all())
@@ -354,7 +397,7 @@ def build(source, options, folder, progress=lambda phase: None):
                         faces[label == k] = faces[label == k][:, ::-1]
             quality = skin.triangle_quality(points, faces)
             info = {
-                "name": body["name"], "closed": closed, "specks": specks, "crossings": left,
+                "name": body["name"], "closed": closed, "specks": specks, "slivers": body["slivers"], "crossings": left,
                 "repaired": before, "moved": shift, "cad_volume": body["volume"],
                 "triangles": len(faces),
             }

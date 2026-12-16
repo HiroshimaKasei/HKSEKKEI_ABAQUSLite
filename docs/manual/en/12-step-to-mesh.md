@@ -30,6 +30,7 @@ that file as an orphan mesh: a part with nodes and elements but no CAD geometry.
    - **Lowest quality** is 1 for a perfect element and 0 for a flat one. Use a smaller element size if badly shaped
      elements are reported.
    - The volume should differ from the CAD by well under 1%.
+   - CAD faces too thin to mesh are left out and their neighbours are joined. The number of such faces is shown.
    - If walls of the part touch, for example in a groove that closes to nothing, they are moved apart very
      slightly. The largest movement is shown.
 7. Click **Save INP file**.

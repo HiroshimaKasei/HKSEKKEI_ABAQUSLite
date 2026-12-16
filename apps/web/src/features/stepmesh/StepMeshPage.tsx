@@ -24,7 +24,7 @@ interface Part {
     healed: boolean
     parts: {
       name: string; nodes: number; elements: number; volume: number | null; cad_volume: number | null
-      quality_min: number; quality_low: number; moved: number; repaired: number; specks: number; crossings: number
+      quality_min: number; quality_low: number; moved: number; repaired: number; slivers?: number; specks: number; crossings: number
     }[]
   } | null
   inp_bytes: number | null
@@ -214,6 +214,7 @@ export function StepMeshPage({ id, notify }: { id?: string; notify: (message: st
                     ? t('stepmesh.volume', { percent: (100 * Math.abs(item.volume / item.cad_volume - 1)).toFixed(2) }) : '',
                   item.repaired ? t('stepmesh.repaired', { count: item.repaired }) : '',
                   item.moved > 0 ? t('stepmesh.moved', { distance: item.moved.toFixed(3) }) : '',
+                  item.slivers ? t('stepmesh.slivers', { count: item.slivers }) : '',
                   item.specks ? t('stepmesh.specks', { count: item.specks }) : '',
                   item.crossings ? t('stepmesh.crossings', { count: item.crossings }) : '',
                 ].filter(Boolean).map((text) => (

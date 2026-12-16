@@ -1,5 +1,9 @@
 # Implementation report
 
+## STEP to mesh: sliver CAD faces · 16 December 2026
+
+[stepmesh.py](../packages/engineering/stepmesh.py) `_mesh_faces` no longer gives up on a part because of one sliver face, and [skin.py](../packages/engineering/skin.py) `fill_slits` closes the gap it leaves. The page states how many faces were closed this way. The CAD preview uses the same function, so such parts are drawn as well. Cause and figures: [validation record](engineering-validation.md#step-to-mesh-second-corner-sliver-cad-faces--16-december-2026).
+
 ## STEP to Abaqus mesh · 16 December 2026
 
 A separate tool (sidebar → **STEP to mesh**, route `#step-mesh`) meshes a STEP part outside Abaqus and saves an INP file that Abaqus/CAE imports as an orphan mesh.

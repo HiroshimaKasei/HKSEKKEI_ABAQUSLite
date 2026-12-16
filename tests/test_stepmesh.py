@@ -122,6 +122,57 @@ def test_surface_mesh_of_a_sheet_and_refusal_to_fill_it(tmp_path):
         stepmesh.build(source, OPTIONS, tmp_path)
 
 
+def test_a_slit_is_zipped_and_a_real_opening_stays():
+    # A closed box with one 0.004 mm wide, 3 mm long slit, and the same box with its lid off.
+    def box(slit):
+        xs, ys = (0, 1, 2, 3), (0, 1)
+        points = [(x, y, z) for z in (0, 1) for y in ys for x in xs]
+        n = {p: i for i, p in enumerate(points)}
+        quads = []
+        for a, b in zip(xs, xs[1:]):
+            quads += [[(a, 0, 0), (a, 1, 0), (b, 1, 0), (b, 0, 0)], [(a, 0, 0), (b, 0, 0), (b, 0, 1), (a, 0, 1)],
+                      [(a, 1, 0), (a, 1, 1), (b, 1, 1), (b, 1, 0)]]
+        for x, flip in ((0, 1), (3, -1)):
+            quads.append([(x, 0, 0), (x, 0, 1), (x, 1, 1), (x, 1, 0)][::flip])
+        faces = [[n[q[0]], n[q[i]], n[q[i + 1]]] for q in quads for i in (1, 2)]
+        points = np.array(points, float)
+        points[:, 1] *= slit
+        return points, np.array(faces)
+
+    points, faces = box(0.004)
+    done = skin.fill_slits(points, faces, 0.02)
+    assert (skin.edge_use(done)[1] == 2).all() and len(done) == len(faces) + 6
+    points, faces = box(1)
+    assert skin.fill_slits(points, faces, 0.02) is faces
+
+
+def test_a_face_gmsh_cannot_mesh_is_left_out_only_when_it_is_a_sliver(monkeypatch, tmp_path):
+    import gmsh
+
+    source = write_step(tmp_path / "a.step", stepped)
+    generate = gmsh.model.mesh.generate
+    narrow = True
+
+    def refusing(dim=3):
+        # Stand-in for a face whose sides fall together: the 0.02 mm step, or the 20 x 10 mm base.
+        if dim == 2:
+            for _, face in gmsh.model.getEntities(2):
+                area = gmsh.model.occ.getMass(2, face)
+                if gmsh.model.getVisibility(2, face) and (area < 0.3 if narrow else area > 150):
+                    gmsh.logger.write(f"Meshing surface {face} (Plane, Frontal-Delaunay)", "info")
+                    raise Exception("The 1D mesh seems not to be forming a closed loop")
+        generate(dim)
+
+    monkeypatch.setattr(gmsh.model.mesh, "generate", refusing)
+    part = stepmesh.build(source, OPTIONS, tmp_path)["parts"][0]
+    assert part["slivers"] >= 1 and part["closed"] and part["quality_low"] == 0
+    assert part["volume"] == pytest.approx(part["cad_volume"], rel=2e-3)
+    narrow = False
+    with pytest.raises(stepmesh.StepError, match="CAD face .* near X") as caught:
+        stepmesh.build(source, OPTIONS, tmp_path)
+    assert caught.value.code == "stepmesh.surface_failed"
+
+
 def test_walls_that_touch_are_separated():
     # Two closed boxes of which one corner pokes through the other's wall.
     x, y = np.meshgrid(np.arange(5.0), np.arange(5.0))

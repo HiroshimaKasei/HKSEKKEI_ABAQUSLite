@@ -6,6 +6,18 @@ Documentation review: 11 December 2026, source baseline 193b653. This refresh ad
 
 The latest multipartition entries establish workflow/mesh/deck preparation, including shared nodes; they do not establish a solved three-material NONAME_3 model. The supplied holding recovery establishes completion and extraction for one unchanged-mesh time-resolution correction. Earlier 2024 and later 2026 cases are separate installed-runtime evidence, not a blanket certification of every solver version or formulation. Consult the [current handoff](../agent.md) for outstanding work and the [documentation index](README.md) for operating guides.
 
+## STEP to mesh: second corner, sliver CAD faces · 16 December 2026
+
+**Part.** A supplied NX export of a weatherstrip corner: one solid, 599 faces, 79 × 43 × 108 mm, 20,552 mm³, average wall 2.4 mm. The STEP and INP files stay local.
+
+**Failure.** The tool refused it at every size with "the CAD surface is not closed". Gmsh stops meshing the whole part at the first face it cannot mesh. Five cylinder faces, each with a mean width of 0.001 to 0.01 mm, failed at every size tried. The repair fallback then turned the solid into loose surfaces, and that result was used.
+
+**Change.** A face that fails is meshed with another method and, if it is narrower than 0.2 × the smallest element edge, left out. The slit is closed between its neighbours without new nodes. A wider face that fails is reported with its position. A repair that loses the solid is no longer accepted.
+
+**Result, C3D10H.** 4 mm 12,603 elements; 3 mm 21,249; 2 mm 49,080; 1.5 mm 94,715; 1 mm 221,102. None below quality 0.1. Volume within 0.5% of the CAD at 4 mm and 0.1% at 2 mm and finer. C3D4, C3D10M, S3 and R3D3 also completed at 1.5 mm. The 1.5 mm INP was read back: closed skin, no inverted element, every outer face in `OUTER_SKIN`.
+
+**Not established.** This INP has not been imported in Abaqus/CAE: all analysis licenses were in use.
+
 ## STEP to mesh: supplied corner moulding · 16 December 2026
 
 **Part.** A supplied NX export of a moulded seal corner: one solid, 588 faces, 125 × 43 × 125 mm, 36,129 mm³, average wall 2.5 mm, shortest edge about 0.001 mm, plus a 0.01 mm³ void that crosses the outer skin. The STEP, INP and solver files stay local.

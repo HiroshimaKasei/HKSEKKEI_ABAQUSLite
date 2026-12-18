@@ -71,6 +71,43 @@ def _overrun(error, entities, factor):
     return matches[0] if len(matches) == 1 else None
 
 
+def _crossed_corner(error, entities, factor):
+    """Two lines that both run a little past their common corner: end both at the crossing.
+
+    Each line must end there (a free end, nothing else attached), and each tail must be
+    short: at most MAX_OVERRUN_MM and under a quarter of the line.
+    """
+    first, second = error.pair
+    raws = [entities.get(edge.source_handle) for edge in error.pair]
+    if any(edge.kind != "line" for edge in error.pair) or any(not raw or raw["type"] != "LINE" for raw in raws):
+        return []
+    (a0, a1), (b0, b1) = ((_xy(raw["start"], factor), _xy(raw["end"], factor)) for raw in raws)
+    da, db = (a1[0] - a0[0], a1[1] - a0[1]), (b1[0] - b0[0], b1[1] - b0[1])
+    cross = da[0] * db[1] - da[1] * db[0]
+    if abs(cross) < 1e-12 * math.hypot(*da) * math.hypot(*db):
+        return []
+    s = ((b0[0] - a0[0]) * db[1] - (b0[1] - a0[1]) * db[0]) / cross
+    point = (a0[0] + s * da[0], a0[1] + s * da[1])
+    coordinates = {v.id: v.xyz[:2] for v in error.project.vertices}
+    degree = Counter(v for edge in error.project.edges for v in (edge.start, edge.end))
+    found = []
+    for edge, raw, (p0, p1) in zip(error.pair, raws, ((a0, a1), (b0, b1))):
+        key = min(("start", "end"), key=lambda k: math.dist((p0, p1)[k == "end"], point))
+        end = (p0, p1)[key == "end"]
+        tail, length = math.dist(end, point), math.dist(p0, p1)
+        vertex = min((edge.start, edge.end), key=lambda v: math.dist(end, coordinates[v]))
+        if (degree[vertex] != 1 or math.dist(end, coordinates[vertex]) > JOIN_TOLERANCE
+                or not JOIN_TOLERANCE < tail <= MAX_OVERRUN_MM or tail >= length / 4):
+            return []
+        other = second if edge is first else first
+        found.append(Candidate(
+            {**raw, key: [point[0] / factor, point[1] / factor, raw[key][2]]},
+            DrawingRepair(kind="line_overrun", handle=edge.source_handle,
+                          related_handles=[other.source_handle], displacement_mm=tail),
+        ))
+    return found
+
+
 def _arc_placement(project, entities, factor):
     displaced = {
         handle: raw for handle, raw in entities.items()
@@ -167,11 +204,15 @@ def assemble_with_repairs(inventory, factor, assemble):
         except CrossingCurves as error:
             if first_error is None:
                 first_error = error
-            candidate = _overrun(error, {**entities, **replacements}, factor)
-            if not candidate or len(repairs) >= MAX_TRIMS or candidate.repair.handle in replacements:
+            known = {**entities, **replacements}
+            candidate = _overrun(error, known, factor)
+            found = [candidate] if candidate else _crossed_corner(error, known, factor)
+            if (not found or len(repairs) + len(found) > MAX_TRIMS
+                    or any(item.repair.handle in replacements for item in found)):
                 raise first_error
-            replacements[candidate.repair.handle] = candidate.entity
-            repairs.append(candidate.repair)
+            for item in found:
+                replacements[item.repair.handle] = item.entity
+                repairs.append(item.repair)
         except ValueError:
             if first_error is not None:
                 raise first_error from None

@@ -582,6 +582,74 @@ def repair_fixture(overrun=0.02, *, competing=False):
     return inventory(entities)
 
 
+@pytest.mark.parametrize("tails", [(0.02, 0.0004), (0.0004, 0.03)])
+def test_two_lines_that_both_run_past_their_corner_end_at_the_crossing(tails):
+    def line(handle, first, second):
+        return {"type": "LINE", "handle": handle, "layer": "WS",
+                "start": [*first, 0], "end": [*second, 0]}
+
+    top, left = tails
+    source = inventory([
+        line("BASE", (0, 0), (6, 0)),
+        line("RIGHT", (6, 0), (6, 6)),
+        line("TOP", (6, 6), (-top, 6)),
+        line("LEFT", (0, 6 + left), (0, 0)),
+    ])
+    model, report = import_inventory(source, "Crossed corner")
+    assert report["regions"] == 1 and report["openChains"] == 0
+    assert {(r.handle, round(r.displacement_mm, 6)) for r in model.source.repairs} == {("TOP", top), ("LEFT", left)}
+    assert [r.related_handles for r in model.source.repairs] in (
+        [["LEFT"], ["TOP"]], [["TOP"], ["LEFT"]])
+    assert {tuple(v.xyz[:2]) for v in model.vertices} == {(0, 0), (6, 0), (6, 6), (0, 6)}
+
+
+def test_an_arc_whose_end_is_joined_still_passes_through_both_ends():
+    """A 0.85 nm gap is joined; the arc is fitted again instead of failing validation."""
+    gap = 8.5e-7
+    radius, sweep = 0.79, 0.335
+    start = (radius * math.cos(math.pi / 2), radius + gap)
+    end = (radius * math.cos(math.pi / 2 + sweep), radius * math.sin(math.pi / 2 + sweep))
+    source = inventory([
+        {"type": "ARC", "handle": "TIP", "layer": "WS", "radius": radius, "center": [0, 0, 0],
+         "start": [*start, 0], "end": [*end, 0], "normal": [0, 0, 1], "sweep": sweep},
+        {"type": "LINE", "handle": "A", "layer": "WS", "start": [0, radius, 0], "end": [0, -2, 0]},
+        {"type": "LINE", "handle": "B", "layer": "WS", "start": [0, -2, 0], "end": [*end, 0]},
+    ])
+    model, report = import_inventory(source, "Joined arc")
+    arc = next(edge for edge in model.edges if edge.kind == "arc")
+    ends = {v.id: v.xyz for v in model.vertices}
+    assert math.dist(arc.center, (0, 0, 0)) < 1e-5 and arc.sweep == pytest.approx(sweep, abs=1e-5)
+    assert math.dist(ends[arc.start][:2], (0, radius)) < 1e-12 or math.dist(ends[arc.end][:2], (0, radius)) < 1e-12
+    assert report["regions"] == 1 and report["openChains"] == 0
+
+
+def test_a_polyline_segment_bent_less_than_a_nanometre_is_a_line():
+    # As in a supplied drawing: the flat segment's end is also joined to a line 0.5 nm away.
+    source = inventory([
+        {"type": "LWPOLYLINE", "handle": "P", "layer": "WS", "closed": False, "vertices": [
+            {"x": 0, "y": 0, "z": 0, "bulge": 0}, {"x": 4, "y": 0, "z": 0, "bulge": 0},
+            {"x": 4, "y": 3, "z": 0, "bulge": 0}, {"x": 0.00008, "y": 3, "z": 0, "bulge": -3.79e-7},
+            {"x": 0, "y": 3, "z": 0, "bulge": 0},
+        ]},
+        {"type": "LINE", "handle": "L", "layer": "WS", "start": [0, 3 + 5e-7, 0], "end": [0, 0, 0]},
+    ])
+    model, report = import_inventory(source, "Flat bulge")
+    assert report["regions"] == 1
+    assert {edge.kind for edge in model.edges} == {"line"}
+
+
+def test_a_long_crossing_tail_is_not_trimmed():
+    def line(handle, first, second):
+        return {"type": "LINE", "handle": handle, "layer": "WS",
+                "start": [*first, 0], "end": [*second, 0]}
+
+    with pytest.raises(ValueError, match="TOP and LEFT|LEFT and TOP"):
+        import_inventory(inventory([
+            line("BASE", (0, 0), (6, 0)), line("RIGHT", (6, 0), (6, 6)),
+            line("TOP", (6, 6), (-0.2, 6)), line("LEFT", (0, 6.01), (0, 0)),
+        ]), "Long tail")
+
+
 def test_native_dwg_repairs_close_the_outer_loop_and_keep_the_cavity():
     source = repair_fixture()
     original = json.dumps(source, sort_keys=True)

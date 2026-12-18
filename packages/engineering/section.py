@@ -22,6 +22,8 @@ MAX_REGIONS = 512
 # an adjoining line can differ by a sub-micron rounding amount; anything larger
 # is a real gap and must be reported, never silently bridged.
 JOIN_TOLERANCE = 1e-6
+# An arc whose middle is this close to its chord is a straight line (mm).
+FLAT_ARC_MM = 1e-9
 
 
 def merge_endpoints(builder, tolerance=JOIN_TOLERANCE):
@@ -93,12 +95,23 @@ def merge_endpoints(builder, tolerance=JOIN_TOLERANCE):
         max((item["gap"] for item in snapped), default=0.0),
     )
     edges, collapsed = [], 0
+    position = {vertex.id: vertex.xyz for vertex in vertices}
     for edge in builder.edges:
+        old = position[edge.start], position[edge.end]
         edge.start = survivor[edge.start]
         edge.end = survivor[edge.end]
         if edge.start == edge.end:
             collapsed += 1
             continue
+        new = position[edge.start], position[edge.end]
+        if edge.kind == "arc" and new != old:
+            # A joined end moved by at most the tolerance: the arc must pass
+            # through its new ends, so keep its middle and fit the circle again.
+            fitted = _refit_arc(*old, *new, edge.center, edge.sweep)
+            if fitted is None:
+                edge.kind, edge.center, edge.sweep = "line", None, None
+            else:
+                edge.center, edge.sweep = fitted
         edges.append(edge)
     builder.vertices = kept
     builder.edges = edges
@@ -117,6 +130,35 @@ def merge_endpoints(builder, tolerance=JOIN_TOLERANCE):
         "nearest_gap": nearest[0],
         "nearest_pair": nearest[1],
     }
+
+
+def _refit_arc(old_start, old_end, start, end, center, sweep):
+    """Centre and sweep of the circle through the new ends and the old middle point.
+
+    ``None`` when the arc is straight within ``FLAT_ARC_MM``: three nearly collinear
+    points give no reliable centre, and a line is then the same curve.
+    """
+    radius = math.dist(old_start[:2], center[:2])
+    if radius * (1 - math.cos(sweep / 2)) <= FLAT_ARC_MM:
+        return None
+    middle_angle = math.atan2(old_start[1] - center[1], old_start[0] - center[0]) + sweep / 2
+    middle = (center[0] + radius * math.cos(middle_angle), center[1] + radius * math.sin(middle_angle))
+    (ax, ay), (bx, by), (cx, cy) = start[:2], middle, end[:2]
+    d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
+    if abs(d) < 1e-18:
+        return center, sweep
+    a2, b2, c2 = ax * ax + ay * ay, bx * bx + by * by, cx * cx + cy * cy
+    ux = (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / d
+    uy = (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / d
+    turn = (math.atan2(cy - uy, cx - ux) - math.atan2(ay - uy, ax - ux)) % math.tau
+    if sweep < 0:
+        turn -= math.tau
+    radius = math.dist((ux, uy), start[:2])
+    reached = (ux + radius * math.cos(math.atan2(ay - uy, ax - ux) + turn),
+               uy + radius * math.sin(math.atan2(ay - uy, ax - ux) + turn))
+    if turn == 0 or abs(turn - sweep) > 1e-3 or math.dist(reached, end[:2]) > 1e-9:
+        return center, sweep
+    return (ux, uy, center[2]), turn
 
 
 def _nearest_gap(vertices):

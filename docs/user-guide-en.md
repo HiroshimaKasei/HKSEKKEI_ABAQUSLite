@@ -203,7 +203,7 @@ The header shows one language button labelled with the destination language (`En
    A failed import leaves the last good drawing usable; a first failed import leaves the model empty
    with an error you can act on.
    DWG import can shorten a line overrun of up to 0.05 mm when it has a unique existing endpoint
-   to meet. It can also restore an isolated arc from its recorded coordinates when both endpoints
+   to meet, and two lines that both run up to 0.05 mm past their common corner. It can also restore an isolated arc from its recorded coordinates when both endpoints
    match the ends of the same open contour. The repaired curves must pass validation and close a
    contour. **Automatic drawing repairs** lists the CAD handles and movement in **Import** and
    **Components**. The revision retains the original DWG for download.

@@ -1,5 +1,9 @@
 # Implementation report
 
+## Drawing import: joined arc ends and crossed corners · 18 December 2026
+
+[section.py](../packages/engineering/section.py) joins ends closer than 1e-6 mm. An arc end moved by that join now gets its arc fitted again through both ends and its old middle (`_refit_arc`), so the model check no longer rejects the drawing with "arc endpoints and sweep disagree". An arc or polyline bulge whose middle is within 1e-9 mm of its chord is imported as a line. [dwg_repair.py](../packages/engineering/dwg_repair.py) `_crossed_corner` trims two lines that both run up to 0.05 mm past their common corner; like the existing overrun repair it is kept only when it closes an outline, and it is listed in the import report. Gaps are still never bridged.
+
 ## Undo history and disabled parts · 16 December 2026
 
 - **History.** Components has **Undo**, **Redo** and a list of the saved changes ([modelHistory.ts](../apps/web/src/features/workspace/modelHistory.ts), [HistoryPanel.tsx](../apps/web/src/features/workspace/HistoryPanel.tsx)). Every saved change was already an immutable revision; the list names the revisions that were steps and stores them in the browser's local storage, because applying a partition rebuilds the page. Undo uses the existing `POST /api/projects/{id}/restore-revision`, which copies the old state to a new revision, so nothing is removed. Consecutive setting edits form one step. While guides are drawn, undo and redo work on the guides instead.

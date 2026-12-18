@@ -17,7 +17,7 @@ from shapely.ops import polygonize, unary_union
 from .dwg_repair import assemble_with_repairs
 from .geometry import Builder, face_polygon, sample_edges
 from .model import Source, SplineData
-from .section import assemble, chains
+from .section import FLAT_ARC_MM, assemble, chains
 from .section_plane import project_point
 from . import units as units_policy
 
@@ -59,10 +59,9 @@ def _arc_parts(center, radius, start, sweep):
 
 def _bulge_arc(first, second, bulge):
     """Return ``(centre, radius, start_angle, sweep)`` for a bulged segment, else ``None``."""
-    if abs(bulge) < 1e-12:
-        return None
     chord = math.dist(first[:2], second[:2])
-    if chord < 1e-9:
+    # The middle of a bulged segment lies chord * bulge / 2 off the chord.
+    if chord < 1e-9 or chord * abs(bulge) / 2 <= FLAT_ARC_MM:
         return None
     sweep = 4.0 * math.atan(bulge)  # signed included angle, positive is CCW
     radius = (chord / 2) / math.sin(abs(sweep) / 2)

@@ -2436,6 +2436,73 @@ button.destructive.solid:hover:not(:disabled) {
 .tree-row .tree-delete:hover:not(:disabled) {
   background: var(--color-danger-surface);
 }
+.tree-row .tree-disable svg {
+  color: var(--color-warning);
+}
+.tree-row .tree-disable[aria-pressed='true'] {
+  background: var(--color-warning-surface);
+}
+.tree-row.disabled-part .tree-label {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+.tree-off {
+  margin-right: 4px;
+  color: var(--color-warning);
+}
+
+/* ------------------------------------------------- undo, redo and history */
+.history-block {
+  margin: 14px 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-divider);
+}
+.history-block h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+.history-block .actions {
+  justify-content: flex-start;
+  gap: 6px;
+}
+.history-block svg {
+  width: 15px;
+  height: 15px;
+}
+.history-block ol {
+  list-style: none;
+  max-height: 190px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow: auto;
+}
+.history-block li button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  font-size: var(--text-meta);
+  text-align: start;
+}
+.history-block li button:hover:not(:disabled) {
+  background: var(--color-primary-soft);
+}
+.history-block li .current {
+  background: var(--color-primary-soft);
+  font-weight: 600;
+  opacity: 1;
+}
+.history-block li .undone span {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+.history-block time {
+  flex: none;
+  color: var(--color-text-muted);
+}
 
 /* --------------------------------------------- analysis action group (left) */
 .action-group {

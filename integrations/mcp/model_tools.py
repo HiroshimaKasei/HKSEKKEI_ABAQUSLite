@@ -146,8 +146,11 @@ def infer_roles(row, box=None):
     setup = row["setup"]
     material = {f["component"] for f in setup["faces"] if not f["cavity"]}
     box = box or extents(setup)
+    disabled = {c["id"] for c in setup["components"] if c.get("disabled")}
+    material -= disabled
+    box = {cid: b for cid, b in box.items() if cid not in disabled}
     proposed = {}
-    if setup["dimension"] == "2D" and len(material) == 1 and len(setup["components"]) == 3:
+    if setup["dimension"] == "2D" and len(material) == 1 and len(setup["components"]) - len(disabled) == 3:
         seal = next(iter(material))
         low, high = box[seal]["y"]
         above = [cid for cid, b in box.items() if b["y"][0] > high]
@@ -321,7 +324,7 @@ def view_picture(of: Literal["model", "mesh", "result", "step_cad", "step_mesh"]
     area = ",".join(str(v) for v in region) if region else ""
     if of == "model":
         row = revision(id)
-        names = "; ".join(f"{i} = {c['name']} ({c['role']}, id {c['id']})" for i, c in enumerate(row["setup"]["components"], 1))
+        names = "; ".join(f"{i} = {c['name']} ({c['role']}{', disabled' if c.get('disabled') else ''}, id {c['id']})" for i, c in enumerate(row["setup"]["components"], 1))
         return picture(f"revisions/{id}/picture.png", f"Parts: {names}. Red arrows: prescribed motion.", view=view, region=area)
     if of == "mesh":
         return picture(f"meshes/{id}/picture.png", "Red dots: fixed nodes.", view=view, region=area)
@@ -387,9 +390,25 @@ def move_parts(revision_id: UUID, components: list[str], dx: float = 0, dy: floa
     return {"revision": moved["id"], "part_ranges_mm": extents(moved["setup"]), "part_gaps": part_gaps(moved["id"])}
 
 
+@tool()
+def disable_parts(revision_id: UUID, components: list[str], disabled: bool = True) -> dict:
+    """Leave parts of a 2D model out of the simulation without deleting them; disabled=false brings them back.
+    A disabled part keeps its role, materials and settings. The mesh must match the parts in use, so generate it again
+    (enabling the part again makes the earlier mesh valid again)."""
+    row = revision(revision_id)
+    known = {c["id"]: c for c in row["setup"]["components"]}
+    if not components or set(components) - known.keys():
+        raise ValueError("Supply known component IDs from inspect_model.")
+    if all(known[cid].get("disabled", False) == disabled for cid in components):
+        return summary(row)
+    for cid in components:
+        known[cid]["disabled"] = disabled
+    return save(row)
+
+
 @tool(REMOVE)
 def delete_parts(revision_id: UUID, components: list[str]) -> dict:
-    """Delete parts from a 2D model. restore_revision brings them back."""
+    """Delete parts from a 2D model. restore_revision brings them back. To only leave them out of the simulation use disable_parts."""
     row = revision(revision_id)
     return {**summary(api("POST", f"projects/{row['project']}/components/remove",
                           json={"base": row["id"], "components": components})), "undo_with_revision": row["id"]}

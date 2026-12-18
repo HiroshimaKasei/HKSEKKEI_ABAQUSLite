@@ -52,6 +52,12 @@ Evidence: full Python suite 638 passed / 32 skipped; typecheck, i18n (1,694 keys
 
 Next slice: test with a real customer STEP panel that has clip holes; explain the mid-step displacement difference (seal wedges, R3D3 vs R3D4 facets, mesh density), then mesh/increment sensitivity; capture manual screens for chapter 11; consider deformed-surface export. Noticed: choosing a simulation type right after the Dashboard loads can be lost, creating a compression model (cause not investigated; the clip spec retries the selection).
 
+## Undo history and disabled parts (16 December 2026)
+
+Components has Undo, Redo and a list of saved changes ([modelHistory.ts](apps/web/src/features/workspace/modelHistory.ts)); it stores revision IDs in local storage and goes back with `restore-revision`. The amber button after the red bin sets `Component.disabled` (無効): the part stays in the setup, and `components.active` leaves it out of mesh identity, readiness, mesh, deck and gaps. New code that turns a setup into simulation input must start from `engineering.active(setup)`; in the browser use `activeParts(p)`. Details: [implementation report](docs/implementation-report.md#undo-history-and-disabled-parts--16-december-2026).
+
+Evidence: full Python suite 727 passed / 34 skipped (with the DWG block change below); typecheck, i18n (1,827 keys), encoding and build passed; full browser suite 252 passed / 32 skipped / 1 failed, a test selector that met the new button, corrected and passing alone. The Abaqus input with a disabled part is identical to the input with that part deleted; no licensed run was made.
+
 ## DWG curves with noisy extrusions (16 December 2026)
 
 A supplied DWG imported with its rubber unfilled because one arc, extrusion (0, −1.28e‑15, −1), was read at (−7, −19.88) instead of (7, 19.88) mm, which opened the outline. The cause was CSMath `GetArbitraryAxis`; the reader now applies the DWG rule itself (`OcsBasis` in [DwgInventory.cs](integrations/dwg/src/DwgInventory.cs), `dwg-inventory.exe` rebuilt). No geometry is repaired or closed. Models imported before this need the drawing imported again. [tests/test_dwg_extrusion.py](tests/test_dwg_extrusion.py) writes a synthetic DWG with the .NET compiler and reads it back.

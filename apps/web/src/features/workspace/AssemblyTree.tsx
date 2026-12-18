@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Box, Check, ChevronDown, ChevronRight, Eye, EyeOff, Layers3, Pencil, ScanLine, Trash2, X } from 'lucide-react'
+import { Ban, Box, Check, ChevronDown, ChevronRight, Eye, EyeOff, Layers3, Pencil, ScanLine, Trash2, X } from 'lucide-react'
 import type { Project } from '../../api'
 import { useTranslate } from '../../i18n'
 import type { SelectionMode } from '../../viewportModel'
@@ -24,6 +24,7 @@ export function AssemblyTree({
   onVisibility,
   onPick,
   onRename,
+  onDisable,
   onDelete,
   deleting,
 }: {
@@ -38,6 +39,8 @@ export function AssemblyTree({
   onVisibility: (componentId: string) => void
   onPick: (kind: SelectionMode, id: string, component: string, multi?: boolean) => void
   onRename: (componentId: string, alias: string) => void
+  /** Leave a part out of the simulation, or bring it back. Absent like onDelete. */
+  onDisable?: (componentId: string) => void
   /** Absent where parts cannot be deleted (3D followability, read-only models). */
   onDelete?: (componentId: string) => void
   deleting?: boolean
@@ -45,6 +48,7 @@ export function AssemblyTree({
   const t = useTranslate()
   const [editing, setEditing] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
+  const enabled = project.components.filter((component) => !component.disabled)
 
   function start(component: Project['components'][number]) {
     setEditing(component.id)
@@ -71,9 +75,11 @@ export function AssemblyTree({
         const roleKey = project.analysis.mode === 'holding_force' && component.role === 'moving_panel'
           ? 'holding.panel' : project.analysis.mode === 'holding_force' && component.role === 'vehicle_body'
             ? 'holding.wall' : ROLE_KEYS[component.role] ?? 'role.unassigned'
+        // Something must be left to simulate.
+        const last = enabled.length === 1 && enabled[0].id === component.id
         return (
           <div key={component.id}>
-            <div className={'tree-row ' + (currentComponent === component.id || selectedComponents?.includes(component.id) ? 'current' : '')}>
+            <div className={'tree-row ' + (currentComponent === component.id || selectedComponents?.includes(component.id) ? 'current' : '') + (component.disabled ? ' disabled-part' : '')}>
               <button
                 type="button"
                 aria-expanded={open}
@@ -129,6 +135,7 @@ export function AssemblyTree({
                     <Box />
                     <span className="tree-label">{label}</span>
                     <span className="tree-role">
+                      {component.disabled && <b className="tree-off">{t('workspace.partDisabled')}</b>}
                       {t(roleKey)}
                     </span>
                   </button>
@@ -156,12 +163,26 @@ export function AssemblyTree({
                   type="button"
                   className="tree-delete"
                   aria-label={t('workspace.deletePart', { name: label })}
-                  title={project.components.length > 1
+                  title={!last
                     ? t('workspace.deletePart', { name: label }) : t('workspace.deleteLastPart')}
-                  disabled={deleting || project.components.length < 2}
+                  disabled={deleting || last}
                   onClick={() => onDelete(component.id)}
                 >
                   <Trash2 />
+                </button>
+              )}
+              {onDisable && (
+                <button
+                  type="button"
+                  className="tree-disable"
+                  aria-pressed={!!component.disabled}
+                  aria-label={t('workspace.disablePart', { name: label })}
+                  title={last ? t('workspace.disableLastPart')
+                    : t(component.disabled ? 'workspace.enablePartHint' : 'workspace.disablePartHint', { name: label })}
+                  disabled={deleting || last}
+                  onClick={() => onDisable(component.id)}
+                >
+                  <Ban />
                 </button>
               )}
             </div>

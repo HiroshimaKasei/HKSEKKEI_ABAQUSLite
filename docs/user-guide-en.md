@@ -442,8 +442,18 @@ display name, role, inclusion, element type and count; an intentionally excluded
 **Delete detected parts (2D compression and holding force).** The red bin beside the eye icon removes a
 part from the model, not only from view. It acts at once, with no confirmation. Its edges, regions, local
 mesh sizes and selection entries go with it; a boundary shared with a remaining region is kept. The mesh
-must be generated again. The last part cannot be deleted. To get a part back, import the drawing again.
+must be generated again. The last part in use cannot be deleted. **Undo** under **History** brings a part back.
 Earlier runs and the original drawing file are not changed.
+
+**Disable a part (2D compression and holding force).** The amber button after the red bin leaves a part
+out of the simulation without deleting it. It stays in the model in grey with its role, materials and
+settings, but is not meshed, not checked and not written to the Abaqus input. Click again to use it. The
+mesh must match the parts in use; when you enable the part again, the earlier mesh fits again.
+
+**Undo, redo and history.** In Components, **History** lists the saved changes: partitions, deleted or
+disabled parts, and settings. **Undo** and **Redo** (Ctrl+Z, Ctrl+Y) move one step, and a click on a line
+goes straight to it. While you draw partition guides the same keys work on the guides. The history is kept
+on this PC for the 20 most recent models, up to 60 steps each.
 
 **Paste laboratory data.** In a hyperfoam card, **Paste table data** parses the clipboard into a review.
 Three columns are expected (stress, axial nominal strain, lateral nominal strain), values are kept in
@@ -597,7 +607,7 @@ physical gap.
    draw a second cut. A guide outside the target material is a visible no-hit. A mixed draft also
    identifies guides whose seams do not yet separate two children; remove the indicated guide or
    complete the other wall. **Remove guide** removes an individual stroke, **Undo last guide**
-   removes the latest draft stroke, **Cancel cut** clears the draft, and **Esc** cancels from the
+   and **Redo guide** step through the draft strokes, **Cancel cut** clears the draft, and **Esc** cancels from the
    viewport. Precision XY entry is an optional accessible alternative; it adds a guide, it is not
    required.
 4. **Apply partition** saves one revision atomically. Each child inherits the parent material and a

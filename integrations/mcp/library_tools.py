@@ -282,7 +282,7 @@ GUIDES = {
         "ask_the_user": ["section drawing (DXF or DWG): closed seal outlines, door and body as open lines on layer PANEL", "material of each region", "which edges are fixed to the body",
                          "closing stroke and direction", "friction, if not 0.7"],
         "steps": ["import_drawing, then view_picture of the model.",
-                  "assign_roles: seal, moving_panel (door), vehicle_body (body panel, optional). delete_parts removes drawing leftovers.",
+                  "assign_roles: seal, moving_panel (door), vehicle_body (body panel, optional). delete_parts removes drawing leftovers; disable_parts only leaves them out of the simulation.",
                   "If the parts overlap or are too far apart: move_parts, and read the part_gaps it returns.",
                   "Two materials in one region: partition_region. Then assign_material_by_name.",
                   "change_settings: strokes, directions, friction, thickness, reporting width, mesh size.",

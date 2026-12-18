@@ -1,5 +1,10 @@
 # Implementation report
 
+## Undo history and disabled parts · 16 December 2026
+
+- **History.** Components has **Undo**, **Redo** and a list of the saved changes ([modelHistory.ts](../apps/web/src/features/workspace/modelHistory.ts), [HistoryPanel.tsx](../apps/web/src/features/workspace/HistoryPanel.tsx)). Every saved change was already an immutable revision; the list names the revisions that were steps and stores them in the browser's local storage, because applying a partition rebuilds the page. Undo uses the existing `POST /api/projects/{id}/restore-revision`, which copies the old state to a new revision, so nothing is removed. Consecutive setting edits form one step. While guides are drawn, undo and redo work on the guides instead.
+- **Disabled parts (無効).** `Component.disabled` keeps a part in the saved model. [components.py](../packages/engineering/components.py) `active` gives the model without those parts, and mesh identity, readiness, worker (mesh, deck, result metadata) and part gaps use it. `setup.json` of a job keeps the full model. Meshes made before this setting keep their identity. At least one part stays in use; 3D followability parts cannot be disabled. The assistant tool is `disable_parts`.
+
 ## Version line and visible updates · 16 December 2026
 
 A client PC stayed on an old version and nothing on screen said so. [checkout_update.py](../scripts/checkout_update.py) now keeps the outcome of every check in `.local/update.json`, and the Dashboard shows the running version with that outcome ([version.py](../services/version.py), [VersionLine.tsx](../apps/web/src/features/version/VersionLine.tsx)). The updater also finds Git outside `PATH`, including the copy inside GitHub Desktop, and accepts a program folder owned by another Windows user. Local changes are still never overwritten. Routes: `GET /api/version`, `POST /api/version/check`.

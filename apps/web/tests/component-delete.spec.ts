@@ -88,8 +88,9 @@ for (const simulation of ['compression', 'holding_force']) {
   })
 }
 
-test('3D followability has no delete button', async ({ page, request }) => {
+test('3D followability has no delete or disable button', async ({ page, request }) => {
   await importParts(page, request, 'welt_followability', true)
   await expect(page.getByRole('button', { name: /^Toggle visibility/ })).toHaveCount(1)
   await expect(page.locator('.tree-delete')).toHaveCount(0)
+  await expect(page.locator('.tree-disable')).toHaveCount(0)
 })

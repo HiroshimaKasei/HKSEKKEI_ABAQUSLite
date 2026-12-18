@@ -134,6 +134,8 @@ export interface ViewportProps {  dimension: '2D' | '3D'
   pickEntities?: string[]
   colors?: Record<string, string>
   hidden?: string[]
+  /** Parts left out of the simulation: drawn in light grey, still selectable. */
+  muted?: string[]
   mesh?: ViewMesh | null
   results?: ViewResults | null
   deformed?: boolean
@@ -919,6 +921,7 @@ export function makeScene(props: ViewportProps): Scene {
     if (solidMesh && p.entity !== 'welt-guide' && !p.entity.startsWith('otr-') && !p.entity.startsWith('clip-')) continue
     if (props.mesh && props.dimension === '2D' && p.kind === 'face') continue
     const preview = props.previewTranslation?.[p.component] ?? [0, 0]
+    const muted = props.muted?.includes(p.component)
     surfaces.push({
       ...p,
       points:
@@ -928,8 +931,8 @@ export function makeScene(props: ViewportProps): Scene {
       // CAD identity is the drawing entity, not its array position.
       key: ['cad', p.kind, p.id, p.source ?? '', p.component].join('|'),
       cad: { entity: p.entity, component: p.component, source: p.source },
-      color:
-        p.kind === 'edge'
+      color: muted ? (p.kind === 'edge' ? '#b9c2c5' : '#e6eaeb')
+        : p.kind === 'edge'
           ? p.entity.endsWith('-guide') ? '#235ad7' : p.entity.startsWith('clip-path-') ? '#d77514' : '#354f55'
           : p.entity === 'clip-holes' ? '#d77514'
           : p.entity.startsWith('otr-') || p.entity === 'clip-panel' ? '#80949b'

@@ -336,10 +336,14 @@ def model(setup, display, *, view="iso", region=None):
     items = display["primitives"]
     pic = canvas([p for item in items for p in item["points"]], flat, view, region)
     number = {c.id: i for i, c in enumerate(setup.components)}
+    disabled = {c.id for c in setup.components if c.disabled}
     centres = {}
     for item in items:
         index = number.get(item["component"], 0)
         colour = PALETTE[index % len(PALETTE)]
+        ink = INK
+        if item["component"] in disabled:
+            colour = ink = np.array((206, 210, 212.0))
         points = np.asarray(item["points"], float)
         if item["component"] not in centres or item["kind"] == "face":
             centres.setdefault(item["component"], []).append(points.mean(0))
@@ -351,7 +355,7 @@ def model(setup, display, *, view="iso", region=None):
         else:
             filled = any(f.component == item["component"] and not f.cavity for f in setup.faces)
             for cell in item["cells"]:
-                pic.line(points[cell], INK if filled else colour * 0.7, 3 if filled else 6)
+                pic.line(points[cell], ink if filled else colour * (1 if item["component"] in disabled else 0.7), 3 if filled else 6)
     if flat:
         boxes = {}
         for item in items:
@@ -365,7 +369,7 @@ def model(setup, display, *, view="iso", region=None):
             box = np.asarray(boxes[component.id], float)
             middle = (box.min(0) + box.max(0)) / 2
             move = moves.get(component.role)
-            if move:
+            if move and not component.disabled:
                 pic.arrow(middle, middle + (*move["delta"][:2], 0))
             pic.label(middle, str(number[component.id] + 1))
     else:

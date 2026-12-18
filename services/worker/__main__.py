@@ -174,6 +174,9 @@ def perform(row, owner):
             )
         if not extracting:
             (directory / "setup.json").write_text(setup.model_dump_json(indent=2), encoding="utf-8")
+        # setup.json keeps the submitted model; the work itself leaves disabled parts out.
+        if row["mode"] != "IMPORT":
+            setup = engineering.active(setup)
         log(directory, "Extracting results" if extracting else "Preparing " + row["mode"])
         store.update(jid, owner, manifest=manifest(directory))
         if row["mode"] == "IMPORT":

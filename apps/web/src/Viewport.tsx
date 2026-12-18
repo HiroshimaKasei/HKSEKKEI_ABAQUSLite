@@ -33,7 +33,7 @@ export function Viewport(props: ViewportProps) {
   const cutRef = useRef(props.cut)
   cutRef.current = props.cut
   const colorsKey = JSON.stringify(props.colors),
-    hiddenKey = JSON.stringify(props.hidden)
+    hiddenKey = JSON.stringify([props.hidden, props.muted])
   const scene = useMemo(
     () => makeScene(props),
     [

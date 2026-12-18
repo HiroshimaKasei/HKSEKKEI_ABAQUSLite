@@ -79,6 +79,9 @@ import {
 } from './features/workspace/readiness'
 import { AnalysisActions } from './features/workspace/AnalysisActions'
 import { useAutoSave } from './features/workspace/autosave'
+import { activeParts } from './features/workspace/activeParts'
+import { HistoryPanel } from './features/workspace/HistoryPanel'
+import { useModelHistory } from './features/workspace/modelHistory'
 import { motionDelta, stepPlan } from './features/workspace/stepSequence'
 import {
   MESH_STAGES,
@@ -388,6 +391,27 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
     setWallActive(false); setWallEditing(false); setWallStart(null)
     replaceRoute('workspace/' + saved.id); setRev(saved); setP(saved.setup)
   }
+  /** Show another saved state in place, without rebuilding the page. */
+  function adoptRevision(next: Revision) {
+    const ids = new Set([...next.setup.components, ...next.setup.faces, ...next.setup.edges].map((item) => item.id))
+    select((old) => old && [old.id, ...(old.componentIds ?? []), ...(old.faceIds ?? [])].every((id) => ids.has(id)) ? old : null)
+    setWallStrokes(savedWalls(next.setup))
+    autosave.forget()
+    setRev(next); setP(next.setup)
+    refresh((g) => g + 1)
+  }
+  /** Undo or redo: the chosen state becomes the newest revision; nothing is lost. */
+  async function goToStep(index: number) {
+    const entry = modelHistory.entries[index]
+    if (!entry || index === modelHistory.at) return
+    const saved = await request<Revision>('/api/projects/' + rev.project + '/restore-revision', 'POST', {
+      base: rev.id, revision: entry.revision,
+    })
+    movedInHistory(index, saved.id)
+    resetCut(); setCutTarget(null)
+    adoptRevision(saved)
+    message('')
+  }
   async function deleteComponent(id: string) {
     const base = await save()
     const saved = await request<Revision>('/api/projects/' + base.project + '/components/remove', 'POST', {
@@ -414,6 +438,9 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
   const [cutStrokes, setCutStrokes] = useState<
     { a: [number, number]; b: [number, number] }[]
   >([])
+  // Guide lists before and after the shown one, for undo and redo while drawing.
+  const [cutPast, setCutPast] = useState<(typeof cutStrokes)[]>([])
+  const [cutFuture, setCutFuture] = useState<(typeof cutStrokes)[]>([])
   const [cutHover, setCutHover] = useState<[number, number] | null>(null)
   const [cutPrecision, setCutPrecision] = useState(false)
   const [cutStart, setCutStart] = useState({ x: 0, y: 0 })
@@ -476,6 +503,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
     },
   })
   const savePhase = autosave.state.phase
+  const { history: modelHistory, moved: movedInHistory } = useModelHistory(rev, !locked && !archivedModel)
   // The action handlers read the newest rendered draft, never a stale closure.
   const latestDraft = useRef(p)
   latestDraft.current = p
@@ -533,13 +561,33 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
   // listener stable while the handler sees the newest path and head.
   const saveShortcut = useRef<(choosePath?: boolean) => void>(() => undefined)
   saveShortcut.current = saveFile
+  // Ctrl+Z and Ctrl+Y in Components: guides while drawing, otherwise saved changes.
+  const canStep = !busy && !dirty && savePhase === 'saved'
+  const stepShortcut = useRef<(direction: -1 | 1) => boolean>(() => false)
+  stepShortcut.current = (direction) => {
+    if (stage !== 'components' || locked || archivedModel) return false
+    if (wallEditing) {
+      if (direction < 0) undoWallPoint()
+    } else if (cutArmed) {
+      if (!cutBusy) (direction < 0 ? undoCut : redoCut)()
+    } else if (canStep && modelHistory.entries[modelHistory.at + direction]) {
+      void execute(() => goToStep(modelHistory.at + direction))
+    }
+    return true
+  }
   useEffect(() => {
     workspaceOpen.current = true
     const handler = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault()
         saveShortcut.current()
+        return
       }
+      const key = event.key.toLowerCase()
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || (key !== 'z' && key !== 'y')) return
+      // A text field keeps its own undo.
+      if ((event.target as Element | null)?.closest?.('input, textarea, select, [contenteditable="true"]')) return
+      if (stepShortcut.current(key === 'y' || event.shiftKey ? 1 : -1)) event.preventDefault()
     }
     window.addEventListener('keydown', handler)
     return () => {
@@ -767,12 +815,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
         if (revision === rev.id || !here()) return
         const next = await request<Revision>('/api/workspace/' + rev.project)
         if (next.id === rev.id || !here()) return
-        const ids = new Set([...next.setup.components, ...next.setup.faces, ...next.setup.edges].map((item) => item.id))
-        select((old) => old && ids.has(old.id) ? old : null)
-        setWallStrokes(savedWalls(next.setup))
-        autosave.forget()
-        setRev(next); setP(next.setup)
-        refresh((g) => g + 1)
+        adoptRevision(next)
         notify(t('workspace.followed'))
       } catch {
         // The regular polling reports a lost connection.
@@ -1085,7 +1128,9 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
       ),
     [p],
   )
-  const quality = useMemo(() => (meshFile && !followability ? meshQuality(meshFile, p) : null), [meshFile, p, followability])
+  const used = useMemo(() => activeParts(p), [p])
+  const disabledParts = useMemo(() => p.components.filter((c) => c.disabled).map((c) => c.id), [p.components])
+  const quality = useMemo(() => (meshFile && !followability ? meshQuality(meshFile, used) : null), [meshFile, used, followability])
   const invalidMaterials = useMemo(
     () => p.materials.filter((material) => materialIssues(material).errors.length > 0),
     [p.materials],
@@ -1102,7 +1147,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
       }),
     [readiness, readinessLoading, dirtyStages, fixturePending, invalidField],
   )
-  const plan = useMemo(() => stepPlan(p), [p])
+  const plan = useMemo(() => stepPlan(used), [used])
   const multiComponent = plan.counts.seal > 1 || plan.counts.moving_panel > 1 || plan.counts.vehicle_body > 1
   const twoStep = plan.mode === 'body_then_door'
   // A measured motion rejection (penetration, wrong direction, missing X
@@ -1113,7 +1158,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
     ) ?? null
   const participantNames = useMemo(
     () =>
-      p.components
+      used.components
         .filter(
           (c) =>
             c.role === 'seal' ||
@@ -1121,21 +1166,21 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
             ((p.analysis.mode === 'body_then_door' || holding) && c.role === 'vehicle_body'),
         )
         .map(componentLabel),
-    [p.components, p.analysis.mode],
+    [used.components, p.analysis.mode],
   )
   const panelEdges = useMemo(() => {
-    const panels = new Set(p.components.filter((c) => c.role === 'moving_panel').map((c) => c.id))
-    return p.edges.filter((edge) => panels.has(edge.component))
-  }, [p.components, p.edges])
+    const panels = new Set(used.components.filter((c) => c.role === 'moving_panel').map((c) => c.id))
+    return used.edges.filter((edge) => panels.has(edge.component))
+  }, [used])
   const bodyNames = useMemo(
-    () => p.components.filter((c) => c.role === 'vehicle_body').map(componentLabel),
-    [p.components],
+    () => used.components.filter((c) => c.role === 'vehicle_body').map(componentLabel),
+    [used.components],
   )
   // The viewport draws each rigid profile on its own assembled instance at its
   // own initial offset; the body is never shifted by the door offset.
   const rigidInstances = useMemo(
     () =>
-      p.components
+      used.components
         .filter(
           (c) =>
             c.role === 'moving_panel' ||
@@ -1146,7 +1191,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
             ? { component: c.id, instance: 'PANEL-1', offset: p.motion.offset }
             : { component: c.id, instance: 'BODY-1', offset: p.motion.body.offset },
         ),
-    [p.components, p.analysis.mode, p.motion.offset, p.motion.body.offset],
+    [used.components, p.analysis.mode, p.motion.offset, p.motion.body.offset],
   )
   // Projected cut target: the selected face wins; a component with one material
   // face is an unambiguous target. A multi-face component asks the operator to
@@ -1169,6 +1214,8 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
     setCutPlan(null)
     setCutError('')
     setCutStrokes([])
+    setCutPast([])
+    setCutFuture([])
     setCutDraft(null)
     setCutArmed(false)
   }, [activeCutFace?.id])
@@ -1177,9 +1224,9 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
     const motion = preview.role === 'door' ? p.motion : p.motion.body
     const role = preview.role === 'door' ? 'moving_panel' : 'vehicle_body'
     const [dx, dy] = motionDelta(motion.stroke, motion.angle)
-    return Object.fromEntries(p.components.filter((c) => c.role === role)
+    return Object.fromEntries(used.components.filter((c) => c.role === role)
       .map((c) => [c.id, [dx * previewProgress, dy * previewProgress] as [number, number]]))
-  }, [preview, p.components, previewProgress, p.motion])
+  }, [preview, used.components, previewProgress, p.motion])
   const fixtureByInstance = useMemo(() => {
     const counts = new Map<string, number>()
     for (const label of shownFixture) {
@@ -1425,13 +1472,20 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
     setCutArmed(false)
     setCutDraft(null)
     setCutStrokes([])
+    setCutPast([])
+    setCutFuture([])
     setCutHover(null)
     setCutPlan(null)
     setCutError('')
     cutRequest.current += 1
   }
   function removeCut(index: number) {
-    const next = cutStrokes.filter((_, strokeIndex) => strokeIndex !== index)
+    changeCuts(cutStrokes.filter((_, strokeIndex) => strokeIndex !== index))
+  }
+  /** Show another guide list. A new change can be undone and ends the redo branch. */
+  function changeCuts(next: typeof cutStrokes, past = [...cutPast, cutStrokes], future: (typeof cutStrokes)[] = []) {
+    setCutPast(past)
+    setCutFuture(future)
     setCutStrokes(next)
     setCutDraft(null)
     cutRequest.current += 1
@@ -1439,10 +1493,16 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
     else {
       setCutPlan(null)
       setCutError('')
+      setCutBusy(false)
     }
   }
   function undoCut() {
-    removeCut(cutStrokes.length - 1)
+    // A first point without its second one is the newest thing drawn.
+    if (cutDraft) setCutDraft(null)
+    else if (cutPast.length) changeCuts(cutPast[cutPast.length - 1], cutPast.slice(0, -1), [cutStrokes, ...cutFuture])
+  }
+  function redoCut() {
+    if (cutFuture.length) changeCuts(cutFuture[0], [...cutPast, cutStrokes], cutFuture.slice(1))
   }
   async function previewStrokes(strokes: { a: [number, number]; b: [number, number] }[]) {
     if (!activeCutFace) return
@@ -1481,11 +1541,8 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
       return
     }
     const stroke = { a: cutDraft.a, b: point }
-    const next = [...cutStrokes, stroke]
-    setCutDraft(null)
-    setCutStrokes(next)
     setCutPoints(stroke.a, stroke.b)
-    void previewStrokes(next)
+    changeCuts([...cutStrokes, stroke])
   }
   function addTypedCut() {
     if (!activeCutFace) return
@@ -1500,10 +1557,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
       setCutError(t('partition.error.degenerate_cut'))
       return
     }
-    const next = [...cutStrokes, { a, b }]
-    setCutStrokes(next)
-    setCutDraft(null)
-    void previewStrokes(next)
+    changeCuts([...cutStrokes, { a, b }])
   }
   async function applyCut() {
     if (!activeCutFace || !cutPlan || cutPlan.status !== 'valid') return
@@ -2271,6 +2325,8 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
               else select({ kind, id, entity: id, component: componentId })
             }}
             onRename={renameComponent}
+            onDisable={followability || locked || archivedModel ? undefined
+              : (id) => edit((n) => { for (const part of n.components) if (part.id === id) part.disabled = !part.disabled })}
             onDelete={followability || locked || archivedModel ? undefined
               : (id) => void execute(() => deleteComponent(id))}
             deleting={busy}
@@ -2455,6 +2511,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
               }}
               colors={colors}
               hidden={hidden}
+              muted={disabledParts}
               mesh={showMesh && !profileView ? previewMesh : null}
               panelOffset={p.motion.offset}
               rigidInstances={otr ? undefined : rigidInstances}
@@ -2822,9 +2879,12 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                             <button
                               type="button"
                               onClick={undoCut}
-                              disabled={!cutStrokes.length || cutBusy}
+                              disabled={!(cutPast.length || cutDraft) || cutBusy}
                             >
                               {t('partition.undo')}
+                            </button>
+                            <button type="button" onClick={redoCut} disabled={!cutFuture.length || cutBusy}>
+                              {t('partition.redo')}
                             </button>
                             <button
                               type="button"
@@ -2935,6 +2995,10 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       {t('partition.chooseTarget')}
                     </p>
                   )}
+                  {!locked && !archivedModel && (
+                    <HistoryPanel history={modelHistory} disabled={!canStep || cutArmed || wallEditing}
+                      go={(index) => void execute(() => goToStep(index))} />
+                  )}
                   {activeCutFace && (
                     <button
                       type="button"
@@ -2968,7 +3032,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       }}
                     >
                       <option value="">{t('materials.select')}</option>
-                      {p.faces.filter(f => p.components.some(c => c.id === f.component && c.role === 'seal')).map(f => (
+                      {p.faces.filter(f => used.components.some(c => c.id === f.component && c.role === 'seal')).map(f => (
                         <option key={f.id} value={f.id}>
                           {p.components.find(c => c.id === f.component)?.alias || p.components.find(c => c.id === f.component)?.name}
                           {' · '}{f.name}{' · '}

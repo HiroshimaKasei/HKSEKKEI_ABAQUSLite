@@ -57,7 +57,7 @@ test('box selection assigns one role to enclosed visible components and Properti
   await page.mouse.move(rect.x1, rect.y1, { steps: 8 })
   await page.mouse.up()
   await expect(rows.first()).not.toHaveClass(/current/)
-  await rows.first().locator('button[aria-pressed]').click()
+  await rows.first().getByRole('button', { name: /^Toggle visibility/ }).click()
   await encloseDrawing(page)
   await expect(page.locator('.tree-row.current')).toHaveCount(count - 1)
   await rows.nth(1).locator('.tree-item').click()

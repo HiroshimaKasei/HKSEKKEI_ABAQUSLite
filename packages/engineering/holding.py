@@ -104,13 +104,15 @@ def with_walls(project, strokes):
         raise ValueError("The two retaining walls must not intersect.")
     candidate = Project.model_validate(data)
     # Wall penetration is a setup error, not something to repair in the solver.
+    from .components import active
     from .geometry import sample_edges, face_polygon
-    curves = sample_edges(candidate)
-    for face in candidate.material_regions:
+    used = active(candidate)
+    curves = sample_edges(used)
+    for face in used.material_regions:
         polygon = face_polygon(face, curves)
         if any(w.intersection(polygon.buffer(-1e-7)).length > 1e-7 for w in walls):
             raise ValueError("A retaining wall intersects the weatherstrip material.")
-    panel_edges = [e for e in candidate.edges if next(c.role for c in candidate.components if c.id == e.component) == "moving_panel"]
+    panel_edges = [e for e in used.edges if next(c.role for c in used.components if c.id == e.component) == "moving_panel"]
     if any(w.intersects(LineString([p[:2] for p in curves[e.id]])) for w in walls for e in panel_edges):
         raise ValueError("A retaining wall intersects the moving panel.")
     return candidate

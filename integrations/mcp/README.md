@@ -26,7 +26,7 @@ Abaqus-Lite must be open; `start_workbench` can open it. For a port other than 8
 | Start | `workbench_status` `start_workbench` `simulation_guide` `show_in_app` |
 | Models | `list_models` `import_drawing` `create_example_model` `open_model_file` `save_model` `copy_model` `inspect_model` `model_history` `restore_revision` `archive_model` `recover_model` `delete_model` `relocate_file` `add_files_to_list` `save_original_drawing` |
 | See | `view_picture` (model, mesh, result, STEP part) |
-| Parts | `assign_roles` `move_parts` `delete_parts` `partition_region` `set_holding_walls` `seal_edges` `select_mounting_edges` |
+| Parts | `assign_roles` `move_parts` `disable_parts` `delete_parts` `partition_region` `set_holding_walls` `seal_edges` `select_mounting_edges` |
 | Settings | `change_settings` `configure_compression` |
 | Clip model | `import_panel` `place_part` `list_panel_holes` `set_clips` |
 | Materials | `list_materials` `read_material` `assign_material_by_name` `assign_material` `add_material` `update_material` `copy_material` `archive_material` `register_model_materials` `preview_cae_library` `import_cae_library` `export_cae_library` |

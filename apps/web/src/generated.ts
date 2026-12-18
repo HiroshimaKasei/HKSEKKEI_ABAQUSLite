@@ -2486,6 +2486,11 @@ export interface components {
              * @enum {string}
              */
             role: "seal" | "moving_panel" | "vehicle_body" | "unassigned";
+            /**
+             * Disabled
+             * @default false
+             */
+            disabled: boolean;
         };
         /** Component */
         "Component-Output": {
@@ -2503,6 +2508,11 @@ export interface components {
              * @enum {string}
              */
             role: "seal" | "moving_panel" | "vehicle_body" | "unassigned";
+            /**
+             * Disabled
+             * @default false
+             */
+            disabled: boolean;
         };
         /**
          * ComponentMove

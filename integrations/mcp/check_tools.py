@@ -192,6 +192,11 @@ class Tools(unittest.TestCase):
             self.assertEqual(2, len(less["components"]))
             back = await call("restore_revision", revision_id=less["revision"], earlier_revision=made["revision"])
             self.assertEqual(3, len(back["components"]))
+            off = await call("disable_parts", revision_id=back["revision"], components=[stray])
+            self.assertEqual([stray], [c["id"] for c in off["components"] if c["disabled"]])
+            self.assertNotIn(stray, str((await call("inspect_model", revision_id=off["revision"]))["part_gaps"]))
+            back = await call("disable_parts", revision_id=off["revision"], components=[stray], disabled=False)
+            self.assertFalse(any(c["disabled"] for c in back["components"]))
             less = await call("delete_parts", revision_id=back["revision"], components=[stray])
             roles = await call("assign_roles", revision_id=less["revision"], roles={seal: "seal", door: "moving_panel"})
             # An outdated revision is refused with the way out.

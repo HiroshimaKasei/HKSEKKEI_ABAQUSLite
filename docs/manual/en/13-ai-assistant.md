@@ -21,7 +21,7 @@ missing values, prepares the model, starts Abaqus when you say so, and explains 
 |---|---|
 | Set up a compression | "Import `seal.dxf`. The upper line is the door. Use Dense EPDM for the base and Sponge EPDM for the bulb. Close it by 6 mm. Show me a picture before meshing." |
 | Move a part | "Move the door up until the gap is 1 mm and tilt it 3 degrees." |
-| Clean up a drawing | "Delete the two construction lines." · "Undo that." |
+| Clean up a drawing | "Delete the two construction lines." · "Undo that." · "Leave the body panel out of this run." |
 | Run it | "Check the licenses and run it with 4 CPUs." |
 | Understand a result | "What is the closing force at 5 mm, and where is the highest stress?" |
 | Find a problem | "Why did the last run fail?" |

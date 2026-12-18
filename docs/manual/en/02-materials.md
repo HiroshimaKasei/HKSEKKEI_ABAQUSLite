@@ -105,5 +105,11 @@ solid base drawn as one outline):
 4. **Apply partition**, then assign a material to each new region.
 5. Generate a new mesh and select the fixed nodes again: the old mesh no longer matches.
 
-**Undo last guide**, **Remove guide** and **Cancel cut** (or Esc) edit the draft. **Precision entry**
+**Undo last guide**, **Redo guide**, **Remove guide** and **Cancel cut** (or Esc) edit the draft. **Precision entry**
 lets you type the guide end points in mm instead of clicking.
+
+**Undo a partition.** Under **History** in Components, **Undo** and **Redo** (Ctrl+Z and Ctrl+Y) step
+through the saved changes: partitions, deleted or disabled parts, and settings. The list shows every
+step; click a line to go straight to it. The history survives closing the model. A new change after an
+undo replaces the undone steps in the list. Setting edits made after a partition are a step of their
+own, so they are undone before the partition is.

@@ -4,7 +4,7 @@ test('an open model follows a change made by an assistant and keeps an unsaved e
   const made = await (await request.post('/api/projects', { data: { name: 'Followed', example: true, template: 'two-panel' } })).json()
   await page.goto('/#workspace/' + made.project)
   await expect(page.getByTestId('vtk-viewport')).toBeVisible()
-  const parts = page.getByText('Closing panel')
+  const parts = page.locator('.tree-row', { hasText: 'Closing panel' })
   await expect(parts.first()).toBeVisible()
 
   // Moving a part changes the geometry, which a page could otherwise not merge.

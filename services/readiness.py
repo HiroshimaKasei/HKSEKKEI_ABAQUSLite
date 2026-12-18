@@ -22,6 +22,7 @@ from __future__ import annotations
 import time
 from datetime import datetime, timezone
 
+from packages.engineering.components import active as parts_in_use
 from packages.engineering.model import Project
 from packages.engineering.roles import findings as role_findings
 from packages.engineering.roles import multi_instances, step_plan
@@ -434,7 +435,7 @@ def _assembly(active, setup, findings):
 def evaluate(rid):
     """Return the readiness document for one revision."""
     revision = store.revision(rid)
-    setup = Project.model_validate(revision["setup"])
+    setup = parts_in_use(Project.model_validate(revision["setup"]))
     project = revision["project"]
     head_id = store.head_revision(project)
     is_head = head_id == str(rid)

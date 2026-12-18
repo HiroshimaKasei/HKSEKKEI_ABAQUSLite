@@ -113,6 +113,9 @@ class Component(Model):
     name: Name
     alias: str = Field(default="", max_length=160)
     role: Literal["seal", "moving_panel", "vehicle_body", "unassigned"]
+    # Kept in the model with all its settings, but left out of the mesh, the
+    # readiness checks and the analysis (see components.active).
+    disabled: bool = False
 
 
 class Matrix(Model):
@@ -762,6 +765,11 @@ class Project(Model):
         vertices = {v.id: v.xyz for v in self.vertices}
         edges = {e.id: e for e in self.edges}
         components = {c.id for c in self.components}
+        used = [c for c in self.components if not c.disabled]
+        if len(used) < len(self.components) and self.is_followability:
+            raise ValueError("Parts can be disabled only in 2D compression and holding-force models.")
+        if not used:
+            raise ValueError("At least one part must stay enabled.")
         materials = {m.id for m in self.materials}
         for e in self.edges:
             if e.component not in components or e.start not in vertices or e.end not in vertices:
@@ -819,7 +827,7 @@ class Project(Model):
             # incomplete or duplicated assignment stays door-only and becomes a
             # readiness finding instead of a partially built analysis.
             if not self.is_holding:
-                self.analysis.mode = derive_mode(self.components, self.edges, self.faces)
+                self.analysis.mode = derive_mode(used, self.edges, self.faces)
             # Keep the legacy Y component readable for older consumers while the
             # prescribed motion itself resolves from angle/stroke.
             door = motion_policy.resolve(self.motion, self.schema_version)

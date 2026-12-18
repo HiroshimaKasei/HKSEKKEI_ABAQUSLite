@@ -40,6 +40,12 @@ def without_components(project, ids):
     return Project.model_validate(data)
 
 
+def active(project):
+    """The model the simulation uses: without its disabled parts. The saved setup keeps them."""
+    disabled = [c.id for c in project.components if c.disabled]
+    return without_components(project, disabled) if disabled else project
+
+
 def moved_components(project, ids, dx=0.0, dy=0.0, rotate=0.0, about=None):
     """The model with these parts moved together: turned about ``about``, then shifted (mm, degrees).
 
@@ -112,6 +118,7 @@ def part_gaps(project):
 
     if project.dimension != "2D" or not project.edges:
         return []
+    project = active(project)
     curves = sample_edges(project)
     shapes = {}
     for component in project.components:

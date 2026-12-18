@@ -9,6 +9,7 @@ from hashlib import sha256
 import json
 
 from . import simplify
+from .components import active
 from .model import Project
 
 
@@ -34,6 +35,7 @@ def mesh_inputs(project: Project):
     excluded on purpose, so renaming an edge or editing a material card does not
     force a remesh.
     """
+    project = active(project)
     meshing = simplify.policy(project)
     inputs = {
         "dimension": project.dimension,

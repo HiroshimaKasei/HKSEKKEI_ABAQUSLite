@@ -36,6 +36,10 @@ For the supplied holding model, obtain the actual sponge and solid-rubber librar
 
 If the task is meshing development, start with the outstanding candidate controller in the holding design. Do not reimplement the November boundary-distance fix or existing six-attempt recovery from the old meshing assessment.
 
+## Where a failed run stopped (18 December 2026)
+
+Partial results of failed or cancelled runs now say where the run stopped, for all five simulation types ([progress_reached.py](services/progress_reached.py), shown in the partial notice of [RunView.tsx](apps/web/src/RunView.tsx), `progress` in display metadata and figures). Welt and OTR report the share of the step; the others also mm. Tests: `tests/test_partial_progress.py`, `tests/test_partial_results.py`, `partial-results.spec.ts`. Not yet checked against a fresh licensed failed run. Field output is still every 10 % for Welt and OTR (`number interval=10`), so shapes between saved frames are not available; the last converged increment was present in the retained failed runs.
+
 ## Clip-mounted seal followability (14 December 2026)
 
 Built from the supplied 5R45_HOODFR_1 model (hood front seal, four clips, rigid panel, `*Dynamic` step). The model, ODB and panel files stay in the session scratchpad and on the file server; none are in Git. Formulation `clip_followability` / template `dynamic_clip_followability`; settings `Project.extrusion.clip` (seal and panel placements, clip face edges, clips with station/offset/hole, plate size and steel, μ, step controls). See [engineering notes](docs/engineering.md#3d-clip-mounted-seal-followability) and [manual chapter 11](docs/manual/en/11-clip-followability.md).

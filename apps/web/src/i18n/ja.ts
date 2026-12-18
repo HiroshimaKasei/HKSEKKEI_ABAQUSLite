@@ -1291,6 +1291,14 @@ export const ja = {
   'run.noFieldFrames':
     '利用可能なフィールドフレームがありません。下の構造履歴は表示できますが、再生とフィールドプローブは無効です。',
   'run.partialInitialOnly': '初期状態のみ保存されています。',
+  'run.reachedMm': '{step} の {reached} / {planned} mm（{percent} %）で停止',
+  'run.reachedShare': '{step} のステップ {percent} % で停止',
+  'run.reachedPrescribed': '（ステップの計画ランプから算出）',
+  'run.reachedField': '変形・応力は {field} mm まで保存されています。荷重曲線は {reached} mm まであります。',
+  'run.reachedFieldShare': '変形・応力はステップの {percent} % まで保存されています。',
+  'run.stepComplete': '{step}：完了',
+  'run.stepStopped': '{step}：{percent} % で停止',
+  'run.stepNotStarted': '{step}：未実行',
   'run.extractAvailable': '保存済み結果を抽出',
   'run.extractAvailableHelp':
     '保存済み ODB のみを読み取ります。ソルバは再実行しません。',

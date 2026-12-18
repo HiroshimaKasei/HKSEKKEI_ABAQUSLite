@@ -226,6 +226,67 @@ interface DisplayMeta {
     Record<Component | 'mises' | 'S11' | 'S22' | 'S33' | 'S12' | 'CNormf' | 'pressure', number>
   >
   source: string
+  progress?: RunProgress
+}
+
+/** How far each planned step got (server: services/progress_reached.py). */
+interface StepProgress {
+  step: string | null
+  id: string | null
+  role: string | null
+  state: 'complete' | 'stopped' | 'not_started'
+  fraction: number | null
+  planned_mm: number | null
+  reached_mm: number | null
+  basis: 'measured' | 'prescribed' | 'planned' | null
+  field_fraction: number | null
+  field_mm: number | null
+}
+interface RunProgress {
+  steps: StepProgress[]
+  stopped: StepProgress | null
+  complete: boolean
+}
+
+function ReachedNotice({ progress }: { progress: RunProgress }) {
+  const { t } = useI18n()
+  const stop = progress.stopped
+  if (!stop) return null
+  const step = stop.step ?? '—'
+  const percent = stop.fraction == null ? '—' : (stop.fraction * 100).toFixed(1)
+  const mm = (value: number) => value.toFixed(2)
+  const fieldBehind =
+    stop.field_fraction != null && stop.fraction != null && stop.fraction - stop.field_fraction > 1e-6
+  return (
+    <div className="partial-reached" data-testid="partial-reached">
+      <strong data-testid="partial-stopped-at">
+        {stop.reached_mm != null && stop.planned_mm != null
+          ? t('run.reachedMm', { step, reached: mm(stop.reached_mm), planned: mm(stop.planned_mm), percent })
+          : t('run.reachedShare', { step, percent })}
+        {stop.basis === 'prescribed' && ' ' + t('run.reachedPrescribed')}
+      </strong>
+      {fieldBehind && (
+        <span data-testid="partial-field-reached">
+          {stop.field_mm != null && stop.reached_mm != null
+            ? t('run.reachedField', { field: mm(stop.field_mm), reached: mm(stop.reached_mm) })
+            : t('run.reachedFieldShare', { percent: ((stop.field_fraction ?? 0) * 100).toFixed(1) })}
+        </span>
+      )}
+      {progress.steps.length > 1 && (
+        <ol className="partial-steps" data-testid="partial-steps">
+          {progress.steps.map((item, i) => (
+            <li key={(item.id ?? '') + i} data-state={item.state}>
+              {item.state === 'complete'
+                ? t('run.stepComplete', { step: item.step ?? '—' })
+                : item.state === 'not_started'
+                  ? t('run.stepNotStarted', { step: item.step ?? '—' })
+                  : t('run.stepStopped', { step: item.step ?? '—', percent })}
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  )
 }
 
 type Component = 'magnitude' | 'U1' | 'U2' | 'U3'
@@ -1844,6 +1905,7 @@ export function RunView({
               ),
             })}
           </strong>
+          {displayMeta?.progress && <ReachedNotice progress={displayMeta.progress} />}
           <span data-testid="partial-step">
             {t('run.partialStep', {
               step: String(resultSummary.last_step ?? '—'),

@@ -1306,6 +1306,14 @@ export const en: Dictionary = {
   'run.noFieldFrames':
     'No supported field frame was measured. The structural history below is available; playback and field probes are disabled.',
   'run.partialInitialOnly': 'Only the initial state was saved.',
+  'run.reachedMm': 'Stopped in {step} at {reached} of {planned} mm ({percent} %)',
+  'run.reachedShare': 'Stopped in {step} at {percent} % of the step',
+  'run.reachedPrescribed': "(from the step's planned ramp)",
+  'run.reachedField': 'Shape and stress are saved up to {field} mm; the force curve reaches {reached} mm.',
+  'run.reachedFieldShare': 'Shape and stress are saved up to {percent} % of the step.',
+  'run.stepComplete': '{step}: finished',
+  'run.stepStopped': '{step}: stopped at {percent} %',
+  'run.stepNotStarted': '{step}: not started',
   'run.extractAvailable': 'Extract available results',
   'run.extractAvailableHelp':
     'Reads the saved ODB only; the solver is not relaunched.',

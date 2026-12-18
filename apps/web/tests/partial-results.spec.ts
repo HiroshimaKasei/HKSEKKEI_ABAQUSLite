@@ -374,6 +374,10 @@ test('a two-panel failure before Closing selects the body step curve', async ({
   await page.goto('/#results/' + job.id)
   await expect(page.getByTestId('partial-notice')).toBeVisible()
   await expect(page.getByTestId('partial-step')).toContainText('Body seating')
+  // Where the run stopped, and which planned steps never ran.
+  await expect(page.getByTestId('partial-stopped-at')).toHaveText('Stopped in Body seating at 60.0 % of the step')
+  const planned = page.getByTestId('partial-steps').locator('li')
+  await expect(planned).toHaveText(['Body seating: stopped at 60.0 %', 'Closing: not started'])
   await expect(page.getByTestId('frame-count')).toHaveText('1 / 1')
   // The curve belongs to the displayed step; the planned Closing step is
   // present in the selector but is not presented as having data.

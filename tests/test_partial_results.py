@@ -154,6 +154,12 @@ def test_two_panel_failure_before_closing_and_at_closing(monkeypatch, tmp_path):
         assert all(frame["step_id"] != "closing" for frame in index["frames"])
         assert summary["last_local_s"] is not None
         assert summary["last_total_s"] is not None
+        # The results page says where the run stopped and that Closing never ran.
+        progress = api.get("/api/jobs/" + body_only["id"] + "/display-metadata").json()["progress"]
+        # Body seating was saved to its end; the run stopped as Closing began.
+        assert progress["stopped"]["step"] == "Closing" and progress["stopped"]["fraction"] == 0
+        assert [s["state"] for s in progress["steps"]] == ["complete", "stopped"]
+        assert api.get("/api/jobs/" + body_only["id"] + "/figures").json()["progress"] == progress
 
         closing = run_with(
             api, revision, deck, "Closing fails", "partial-closing"
@@ -167,6 +173,11 @@ def test_two_panel_failure_before_closing_and_at_closing(monkeypatch, tmp_path):
         assert closing_summary["last_step"] == "Closing"
         assert closing_summary["last_role"] == "door"
         assert closing_summary["last_local_s"] == pytest.approx(0.6, abs=1e-9)
+        progress = api.get("/api/jobs/" + closing["id"] + "/display-metadata").json()["progress"]
+        # The force history reaches the end of Closing (1.3 s); shapes are saved to 0.6 s.
+        assert progress["stopped"]["step"] == "Closing"
+        assert progress["stopped"]["field_fraction"] == pytest.approx(0.6 / 1.3)
+        assert progress["stopped"]["field_mm"] < progress["stopped"]["reached_mm"]
         # The last saved total time includes the completed Body seating step.
         assert closing_summary["last_total_s"] > closing_summary["last_local_s"]
 

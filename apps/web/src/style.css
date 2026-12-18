@@ -2933,6 +2933,38 @@ button.destructive.solid:hover:not(:disabled) {
 .partial-notice .error-text {
   flex-basis: 100%;
 }
+.partial-reached {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: baseline;
+}
+.partial-reached strong {
+  font-size: var(--text-body, 14px);
+}
+.partial-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.partial-steps li {
+  padding: 1px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+}
+.partial-steps li[data-state='stopped'] {
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
+  font-weight: 600;
+}
+.partial-steps li[data-state='not_started'] {
+  opacity: 0.6;
+}
 .result-multiplier {
   width: fit-content;
   max-width: 100%;

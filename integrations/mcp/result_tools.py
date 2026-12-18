@@ -15,8 +15,9 @@ Points = Annotated[int, Field(ge=2, le=500)]
 
 @tool(READ)
 def run_figures(run_job: UUID, points: Points = 25) -> dict:
-    """The main figures of a finished run: peak and final force per step, largest displacement, stress and contact pressure,
-    the force-displacement curve with `points` rows, and Welt, OTR or clip measurements. Quote units, thickness, reporting
+    """The main figures of a run with results, also a failed one: peak and final force per step, largest displacement,
+    stress and contact pressure, the force-displacement curve with `points` rows, and Welt, OTR or clip measurements.
+    `progress.stopped` says where a failed run stopped (step, share and stroke in mm). Quote units, thickness, reporting
     width and availability with the numbers."""
     return api("GET", f"jobs/{run_job}/figures", params={"points": points})
 

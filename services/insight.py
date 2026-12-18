@@ -9,6 +9,7 @@ import math
 from collections import defaultdict
 
 from . import store
+from .progress_reached import reached
 
 VECTOR = {"U1": 0, "U2": 1, "U3": 2}
 
@@ -201,6 +202,8 @@ def figures(jid, points=40):
         "last_time_s": (frames[-1].get("total_time", frames[-1].get("time")) if frames else None),
         "unavailable": data.get("unavailable") or [],
         "skipped_frames": len(data.get("skipped_frames") or []),
+        # Per planned step: finished, stopped (with the share and stroke reached) or not started.
+        "progress": reached(data),
         "force_curve": {
             "columns": ["time_s", "step", "displacement_mm", "force"],
             "rows": [[r.get("time"), r.get("step"), r.get("displacement"), r["force"]]

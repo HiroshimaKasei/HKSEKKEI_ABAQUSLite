@@ -65,7 +65,9 @@ enable **Refresh automatically** with an interval in minutes.
 2. If **Extraction failed** but the solver succeeded, click **Retry extraction**. It re-reads the ODB
    without running the solver again.
 3. If the solver failed but left a readable ODB, the run offers **Partial results**: it opens on the last
-   saved frame with a notice naming the step and time. A `…-partial.aqresult` file is saved. A planned step
+   saved frame with a notice naming the step and time, and where the run stopped, for example
+   *Stopped in Closing at 7.20 of 10.00 mm (72.0 %)* (3D Welt and OTR show the share of the step). You can
+   play and inspect every frame up to that point. A `…-partial.aqresult` file is saved. A planned step
    that never ran is shown as not started.
 4. Correct the cause (mesh, stroke, mounting, material), **prepare a new deck** and run again. Do not
    resubmit unchanged inputs expecting a different result.

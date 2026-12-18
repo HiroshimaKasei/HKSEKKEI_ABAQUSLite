@@ -28,6 +28,7 @@ from services import (
     stepmesh,
     portable_files,
     progress as progress_rules,
+    progress_reached,
     readiness,
     release,
     run_preview,
@@ -1944,13 +1945,16 @@ def _display_metadata_payload(job, generation=None):
     if not index_path.is_file():
         raise KeyError("Result index unavailable")
     index = _json.loads(index_path.read_text(encoding="utf-8"))
+    # How far each planned step got; read fresh, so results published before
+    # this was added show it too.
+    progress = progress_reached.reached(index)
     recorded = index.get("display")
     if isinstance(recorded, dict) and recorded.get("bounds"):
-        return {**recorded, "source": "recorded"}
+        return {**recorded, "source": "recorded", "progress": progress}
     digest = store.digest(index_path)
     cache = store.root() / "cache" / "display" / f"{job['id']}-g{pinned}-{digest[:16]}.json"
     if cache.is_file():
-        return {**_json.loads(cache.read_text(encoding="utf-8")), "source": "cache"}
+        return {**_json.loads(cache.read_text(encoding="utf-8")), "source": "cache", "progress": progress}
     from integrations.abaqus.interchange import display_metadata as derive
 
     try:
@@ -1961,7 +1965,7 @@ def _display_metadata_payload(job, generation=None):
         ) from exc
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(store.encoded(derived), encoding="utf-8")
-    return {**derived, "source": "derived"}
+    return {**derived, "source": "derived", "progress": progress}
 
 
 def _result_directory(jid, generation):

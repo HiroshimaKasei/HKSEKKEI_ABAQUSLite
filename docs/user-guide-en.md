@@ -658,7 +658,15 @@ Select a measured frame, enable **Deformed geometry**, set the deformation scale
   extraction** never relaunch the solver. Results opens paused on the last
   readable saved field frame at its actual step and time, with a compact notice
   naming the step, the last saved local and total time and the solver
-  diagnostic. Earlier frames remain available and playback only visits
+  diagnostic. The notice leads with where the run stopped, for every simulation
+  type: for example **Stopped in Closing at 7.20 of 10.00 mm (72.0 %)** for a
+  2D stroke, or the share of the step for 3D Welt and OTR, which have no single
+  stroke. Clip installation states its clip travel in mm. The millimetres come
+  from the measured history where the result has it; otherwise they follow the
+  step's linear ramp and are labelled as such. A tag per planned step shows it
+  as finished, stopped or not started. When the force curve reaches further than
+  the last saved shape (fields are saved less often than history), the notice
+  says how far each goes. Earlier frames remain available and playback only visits
   published frames. A planned step that never ran stays visible in the curve
   selector as unstarted rather than being shown as measured. A frame that
   carries only some fields keeps the missing quantities unavailable. If only

@@ -11,7 +11,7 @@ that owns it. Hover a grey quick-action button or an empty circle in the workflo
 |---|---|
 | *LWPOLYLINE … is open. Close the contour or explode panel profiles into LINE/ARC.* | Panel profiles must be `LINE`/`ARC`. Explode the polyline in CAD. Seal outlines must be closed. |
 | Two curves cross or overlap; red handles shown | Split the curves at their shared end points in CAD. Use **Problem curves** to zoom to them. |
-| *No closed seal* | The drawing has only open curves. Close the seal contour in CAD. Gaps are never bridged automatically (only end points within 1e-6 mm are joined). |
+| *No closed seal* | The drawing has only open curves. Close the seal contour in CAD. Gaps are never bridged automatically (only end points within 0.001 mm are joined). |
 | *A section point exceeds the XY tolerance* | Points within ±0.01 mm of Z = 0 are flattened automatically. Flatten the drawing to world XY in a copy and import that. |
 | *Unreadable drawing unit code* / coordinates outside ±1e6 mm | Fix `$INSUNITS` in CAD. The importer never guesses the scale. |
 | Unsupported entities | Explode blocks; use `LINE`, `ARC`, `CIRCLE`, `SPLINE`, closed `LWPOLYLINE`. |

@@ -18,10 +18,10 @@ from .intersections import validate_intersections
 from .model import Component, Face, Project, Selection
 
 MAX_REGIONS = 512
-# The existing spline join tolerance. Evaluated endpoints of a native spline and
-# an adjoining line can differ by a sub-micron rounding amount; anything larger
-# is a real gap and must be reported, never silently bridged.
-JOIN_TOLERANCE = 1e-6
+# Ends closer than this are one point (mm). CAD files saved after a move or a
+# rotation can miss by a few tenths of a micrometre at every joint. A larger
+# gap is a real one: it is reported, never bridged.
+JOIN_TOLERANCE = 1e-3
 # An arc whose middle is this close to its chord is a straight line (mm).
 FLAT_ARC_MM = 1e-9
 
@@ -62,6 +62,7 @@ def merge_endpoints(builder, tolerance=JOIN_TOLERANCE):
 
     buckets = defaultdict(list)
     pair_gap = {}
+    joined = []
     for index, vertex in enumerate(vertices):
         x, y = vertex.xyz[0], vertex.xyz[1]
         cell = (math.floor(x / tolerance), math.floor(y / tolerance))
@@ -71,6 +72,9 @@ def merge_endpoints(builder, tolerance=JOIN_TOLERANCE):
                     ox, oy = vertices[other].xyz[0], vertices[other].xyz[1]
                     gap = math.dist((x, y), (ox, oy))
                     if gap <= tolerance:
+                        if gap > 0:
+                            joined.append({"vertex": vertices[other].id, "xyz": list(vertex.xyz),
+                                           "gap": gap, "tolerance": tolerance})
                         union(index, other)
                         pair_gap[index] = min(pair_gap.get(index, gap), gap)
                         pair_gap[other] = min(pair_gap.get(other, gap), gap)
@@ -104,6 +108,8 @@ def merge_endpoints(builder, tolerance=JOIN_TOLERANCE):
             collapsed += 1
             continue
         new = position[edge.start], position[edge.end]
+        if edge.kind == "spline" and new != old and edge.spline is not None:
+            _move_spline_ends(edge.spline, old, new)
         if edge.kind == "arc" and new != old:
             # A joined end moved by at most the tolerance: the arc must pass
             # through its new ends, so keep its middle and fit the circle again.
@@ -126,7 +132,8 @@ def merge_endpoints(builder, tolerance=JOIN_TOLERANCE):
         "max_gap": max_gap,
         "collapsed": collapsed,
         "snapped": len(snapped),
-        "gaps": snapped[:20],
+        # The largest joins first: they are the ones worth checking in CAD.
+        "gaps": sorted(snapped + joined, key=lambda item: -item["gap"])[:20],
         "nearest_gap": nearest[0],
         "nearest_pair": nearest[1],
     }
@@ -139,11 +146,16 @@ def _refit_arc(old_start, old_end, start, end, center, sweep):
     points give no reliable centre, and a line is then the same curve.
     """
     radius = math.dist(old_start[:2], center[:2])
-    if radius * (1 - math.cos(sweep / 2)) <= FLAT_ARC_MM:
+    moved = max(math.dist(old_start[:2], start[:2]), math.dist(old_end[:2], end[:2]))
+    # Within the join tolerance an arc this flat is the same curve as a line.
+    if radius * (1 - math.cos(sweep / 2)) <= max(FLAT_ARC_MM, moved):
         return None
     middle_angle = math.atan2(old_start[1] - center[1], old_start[0] - center[0]) + sweep / 2
-    middle = (center[0] + radius * math.cos(middle_angle), center[1] + radius * math.sin(middle_angle))
-    (ax, ay), (bx, by), (cx, cy) = start[:2], middle, end[:2]
+    # Work relative to the old centre: far from the origin the products below
+    # would otherwise lose the micrometre that matters.
+    ox, oy = center[0], center[1]
+    (ax, ay), (cx, cy) = (start[0] - ox, start[1] - oy), (end[0] - ox, end[1] - oy)
+    bx, by = radius * math.cos(middle_angle), radius * math.sin(middle_angle)
     d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
     if abs(d) < 1e-18:
         return center, sweep
@@ -153,12 +165,29 @@ def _refit_arc(old_start, old_end, start, end, center, sweep):
     turn = (math.atan2(cy - uy, cx - ux) - math.atan2(ay - uy, ax - ux)) % math.tau
     if sweep < 0:
         turn -= math.tau
-    radius = math.dist((ux, uy), start[:2])
+    radius = math.hypot(ax - ux, ay - uy)
     reached = (ux + radius * math.cos(math.atan2(ay - uy, ax - ux) + turn),
                uy + radius * math.sin(math.atan2(ay - uy, ax - ux) + turn))
-    if turn == 0 or abs(turn - sweep) > 1e-3 or math.dist(reached, end[:2]) > 1e-9:
+    if turn == 0 or abs(turn - sweep) > math.pi / 2 or math.dist(reached, (cx, cy)) > 1e-9:
         return center, sweep
-    return (ux, uy, center[2]), turn
+    return (ux + ox, uy + oy, center[2]), turn
+
+
+def _move_spline_ends(spline, old, new):
+    """Move a spline's first or last defining point with its joined end.
+
+    A clamped B-spline starts at its first control point and a fit spline at its
+    first fit point, so only the curve next to that end changes, by at most the
+    join tolerance.
+    """
+    for index, (before, after) in zip((0, -1), zip(old, new)):
+        delta = [after[i] - before[i] for i in (0, 1)]
+        if delta == [0, 0]:
+            continue
+        for points in (spline.control_points, spline.fit_points):
+            if points:
+                point = points[index]
+                points[index] = (point[0] + delta[0], point[1] + delta[1], *point[2:])
 
 
 def _nearest_gap(vertices):

@@ -224,8 +224,8 @@ def _area(project):
 
 def test_endpoints_within_the_spline_tolerance_join_into_one_region():
     # The fit spline's evaluated end and the pole spline's first point differ by
-    # half the existing 1e-6 mm join tolerance.
-    project, report = import_inventory(inventory(_rectangular_wire(5e-7)), "Near miss")
+    # half the 1e-3 mm join tolerance.
+    project, report = import_inventory(inventory(_rectangular_wire(5e-4)), "Near miss")
     assert report["joins"]["tolerance"] == JOIN_TOLERANCE
     assert report["joins"]["snapped"] + report["joins"]["merged"] >= 1
     assert report["joins"]["maxGap"] <= JOIN_TOLERANCE
@@ -237,10 +237,10 @@ def test_endpoints_within_the_spline_tolerance_join_into_one_region():
 
 
 def test_a_gap_outside_the_tolerance_is_reported_not_bridged():
-    project, report = import_inventory(inventory(_rectangular_wire(1e-3)), "Real gap")
+    project, report = import_inventory(inventory(_rectangular_wire(2e-3)), "Real gap")
     assert report["joins"]["merged"] == 0
     assert report["joins"]["snapped"] == 0
-    assert report["joins"]["nearestGap"] >= 9e-4
+    assert report["joins"]["nearestGap"] >= 1.9e-3
     assert report["closedRegions"] == 0
     assert project.faces == []
     assert report["openChains"] == 1

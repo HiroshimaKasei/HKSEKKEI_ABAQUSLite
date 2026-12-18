@@ -214,8 +214,8 @@ The header shows one language button labelled with the destination language (`En
    the viewport shows every spline or line, both disconnected profiles stay selectable and saveable,
    and the import summary reports zero closed material regions. Simulation stays blocked with the
    specific reason **No closed seal** until the contour is closed in CAD. Compatible evaluated
-   endpoints within 1e-6 mm are joined; a larger gap is reported with its measured size and is never
-   bridged.
+   endpoints within 0.001 mm are joined, and an arc or spline end is moved with its joined end; a
+   larger gap is reported with its measured size and is never bridged.
    **Reflected DWG geometry.** Arcs, circles and polylines whose native extrusion points to −Z are
    converted from their object coordinate system to world coordinates exactly once. A corrected
    drawing such as the APLR door therefore joins as one upper door and one lower body while both seal

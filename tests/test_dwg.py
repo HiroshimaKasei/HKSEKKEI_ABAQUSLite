@@ -582,7 +582,7 @@ def repair_fixture(overrun=0.02, *, competing=False):
     return inventory(entities)
 
 
-@pytest.mark.parametrize("tails", [(0.02, 0.0004), (0.0004, 0.03)])
+@pytest.mark.parametrize("tails", [(0.02, 0.004), (0.004, 0.03)])
 def test_two_lines_that_both_run_past_their_corner_end_at_the_crossing(tails):
     def line(handle, first, second):
         return {"type": "LINE", "handle": handle, "layer": "WS",
@@ -603,23 +603,25 @@ def test_two_lines_that_both_run_past_their_corner_end_at_the_crossing(tails):
     assert {tuple(v.xyz[:2]) for v in model.vertices} == {(0, 0), (6, 0), (6, 6), (0, 6)}
 
 
-def test_an_arc_whose_end_is_joined_still_passes_through_both_ends():
-    """A 0.85 nm gap is joined; the arc is fitted again instead of failing validation."""
-    gap = 8.5e-7
+@pytest.mark.parametrize("gap", [8.5e-7, 5e-4])
+@pytest.mark.parametrize("origin", [(0, 0), (662.4, 147.3)])
+def test_an_arc_whose_end_is_joined_still_passes_through_both_ends(gap, origin):
+    """A gap within the join tolerance is joined; the arc is fitted again instead of failing validation."""
+    ox, oy = origin
     radius, sweep = 0.79, 0.335
-    start = (radius * math.cos(math.pi / 2), radius + gap)
-    end = (radius * math.cos(math.pi / 2 + sweep), radius * math.sin(math.pi / 2 + sweep))
+    start = (ox, oy + radius + gap)
+    end = (ox + radius * math.cos(math.pi / 2 + sweep), oy + radius * math.sin(math.pi / 2 + sweep))
     source = inventory([
-        {"type": "ARC", "handle": "TIP", "layer": "WS", "radius": radius, "center": [0, 0, 0],
+        {"type": "ARC", "handle": "TIP", "layer": "WS", "radius": radius, "center": [ox, oy, 0],
          "start": [*start, 0], "end": [*end, 0], "normal": [0, 0, 1], "sweep": sweep},
-        {"type": "LINE", "handle": "A", "layer": "WS", "start": [0, radius, 0], "end": [0, -2, 0]},
-        {"type": "LINE", "handle": "B", "layer": "WS", "start": [0, -2, 0], "end": [*end, 0]},
+        {"type": "LINE", "handle": "A", "layer": "WS", "start": [ox, oy + radius, 0], "end": [ox, oy - 2, 0]},
+        {"type": "LINE", "handle": "B", "layer": "WS", "start": [ox, oy - 2, 0], "end": [*end, 0]},
     ])
     model, report = import_inventory(source, "Joined arc")
     arc = next(edge for edge in model.edges if edge.kind == "arc")
     ends = {v.id: v.xyz for v in model.vertices}
-    assert math.dist(arc.center, (0, 0, 0)) < 1e-5 and arc.sweep == pytest.approx(sweep, abs=1e-5)
-    assert math.dist(ends[arc.start][:2], (0, radius)) < 1e-12 or math.dist(ends[arc.end][:2], (0, radius)) < 1e-12
+    assert math.dist(arc.center[:2], origin) < 2 * gap and arc.sweep == pytest.approx(sweep, abs=4 * gap / radius)
+    assert min(math.dist(ends[v][:2], (ox, oy + radius)) for v in (arc.start, arc.end)) < 1e-9
     assert report["regions"] == 1 and report["openChains"] == 0
 
 

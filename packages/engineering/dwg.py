@@ -17,7 +17,7 @@ from shapely.ops import polygonize, unary_union
 from .dwg_repair import assemble_with_repairs
 from .geometry import Builder, face_polygon, sample_edges
 from .model import Source, SplineData
-from .section import FLAT_ARC_MM, assemble, chains
+from .section import FLAT_ARC_MM, JOIN_TOLERANCE, assemble, chains
 from .section_plane import project_point
 from . import units as units_policy
 
@@ -101,16 +101,22 @@ def _partition_guides(builder):
     return guides
 
 
-def import_inventory(inventory, name, units="N-mm-s-tonne", digest="", *, detect_guides=False):
-    """Map a native DWG inventory to a validated project and import report."""
+def import_inventory(inventory, name, units="N-mm-s-tonne", digest="", *, detect_guides=False,
+                     join_tolerance=JOIN_TOLERANCE):
+    """Map a native DWG inventory to a validated project and import report.
+
+    ``join_tolerance`` (mm) is the largest gap between curve ends that is closed.
+    """
     unit = _drawing_units(inventory.get("source", {}))
     return assemble_with_repairs(
         inventory, unit.factor,
-        lambda data: _import_inventory(data, name, units, digest, detect_guides=detect_guides),
+        lambda data: _import_inventory(data, name, units, digest, detect_guides=detect_guides,
+                                       join_tolerance=join_tolerance),
+        join_tolerance,
     )
 
 
-def _import_inventory(inventory, name, units, digest, *, detect_guides):
+def _import_inventory(inventory, name, units, digest, *, detect_guides, join_tolerance):
     if units != "N-mm-s-tonne":
         raise ValueError("This application uses N-mm-s-tonne project units.")
     source = inventory.get("source", {})
@@ -335,7 +341,8 @@ def _import_inventory(inventory, name, units, digest, *, detect_guides):
         ),
     )
     guides = _partition_guides(builder) if detect_guides else []
-    project, report = assemble(builder, name, source_model, allow_open_profiles=True)
+    project, report = assemble(builder, name, source_model, allow_open_profiles=True,
+                               join_tolerance=join_tolerance)
     if detect_guides:
         curves = sample_edges(project)
         regions = {f.id: face_polygon(f, curves) for f in project.faces if not f.cavity}

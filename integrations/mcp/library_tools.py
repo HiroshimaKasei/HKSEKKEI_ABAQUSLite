@@ -238,9 +238,11 @@ def read_settings() -> dict:
 @tool()
 def change_app_settings(cpus: Annotated[int, Field(ge=1, le=32)] | None = None, abaqus_launcher: str | None = None,
                         mesh_size_2d: float | None = None, mesh_size_3d: float | None = None, lengthwise_size_3d: float | None = None,
-                        default_simulation: str | None = None, check_updates: bool | None = None) -> dict:
+                        default_simulation: str | None = None, check_updates: bool | None = None,
+                        drawing_join_mm: Annotated[float, Field(ge=0.000001, le=0.1)] | None = None) -> dict:
     """Change the app's default settings, only as the user asked. An Abaqus launcher path is checked first; an empty one means
-    automatic. Values not given stay."""
+    automatic. drawing_join_mm: drawing curve ends closer than this are joined in later imports (standard 0.02). Values not
+    given stay."""
     body = api("GET", "settings")["settings"]
     if abaqus_launcher:
         checked = api("POST", "settings/launcher/check", json={"path": abaqus_launcher})
@@ -248,7 +250,8 @@ def change_app_settings(cpus: Annotated[int, Field(ge=1, le=32)] | None = None, 
             raise ValueError(checked["message"])
     for group, key, value in (("solver", "cpus", cpus), ("solver", "launcher", abaqus_launcher), ("defaults", "mesh_size_2d", mesh_size_2d),
                               ("defaults", "mesh_size_3d", mesh_size_3d), ("defaults", "axial_size_3d", lengthwise_size_3d),
-                              ("defaults", "simulation", default_simulation), ("updates", "check_on_launch", check_updates)):
+                              ("defaults", "simulation", default_simulation), ("updates", "check_on_launch", check_updates),
+                              ("imports", "join_tolerance", drawing_join_mm)):
         if value is not None:
             body[group][key] = value
     return api("PUT", "settings", json=body)

@@ -1336,8 +1336,10 @@ def drawing(
                     raise ValueError("Maximum drawing size is 8 MiB.")
                 output.write(chunk)
         (directory / "source.json").write_text(
+            # The join limit in force at upload, so a retried import gives the same model.
             store.encoded({"filename": original, "units": units,
-                           "detect_partition_guides": detect_partition_guides}), encoding="utf-8"
+                           "detect_partition_guides": detect_partition_guides,
+                           "join_tolerance": settings_store.load().imports.join_tolerance}), encoding="utf-8"
         )
         return store.submit(str(base), "Import drawing", "IMPORT", sid)
     except Exception:

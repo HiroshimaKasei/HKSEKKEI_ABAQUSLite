@@ -55,7 +55,7 @@ nodes (no slip). Interior partition seams are excluded from contact.
 | OTR wall toe offset / length / inside angle | 10 mm / 20 mm / 110° |
 | Result stroke interval / pressure station interval | 1.0 mm / 1.3 mm |
 
-Settings → **New-model defaults** can change the simulation type and mesh sizes for new models.
+Settings → **New-model defaults** can change the simulation type and mesh sizes for new models. Settings → **Drawing import** sets how far apart drawing curve ends may be and still be joined (standard 0.02 mm).
 
 ## 10.5 Keyboard and mouse
 

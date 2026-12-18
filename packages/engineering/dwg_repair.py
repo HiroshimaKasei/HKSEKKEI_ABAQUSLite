@@ -35,7 +35,7 @@ def _entities(inventory):
     }
 
 
-def _overrun(error, entities, factor):
+def _overrun(error, entities, factor, tolerance=JOIN_TOLERANCE):
     coordinates = {v.id: v.xyz[:2] for v in error.project.vertices}
     degree = Counter(v for edge in error.project.edges for v in (edge.start, edge.end))
     matches = []
@@ -47,7 +47,7 @@ def _overrun(error, entities, factor):
             end = _xy(raw[key], factor)
             base = _xy(raw[opposite], factor)
             vertex = min((line.start, line.end), key=lambda v: math.dist(end, coordinates[v]))
-            if degree[vertex] != 1 or math.dist(end, coordinates[vertex]) > JOIN_TOLERANCE:
+            if degree[vertex] != 1 or math.dist(end, coordinates[vertex]) > tolerance:
                 continue
             length = math.dist(base, end)
             if length <= MAX_OVERRUN_MM:
@@ -60,9 +60,9 @@ def _overrun(error, entities, factor):
                 along = sum((p - a) * u for p, a, u in zip(point, base, direction))
                 projection = tuple(a + along * u for a, u in zip(base, direction))
                 shift = math.dist(point, end)
-                if (0 < along < length and JOIN_TOLERANCE < shift <= MAX_OVERRUN_MM
+                if (0 < along < length and tolerance < shift <= MAX_OVERRUN_MM
                         and shift < length / 4
-                        and math.dist(point, projection) <= JOIN_TOLERANCE):
+                        and math.dist(point, projection) <= tolerance):
                     matches.append(Candidate(
                         {**raw, key: [point[0] / factor, point[1] / factor, raw[key][2]]},
                         DrawingRepair(kind="line_overrun", handle=line.source_handle,
@@ -71,7 +71,7 @@ def _overrun(error, entities, factor):
     return matches[0] if len(matches) == 1 else None
 
 
-def _crossed_corner(error, entities, factor):
+def _crossed_corner(error, entities, factor, tolerance=JOIN_TOLERANCE):
     """Two lines that both run a little past their common corner: end both at the crossing.
 
     Each line must end there (a free end, nothing else attached), and each tail must be
@@ -96,8 +96,8 @@ def _crossed_corner(error, entities, factor):
         end = (p0, p1)[key == "end"]
         tail, length = math.dist(end, point), math.dist(p0, p1)
         vertex = min((edge.start, edge.end), key=lambda v: math.dist(end, coordinates[v]))
-        if (degree[vertex] != 1 or math.dist(end, coordinates[vertex]) > JOIN_TOLERANCE
-                or not JOIN_TOLERANCE < tail <= MAX_OVERRUN_MM or tail >= length / 4):
+        if (degree[vertex] != 1 or math.dist(end, coordinates[vertex]) > tolerance
+                or not tolerance < tail <= MAX_OVERRUN_MM or tail >= length / 4):
             return []
         other = second if edge is first else first
         found.append(Candidate(
@@ -108,12 +108,12 @@ def _crossed_corner(error, entities, factor):
     return found
 
 
-def _arc_placement(project, entities, factor):
+def _arc_placement(project, entities, factor, tolerance=JOIN_TOLERANCE):
     displaced = {
         handle: raw for handle, raw in entities.items()
         if raw["type"] == "ARC" and raw.get("ocs") and raw.get("center")
         and raw.get("normal") == [0, 0, 1] and raw.get("sweep", 0) > 0
-        and math.dist(_xy(raw["center"], factor), _xy(raw["ocs"]["center"], factor)) > JOIN_TOLERANCE
+        and math.dist(_xy(raw["center"], factor), _xy(raw["ocs"]["center"], factor)) > tolerance
     }
     if not displaced:
         return []
@@ -151,7 +151,7 @@ def _arc_placement(project, entities, factor):
 
         start_pt, end_pt = point(start), point(end)
         matched = [
-            tree.query(Point(_xy(p, factor)), predicate="dwithin", distance=JOIN_TOLERANCE)
+            tree.query(Point(_xy(p, factor)), predicate="dwithin", distance=tolerance)
             for p in (start_pt, end_pt)
         ]
         if any(len(indices) != 1 for indices in matched) or matched[0][0] == matched[1][0]:
@@ -185,7 +185,7 @@ def _on_boundaries(project, repairs):
     return all(repair.handle in closed for repair in repairs)
 
 
-def assemble_with_repairs(inventory, factor, assemble):
+def assemble_with_repairs(inventory, factor, assemble, tolerance=JOIN_TOLERANCE):
     """Revalidate every candidate through the ordinary import and keep closed contours only."""
     entities = _entities(inventory)
     replacements = {}
@@ -205,8 +205,8 @@ def assemble_with_repairs(inventory, factor, assemble):
             if first_error is None:
                 first_error = error
             known = {**entities, **replacements}
-            candidate = _overrun(error, known, factor)
-            found = [candidate] if candidate else _crossed_corner(error, known, factor)
+            candidate = _overrun(error, known, factor, tolerance)
+            found = [candidate] if candidate else _crossed_corner(error, known, factor, tolerance)
             if (not found or len(repairs) + len(found) > MAX_TRIMS
                     or any(item.repair.handle in replacements for item in found)):
                 raise first_error
@@ -218,7 +218,7 @@ def assemble_with_repairs(inventory, factor, assemble):
                 raise first_error from None
             raise
 
-    arcs = _arc_placement(project, entities, factor)
+    arcs = _arc_placement(project, entities, factor, tolerance)
     if arcs:
         arc_repairs = [item.repair for item in arcs]
         try:

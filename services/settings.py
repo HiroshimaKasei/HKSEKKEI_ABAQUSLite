@@ -42,6 +42,11 @@ class ModelDefaults(_Strict):
     axial_size_3d: Size | None = None
 
 
+class ImportSettings(_Strict):
+    # Curve ends of an imported drawing closer than this (mm) become one point.
+    join_tolerance: float = Field(default=0.02, ge=0.000001, le=0.1)
+
+
 class UpdateSettings(_Strict):
     # Read by the desktop launcher (scripts/serve.py --update) before it fetches.
     check_on_launch: bool = True
@@ -52,6 +57,7 @@ class Settings(_Strict):
     solver: SolverSettings = Field(default_factory=SolverSettings)
     defaults: ModelDefaults = Field(default_factory=ModelDefaults)
     updates: UpdateSettings = Field(default_factory=UpdateSettings)
+    imports: ImportSettings = Field(default_factory=ImportSettings)
 
 
 def path(root: Path | None = None) -> Path:

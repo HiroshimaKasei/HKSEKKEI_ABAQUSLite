@@ -294,8 +294,8 @@ def _import_without_regions(entities):
 
     original = module.assemble
 
-    def relaxed(builder, name, source, *, allow_open_profiles=False):
-        project, report = original(builder, name, source, allow_open_profiles=True)
+    def relaxed(builder, name, source, *, allow_open_profiles=False, **options):
+        project, report = original(builder, name, source, allow_open_profiles=True, **options)
         return project, report
 
     module.assemble = relaxed
@@ -556,7 +556,7 @@ def test_original_drawing_reaches_a_deck_without_any_converter(monkeypatch, tmp_
         assert written == {int(label.split(":")[1]) for label in labels}
 
 
-def repair_fixture(overrun=0.02, *, competing=False):
+def repair_fixture(overrun=0.03, *, competing=False):
     def line(handle, first, second):
         return {"type": "LINE", "handle": handle, "layer": "WS",
                 "start": [*first, 0], "end": [*second, 0]}
@@ -582,7 +582,7 @@ def repair_fixture(overrun=0.02, *, competing=False):
     return inventory(entities)
 
 
-@pytest.mark.parametrize("tails", [(0.02, 0.004), (0.004, 0.03)])
+@pytest.mark.parametrize("tails", [(0.04, 0.025), (0.025, 0.045)])
 def test_two_lines_that_both_run_past_their_corner_end_at_the_crossing(tails):
     def line(handle, first, second):
         return {"type": "LINE", "handle": handle, "layer": "WS",
@@ -662,7 +662,7 @@ def test_native_dwg_repairs_close_the_outer_loop_and_keep_the_cavity():
     assert report["openChains"] == 0
     assert [r.kind for r in model.source.repairs] == ["line_overrun", "arc_placement"]
     assert model.source.repairs[0].handle == "TOP"
-    assert model.source.repairs[0].displacement_mm == pytest.approx(0.02)
+    assert model.source.repairs[0].displacement_mm == pytest.approx(0.03)
     assert model.source.repairs[1].handle == "ROUND"
     assert model.source.repairs[1].related_handles == ["RIGHT", "TOP"]
     assert report["repairs"] == [r.model_dump() for r in model.source.repairs]

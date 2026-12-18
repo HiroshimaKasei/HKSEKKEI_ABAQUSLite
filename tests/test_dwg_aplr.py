@@ -122,15 +122,15 @@ def test_reflected_normals_join_as_one_open_profile_and_preserve_the_midpoint():
     # Two quarter arcs meet at (0, 2): the left one has a -Z extrusion and must be
     # traversed clockwise in WCS, the right one is a plain +Z arc. A line extends
     # the right end; the left end is deliberately separated from the next line by
-    # a real 0.01 mm gap, which must stay a gap.
+    # a real 0.05 mm gap (beyond the 0.02 mm join limit), which must stay a gap.
     left = wcs_arc("A1", (0.0, 0.0), 2.0, math.pi, -math.pi / 2, (0.0, 0.0, -1.0))
     right = wcs_arc("A2", (0.0, 0.0), 2.0, 0.0, math.pi / 2, (0.0, 0.0, 1.0))
     entities = [
         left,
         right,
         line("L1", (2.0, 0.0), (4.0, 0.0)),
-        # starts 0.01 mm away from the reflected arc's free end at (-2, 0)
-        line("L2", (-2.0, 0.01), (-4.0, 0.01)),
+        # starts 0.05 mm away from the reflected arc's free end at (-2, 0)
+        line("L2", (-2.0, 0.05), (-4.0, 0.05)),
     ]
     project, report = import_inventory(inventory(entities), "Mixed normals")
     assert report["openChains"] == 2, report
@@ -155,7 +155,7 @@ def test_reflected_normals_join_as_one_open_profile_and_preserve_the_midpoint():
         math.dist(point, (-math.sqrt(2.0), math.sqrt(2.0), 0.0)) for point in reflected_points
     ) < 0.1  # fixed 4-degree tessellation may not land exactly on the 135-degree midpoint
     # The deliberate gap is not snapped: the two components keep distinct ends.
-    assert (-2.0, 0.01, 0.0) in {tuple(round(v, 9) for v in edge[0]) for edge in by_handle["L2"]}
+    assert (-2.0, 0.05, 0.0) in {tuple(round(v, 9) for v in edge[0]) for edge in by_handle["L2"]}
 
 
 def test_nonplanar_extrusion_is_a_typed_skip():

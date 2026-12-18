@@ -159,12 +159,13 @@ On the first start in a browser at the Dashboard, a four-step **Welcome guide** 
 
 The Dashboard shows a **Getting started** checklist (connect Abaqus, register materials, create a model, run an analysis, review results). Items are checked off from the data that exists, and **Hide Getting started** removes the panel. **Show the welcome guide** in Settings brings it back.
 
-**Settings** has three sections:
+**Settings** has these sections:
 
 | Section | Contents |
 |---|---|
 | Abaqus solver | Detected launcher and how it was found; an optional launcher path (**Browse…**, **Check**, **Use automatic detection**); default CPU count for new runs. `SIMPLIFY_ABAQUS_LAUNCHER` / `ABAQUS_QOL_LAUNCHER` still take priority, and the page says so when one is set. |
 | New-model defaults | Default simulation type for **New model**; 2D, 3D profile and 3D lengthwise mesh sizes. Blank keeps the standard value. Defaults apply to new empty models only, never to existing models or the public examples. |
+| Drawing import | **Join curve ends closer than** (standard 0.02 mm, from 0.000001 to 0.1 mm). Gaps up to this size between DXF/DWG curve ends are closed; larger ones are reported and left open. It applies to drawings imported afterwards; each import keeps the value in force when it was uploaded. |
 | Appearance | **Light**, **Dark** or **Match system**. Applied at once and saved in this browser only. The sidebar also has a light/dark switch. The drawing field and engineering figures stay on white in both modes. |
 | Data and about | Desktop shortcut, data folder (**Open data folder**), settings file, version and interface release, and **Check for updates at launch** for the desktop shortcut. |
 
@@ -214,7 +215,8 @@ The header shows one language button labelled with the destination language (`En
    the viewport shows every spline or line, both disconnected profiles stay selectable and saveable,
    and the import summary reports zero closed material regions. Simulation stays blocked with the
    specific reason **No closed seal** until the contour is closed in CAD. Compatible evaluated
-   endpoints within 0.001 mm are joined, and an arc or spline end is moved with its joined end; a
+   endpoints within 0.02 mm (Settings → **Drawing import**) are joined, the closest first, and an arc
+   or spline end is moved with its joined end; the import report lists the largest joined gaps. A
    larger gap is reported with its measured size and is never bridged.
    **Reflected DWG geometry.** Arcs, circles and polylines whose native extrusion points to −Z are
    converted from their object coordinate system to world coordinates exactly once. A corrected

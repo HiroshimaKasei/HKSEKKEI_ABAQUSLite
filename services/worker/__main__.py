@@ -21,7 +21,7 @@ from packages.engineering.intersections import CrossingCurves
 from packages.engineering.model import Project
 from packages.engineering.section_plane import OffPlaneCurve
 from integrations.abaqus import deck, interchange, launcher, results
-from services import store
+from services import settings as settings_store, store
 
 KNOWN_FILES = {
     "import-report.json",
@@ -183,6 +183,7 @@ def perform(row, owner):
             upload = store.root() / "drawings" / jid
             metadata = json.loads((upload / "source.json").read_text(encoding="utf-8"))
             ext = Path(metadata["filename"]).suffix.lower()
+            join_tolerance = metadata.get("join_tolerance") or settings_store.load().imports.join_tolerance
             source = upload / ("drawing" + ext)
             if ext == ".dwg":
                 # Native path: the DWG bytes go straight to the reader helper.
@@ -201,6 +202,7 @@ def perform(row, owner):
                     metadata["units"],
                     digest=store.digest(source),
                     detect_guides=metadata.get("detect_partition_guides", False),
+                    join_tolerance=join_tolerance,
                 )
                 if suppressed:
                     report["suppressed_retraces"] = suppressed
@@ -209,7 +211,7 @@ def perform(row, owner):
                     json.dumps(report, indent=2, sort_keys=True), encoding="utf-8"
                 )
             else:
-                imported = engineering.import_dxf(source, setup.name, metadata["units"])
+                imported = engineering.import_dxf(source, setup.name, metadata["units"], join_tolerance)
             imported.source.filename = metadata["filename"]
             # A 3D preview model stays a 3D preview model when it imports a
             # section. Model-level settings that do not depend on the drawing's

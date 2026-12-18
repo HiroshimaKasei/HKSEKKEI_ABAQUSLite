@@ -20,6 +20,7 @@ test.beforeEach(async ({ context, request }) => {
       solver: { launcher: '', cpus: 1 },
       defaults: { simulation: 'compression', mesh_size_2d: null, mesh_size_3d: null, axial_size_3d: null },
       updates: { check_on_launch: true },
+      imports: { join_tolerance: 0.02 },
     },
   })
 })
@@ -81,6 +82,13 @@ test('Settings saves solver and new-model defaults that new models use', async (
   await cpus.fill('4')
   await settings.getByLabel('2D mesh size').fill('0.4')
   await settings.getByRole('radio', { name: /3D Welt/ }).check()
+  // The drawing join limit is checked before it is saved.
+  const join = settings.getByLabel('Join curve ends closer than')
+  await expect(join).toHaveValue('0.02')
+  await join.fill('0.5')
+  await expect(settings.getByText('Enter a number from 0.000001 to 0.1 mm.')).toBeVisible()
+  await expect(page.getByTestId('settings-save')).toBeDisabled()
+  await join.fill('0.005')
   await page.getByTestId('settings-save').click()
   await expect(page.getByRole('alert').filter({ hasText: 'Settings saved.' })).toBeVisible()
 
@@ -88,6 +96,7 @@ test('Settings saves solver and new-model defaults that new models use', async (
   expect(saved.settings.solver.cpus).toBe(4)
   expect(saved.settings.defaults.mesh_size_2d).toBe(0.4)
   expect(saved.settings.defaults.simulation).toBe('welt_followability')
+  expect(saved.settings.imports.join_tolerance).toBe(0.005)
 
   const model = await (await request.post('/api/projects', { data: { name: 'Defaults check' } })).json()
   expect(model.setup.mesh.size).toBe(0.4)

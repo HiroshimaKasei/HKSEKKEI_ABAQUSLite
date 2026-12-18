@@ -3276,6 +3276,14 @@ export interface components {
             /** Paths */
             paths?: string[];
         };
+        /** ImportSettings */
+        ImportSettings: {
+            /**
+             * Join Tolerance
+             * @default 0.02
+             */
+            join_tolerance: number;
+        };
         /** Job */
         Job: {
             /** Id */
@@ -4572,6 +4580,7 @@ export interface components {
             solver?: components["schemas"]["SolverSettings"];
             defaults?: components["schemas"]["ModelDefaults"];
             updates?: components["schemas"]["UpdateSettings"];
+            imports?: components["schemas"]["ImportSettings"];
         };
         /**
          * SettingsEnvironment

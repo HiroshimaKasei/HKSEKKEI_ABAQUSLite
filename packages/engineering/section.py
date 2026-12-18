@@ -19,9 +19,9 @@ from .model import Component, Face, Project, Selection
 
 MAX_REGIONS = 512
 # Ends closer than this are one point (mm). CAD files saved after a move or a
-# rotation can miss by a few tenths of a micrometre at every joint. A larger
-# gap is a real one: it is reported, never bridged.
-JOIN_TOLERANCE = 1e-3
+# rotation can miss by up to a few micrometres at every joint. Settings →
+# Drawing import changes it for new imports; a larger gap is reported, never bridged.
+JOIN_TOLERANCE = 0.02
 # An arc whose middle is this close to its chord is a straight line (mm).
 FLAT_ARC_MM = 1e-9
 
@@ -30,9 +30,11 @@ def merge_endpoints(builder, tolerance=JOIN_TOLERANCE):
     """Join evaluated endpoints within ``tolerance`` in model millimetres.
 
     The rule is order-independent: every vertex is compared with its spatial
-    neighbourhood, and the surviving vertex is the earliest one in builder order,
-    so the same drawing produces the same topology regardless of entity order or
-    parameter direction. A joined pair reports the measured gap it closed.
+    neighbourhood, the closest pairs are joined first, and the surviving vertex
+    is the earliest one in builder order, so the same drawing produces the same
+    topology regardless of entity order or parameter direction. Two ends of one
+    curve are never joined, so a curve shorter than the tolerance stays. A
+    joined pair reports the measured gap it closed.
     """
     vertices = builder.vertices
     snapped = list(getattr(builder, "snaps", []))
@@ -54,15 +56,29 @@ def merge_endpoints(builder, tolerance=JOIN_TOLERANCE):
             index = parent[index]
         return index
 
+    number = {vertex.id: index for index, vertex in enumerate(vertices)}
+    # Vertices joined by a curve, per cluster: joining them would delete that curve.
+    linked = defaultdict(set)
+    for edge in builder.edges:
+        if edge.start in number and edge.end in number and edge.start != edge.end:
+            linked[number[edge.start]].add(number[edge.end])
+            linked[number[edge.end]].add(number[edge.start])
+    members = {index: {index} for index in range(len(vertices))}
+
     def union(first, second):
         left, right = find(first), find(second)
-        if left != right:
-            # The lower index is the deterministic survivor.
-            parent[max(left, right)] = min(left, right)
+        if left == right:
+            return True
+        if any(linked[index] & members[right] for index in members[left]):
+            return False
+        # The lower index is the deterministic survivor.
+        keep, drop = min(left, right), max(left, right)
+        parent[drop] = keep
+        members[keep] |= members.pop(drop)
+        return True
 
     buckets = defaultdict(list)
-    pair_gap = {}
-    joined = []
+    pairs = []
     for index, vertex in enumerate(vertices):
         x, y = vertex.xyz[0], vertex.xyz[1]
         cell = (math.floor(x / tolerance), math.floor(y / tolerance))
@@ -72,13 +88,18 @@ def merge_endpoints(builder, tolerance=JOIN_TOLERANCE):
                     ox, oy = vertices[other].xyz[0], vertices[other].xyz[1]
                     gap = math.dist((x, y), (ox, oy))
                     if gap <= tolerance:
-                        if gap > 0:
-                            joined.append({"vertex": vertices[other].id, "xyz": list(vertex.xyz),
-                                           "gap": gap, "tolerance": tolerance})
-                        union(index, other)
-                        pair_gap[index] = min(pair_gap.get(index, gap), gap)
-                        pair_gap[other] = min(pair_gap.get(other, gap), gap)
+                        pairs.append((gap, other, index))
         buckets[cell].append(index)
+    pair_gap = {}
+    joined = []
+    for gap, other, index in sorted(pairs):
+        if not union(index, other):
+            continue
+        if gap > 0:
+            joined.append({"vertex": vertices[other].id, "xyz": list(vertices[index].xyz),
+                           "gap": gap, "tolerance": tolerance})
+        pair_gap[index] = min(pair_gap.get(index, gap), gap)
+        pair_gap[other] = min(pair_gap.get(other, gap), gap)
     if all(find(index) == index for index in range(len(vertices))):
         nearest = _nearest_gap(vertices)
         return {
@@ -311,9 +332,9 @@ def _curve_groups(edges):
         yield group, bool(dangling)
 
 
-def assemble(builder, name, source, *, allow_open_profiles=False):
+def assemble(builder, name, source, *, allow_open_profiles=False, join_tolerance=JOIN_TOLERANCE):
     """Build the project from ``builder`` curves and return ``(project, report)``."""
-    joins = merge_endpoints(builder)
+    joins = merge_endpoints(builder, join_tolerance)
     components = [Component(id="section", name="Imported section", role="unassigned")]
     if any(edge.component == "panel" for edge in builder.edges):
         components.append(Component(id="panel", name="Panel profile", role="unassigned"))
@@ -343,7 +364,7 @@ def assemble(builder, name, source, *, allow_open_profiles=False):
         "closedRegions": 0,
         "openProfiles": [],
         "joins": {
-            "tolerance": JOIN_TOLERANCE,
+            "tolerance": join_tolerance,
             "merged": joins["merged"],
             "snapped": joins.get("snapped", 0),
             "maxGap": joins["max_gap"],

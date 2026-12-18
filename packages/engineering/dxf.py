@@ -9,7 +9,7 @@ import ezdxf
 
 from .geometry import Builder
 from .model import Project, Source, SplineData
-from .section import assemble
+from .section import JOIN_TOLERANCE, assemble
 from .section_plane import project_point
 from . import units as units_policy
 
@@ -30,7 +30,7 @@ def _off_plane(ent):
     )
 
 
-def import_dxf(path: Path, name: str, units: str = "N-mm-s-tonne") -> Project:
+def import_dxf(path: Path, name: str, units: str = "N-mm-s-tonne", join_tolerance: float = JOIN_TOLERANCE) -> Project:
     path = Path(path)
     if units != "N-mm-s-tonne":
         raise ValueError("This application uses N-mm-s-tonne project units.")
@@ -171,5 +171,6 @@ def import_dxf(path: Path, name: str, units: str = "N-mm-s-tonne") -> Project:
             unit,
             Source(kind="dxf", filename=path.name, digest=digest),
         ),
+        join_tolerance=join_tolerance,
     )
     return project

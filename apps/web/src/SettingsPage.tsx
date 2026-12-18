@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Compass,
   Cpu,
+  FileInput,
   FolderOpen,
   HardDrive,
   Info,
@@ -40,6 +41,7 @@ type Draft = {
   mesh2d: string
   mesh3d: string
   axial3d: string
+  joinTolerance: string
   checkOnLaunch: boolean
 }
 
@@ -52,6 +54,7 @@ function toDraft(s: Settings): Draft {
     mesh2d: text(s.defaults.mesh_size_2d),
     mesh3d: text(s.defaults.mesh_size_3d),
     axial3d: text(s.defaults.axial_size_3d),
+    joinTolerance: String(s.imports.join_tolerance),
     checkOnLaunch: s.updates.check_on_launch,
   }
 }
@@ -65,6 +68,13 @@ function sizeError(raw: string) {
   if (raw.trim() === '') return false
   const value = Number(raw)
   return !Number.isFinite(value) || value < 0.01 || value > 10000
+}
+
+/** Largest gap between drawing curve ends that an import closes (mm). */
+const JOIN_DEFAULT = 0.02
+function joinError(raw: string) {
+  const value = Number(raw)
+  return raw.trim() === '' || !Number.isFinite(value) || value < 0.000001 || value > 0.1
 }
 
 function optionalSize(raw: string) {
@@ -114,7 +124,7 @@ export default function SettingsPage({ notify, onGuide }: { notify: (s: string) 
   const saved = useMemo(() => (view ? toDraft(view.settings) : null), [view])
   const dirty = !!draft && !!saved && JSON.stringify(draft) !== JSON.stringify(saved)
   const invalid =
-    !!draft && (cpuError(draft.cpus) || sizeError(draft.mesh2d) || sizeError(draft.mesh3d) || sizeError(draft.axial3d))
+    !!draft && (cpuError(draft.cpus) || sizeError(draft.mesh2d) || sizeError(draft.mesh3d) || sizeError(draft.axial3d) || joinError(draft.joinTolerance))
 
   if (!view || !draft) {
     return (
@@ -166,6 +176,7 @@ export default function SettingsPage({ notify, onGuide }: { notify: (s: string) 
           axial_size_3d: optionalSize(draft.axial3d),
         },
         updates: { check_on_launch: draft.checkOnLaunch },
+        imports: { join_tolerance: Number(draft.joinTolerance) },
       }
       const result = await save(next)
       setDraft(toDraft(result.settings))
@@ -341,6 +352,36 @@ export default function SettingsPage({ notify, onGuide }: { notify: (s: string) 
               {sizeField('axial3d', 'settings.defaults.axial3d', BUILT_IN.axial3d)}
             </div>
             <p className="settings-muted">{t('settings.defaults.scope')}</p>
+          </section>
+
+          <section className="card settings-card" id="settings-import" aria-labelledby="settings-import-title">
+            <div className="settings-card-head">
+              <FileInput aria-hidden="true" />
+              <div>
+                <h2 id="settings-import-title">{t('settings.import.title')}</h2>
+                <p>{t('settings.import.lead')}</p>
+              </div>
+            </div>
+            <div className="settings-grid">
+              <div className="settings-field">
+                <label htmlFor="settings-join">{t('settings.import.join')}</label>
+                <div className="settings-unit">
+                  <input
+                    id="settings-join"
+                    inputMode="decimal"
+                    value={draft.joinTolerance}
+                    aria-invalid={joinError(draft.joinTolerance)}
+                    aria-describedby="settings-join-hint"
+                    onChange={(e) => set('joinTolerance', e.target.value)}
+                  />
+                  <span>mm</span>
+                </div>
+                <small id="settings-join-hint" className={joinError(draft.joinTolerance) ? 'error-text' : undefined}>
+                  {joinError(draft.joinTolerance) ? t('settings.import.joinInvalid') : t('settings.import.joinHint', { value: JOIN_DEFAULT })}
+                </small>
+              </div>
+            </div>
+            <p className="settings-muted">{t('settings.import.scope')}</p>
           </section>
 
           <AppearanceSection />

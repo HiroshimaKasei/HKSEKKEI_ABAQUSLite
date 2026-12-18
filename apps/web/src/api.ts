@@ -30,6 +30,7 @@ export interface Settings {
     axial_size_3d: number | null
   }
   updates: { check_on_launch: boolean }
+  imports: { join_tolerance: number }
 }
 export type SettingsView = Omit<components['schemas']['SettingsView'], 'settings'> & { settings: Settings }
 export type LauncherCheck = components['schemas']['LauncherCheck']

@@ -1291,6 +1291,8 @@ export const ja = {
   'run.noFieldFrames':
     '利用可能なフィールドフレームがありません。下の構造履歴は表示できますが、再生とフィールドプローブは無効です。',
   'run.partialInitialOnly': '初期状態のみ保存されています。',
+  'run.simulation.label': '解析の種類',
+  'run.simulation.compression': '2D 圧縮',
   'run.reachedMm': '{step} の {reached} / {planned} mm（{percent} %）で停止',
   'run.reachedShare': '{step} のステップ {percent} % で停止',
   'run.reachedPrescribed': '（ステップの計画ランプから算出）',

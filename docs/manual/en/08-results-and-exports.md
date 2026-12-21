@@ -5,6 +5,10 @@
 Open a result from the Dashboard run list, from **Open result…** (an `.aqresult` file), or from the
 workspace **Results** stage. A result is read-only evidence: nothing you do here changes the solver data.
 
+The coloured tag above the run name says which simulation it is: **2D compression**, **2D holding force**
+(with its steps **Insertion → Withdrawal**), **3D Welt**, **3D OTR** or **3D clip installation**. Each type
+has its own colour, and the same tag is shown while the run is in progress.
+
 ![Result screen (manufactured test data)](../images/en/c11-results.jpg)
 
 ## 8.1 The field view (left)

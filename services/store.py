@@ -876,9 +876,17 @@ def result_available(row):
     return row.get("solver") == "Succeeded" and row.get("extraction") == "Succeeded"
 
 
+def simulation_kind(formulation, analysis_mode):
+    """The simulation type a run belongs to, as Settings and the guides name it."""
+    if formulation in ("welt_followability", "otr_followability", "clip_followability", "extrusion_preview"):
+        return formulation
+    return "holding_force" if analysis_mode == "holding_force" else "compression"
+
+
 def public(row):
     result = dict(row)
     result["status"] = status(result)
+    result["simulation"] = simulation_kind(result.pop("formulation", None), result.pop("analysis_mode", None))
     result["manifest"] = json.loads(result["manifest"])
     if result.get("off_plane"):
         result["off_plane"] = json.loads(result["off_plane"])
@@ -942,6 +950,7 @@ def public(row):
 
 JOB_SELECT = """SELECT j.*,r.project,r.number,
  json_extract(r.setup,'$.dimension') AS dimension,json_extract(r.setup,'$.name') AS project_name,
+ json_extract(r.setup,'$.formulation') AS formulation,json_extract(r.setup,'$.analysis.mode') AS analysis_mode,
  r.setup AS revision_setup,
  CASE WHEN j.scenario='imported' AND json_valid(j.result_summary) THEN
    (SELECT origin.model_path FROM jobs origin

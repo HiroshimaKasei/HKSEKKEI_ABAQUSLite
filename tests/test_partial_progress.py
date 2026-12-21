@@ -158,5 +158,20 @@ def test_a_failed_run_whose_motion_finished_reports_its_last_step():
     assert stopped["field_mm"] == pytest.approx(5.0) and stopped["field_fraction"] == pytest.approx(0.5)
 
 
+@pytest.mark.parametrize("formulation, mode, kind", [
+    ("plane_stress", "compression", "compression"),
+    ("plane_stress", None, "compression"),
+    ("plane_stress", "holding_force", "holding_force"),
+    ("welt_followability", None, "welt_followability"),
+    ("otr_followability", None, "otr_followability"),
+    ("clip_followability", None, "clip_followability"),
+    ("extrusion_preview", None, "extrusion_preview"),
+])
+def test_each_run_names_its_simulation_type(formulation, mode, kind):
+    from services.store import simulation_kind
+
+    assert simulation_kind(formulation, mode) == kind
+
+
 def test_a_result_without_planned_steps_reports_nothing():
     assert reached({"frames": [{"local_time": 0.5}]}) == {"steps": [], "stopped": None, "complete": False}

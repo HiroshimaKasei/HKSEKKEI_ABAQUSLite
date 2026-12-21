@@ -427,6 +427,9 @@ class Job(BaseModel):
     group_name: str | None = None
     name: str
     dimension: str
+    # compression, holding_force, welt_followability, otr_followability,
+    # clip_followability or extrusion_preview
+    simulation: str = "compression"
     mode: str
     status: str
     solver: str

@@ -252,7 +252,10 @@ function ReachedNotice({ progress }: { progress: RunProgress }) {
   const { t } = useI18n()
   const stop = progress.stopped
   if (!stop) return null
-  const step = stop.step ?? '—'
+  // Holding steps have Japanese names elsewhere on this page; the others keep the Abaqus step name.
+  const named = (item: StepProgress) =>
+    item.id === 'insertion' ? t('holding.insertion') : item.id === 'withdrawal' ? t('holding.withdrawal') : (item.step ?? '—')
+  const step = named(stop)
   const percent = stop.fraction == null ? '—' : (stop.fraction * 100).toFixed(1)
   const mm = (value: number) => value.toFixed(2)
   const fieldBehind =
@@ -277,13 +280,39 @@ function ReachedNotice({ progress }: { progress: RunProgress }) {
           {progress.steps.map((item, i) => (
             <li key={(item.id ?? '') + i} data-state={item.state}>
               {item.state === 'complete'
-                ? t('run.stepComplete', { step: item.step ?? '—' })
+                ? t('run.stepComplete', { step: named(item) })
                 : item.state === 'not_started'
-                  ? t('run.stepNotStarted', { step: item.step ?? '—' })
-                  : t('run.stepStopped', { step: item.step ?? '—', percent })}
+                  ? t('run.stepNotStarted', { step: named(item) })
+                  : t('run.stepStopped', { step: named(item), percent })}
             </li>
           ))}
         </ol>
+      )}
+    </div>
+  )
+}
+
+/** The simulation type of a run, large and coloured so it is seen at once. */
+const SIMULATION_LABEL: Record<string, TranslationKey> = {
+  compression: 'run.simulation.compression',
+  holding_force: 'holding.name',
+  welt_followability: 'welt.name',
+  otr_followability: 'otr.name',
+  clip_followability: 'clip.name',
+  extrusion_preview: 'workspace.extrusionPreview',
+}
+
+function SimulationTag({ job }: { job: Job }) {
+  const { t } = useI18n()
+  const kind = job.simulation in SIMULATION_LABEL ? job.simulation : 'compression'
+  return (
+    <div className="simulation-tag" data-simulation={kind} data-testid="simulation-type">
+      <span className="simulation-tag-kind">{t('run.simulation.label')}</span>
+      <strong>{t(SIMULATION_LABEL[kind])}</strong>
+      {kind === 'holding_force' && (
+        <span className="simulation-tag-steps">
+          {t('holding.insertion')} → {t('holding.withdrawal')}
+        </span>
       )}
     </div>
   )
@@ -1856,6 +1885,7 @@ export function RunView({
       </div>
       <div className="page-heading">
         <div>
+          <SimulationTag job={job} />
           <h1>{job.name}</h1>
           <div className="subtitle">
             {job.project_name}

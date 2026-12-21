@@ -650,6 +650,10 @@ Select a measured frame, enable **Deformed geometry**, set the deformation scale
 
 - **Variable** is U (displacement). **Component** selects the magnitude or |U1| / |U2| / |U3|. Component
   contours use the absolute value; the probe field reports the signed value.
+- **Simulation type.** A coloured tag above the run name, on the results and the
+  diagnostics page, names the simulation: 2D compression, 2D holding force with
+  its steps Insertion → Withdrawal, 3D Welt, 3D OTR or 3D clip installation, each
+  in its own colour.
 - **Partial results after a failed or cancelled analysis.** When the solver
   ends unsuccessfully but left a readable ODB, the run keeps its **Failed** or
   **Cancelled** badge and exposes **Partial results** from the Dashboard and the

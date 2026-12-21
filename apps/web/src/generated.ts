@@ -3304,6 +3304,11 @@ export interface components {
             name: string;
             /** Dimension */
             dimension: string;
+            /**
+             * Simulation
+             * @default compression
+             */
+            simulation: string;
             /** Mode */
             mode: string;
             /** Status */

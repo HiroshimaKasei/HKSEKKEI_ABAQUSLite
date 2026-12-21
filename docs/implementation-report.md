@@ -1,5 +1,9 @@
 # Implementation report
 
+## Simulation type on the run page · 21 December 2026
+
+The results and diagnostics pages did not say which simulation a run was. Each run now carries `simulation` (`compression`, `holding_force`, `welt_followability`, `otr_followability`, `clip_followability`, `extrusion_preview`), derived in [store.py](../services/store.py) `simulation_kind` from the submitted revision's formulation and analysis mode. [RunView.tsx](../apps/web/src/RunView.tsx) shows it as a large tag in its own colour above the run name; holding force also shows its steps 挿入 → 引抜き, and the partial notice uses those step names. Tests: `test_each_run_names_its_simulation_type`, the run check in `test_partial_results.py`, and `partial-results.spec.ts`; checked on screen with a retained failed holding result.
+
 ## Where a failed run stopped · 18 December 2026
 
 A failed or cancelled run already published its saved frames as a partial result for every simulation type. What was missing was a plain statement of how far it got. [progress_reached.py](../services/progress_reached.py) reads the result index (planned steps, saved frames, history) and gives each planned step a state (finished, stopped, not started), the share of the step and, where the step has a stroke, the millimetres reached: from measured history when the result has it, otherwise from the step's linear ramp (labelled `prescribed`). Clip installation uses its largest clip travel; Welt and OTR report the share only. A run whose saved steps all finished stops at 0 % of the next step. It is computed when read, so results published earlier show it too.

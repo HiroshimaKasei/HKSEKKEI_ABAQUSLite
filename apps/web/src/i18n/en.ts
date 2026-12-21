@@ -1306,6 +1306,8 @@ export const en: Dictionary = {
   'run.noFieldFrames':
     'No supported field frame was measured. The structural history below is available; playback and field probes are disabled.',
   'run.partialInitialOnly': 'Only the initial state was saved.',
+  'run.simulation.label': 'Simulation',
+  'run.simulation.compression': '2D compression',
   'run.reachedMm': 'Stopped in {step} at {reached} of {planned} mm ({percent} %)',
   'run.reachedShare': 'Stopped in {step} at {percent} % of the step',
   'run.reachedPrescribed': "(from the step's planned ramp)",

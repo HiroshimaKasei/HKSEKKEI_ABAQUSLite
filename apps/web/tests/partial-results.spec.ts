@@ -374,6 +374,8 @@ test('a two-panel failure before Closing selects the body step curve', async ({
   await page.goto('/#results/' + job.id)
   await expect(page.getByTestId('partial-notice')).toBeVisible()
   await expect(page.getByTestId('partial-step')).toContainText('Body seating')
+  // The simulation type is the first thing in the heading.
+  await expect(page.getByTestId('simulation-type')).toContainText('2D compression')
   // Where the run stopped, and which planned steps never ran.
   await expect(page.getByTestId('partial-stopped-at')).toHaveText('Stopped in Body seating at 60.0 % of the step')
   const planned = page.getByTestId('partial-steps').locator('li')

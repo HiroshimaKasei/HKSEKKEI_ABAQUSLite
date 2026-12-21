@@ -156,6 +156,8 @@ def test_two_panel_failure_before_closing_and_at_closing(monkeypatch, tmp_path):
         assert summary["last_total_s"] is not None
         # The results page says where the run stopped and that Closing never ran.
         progress = api.get("/api/jobs/" + body_only["id"] + "/display-metadata").json()["progress"]
+        # The run says which simulation it belongs to.
+        assert api.get("/api/jobs/" + body_only["id"]).json()["simulation"] == "compression"
         # Body seating was saved to its end; the run stopped as Closing began.
         assert progress["stopped"]["step"] == "Closing" and progress["stopped"]["fraction"] == 0
         assert [s["state"] for s in progress["steps"]] == ["complete", "stopped"]

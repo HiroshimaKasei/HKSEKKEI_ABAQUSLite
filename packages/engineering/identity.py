@@ -118,6 +118,9 @@ def mesh_inputs(project: Project):
         sweep = project.extrusion.model_dump(exclude_none=True)
         if project.extrusion.axial_size is not None:
             del sweep["subdivisions"]
+        # Left out for the default, so meshes stored before this field stay valid.
+        if sweep["bend_direction"] == "right":
+            del sweep["bend_direction"]
         if "clip" in sweep:
             # Contact, clip material and step controls change the deck only.
             for key in (

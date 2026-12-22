@@ -59,6 +59,16 @@ export interface ResultFrame {
   time: number
   displacements: Record<string, number[][]>
 }
+/** Two directions from one corner and the angle between them, in model space. */
+export interface AngleMark {
+  corner: number[]
+  /** Start and end of the direction the angle is measured from. */
+  straight: number[][]
+  turned: number[][]
+  arc: number[][]
+  label: number[]
+  text: string
+}
 export interface ViewResults {
   guide?: number[][]
   instances: ResultInstance[]
@@ -212,6 +222,8 @@ export interface ViewportProps {  dimension: '2D' | '3D'
   onGeometryBox?: (ids: string[], multi: boolean) => void
   /** Proposed partition line in model XY, drawn as an overlay only. */
   guide?: number[][] | null
+  /** An angle drawn at true size over the 3D view. Never a pick target. */
+  angleMark?: AngleMark | null
   /**
    * Interactive section cut. The boundary is the selected face's eligible
    * exterior polyline in model XY; points are always snapped onto it before

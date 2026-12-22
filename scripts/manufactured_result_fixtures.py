@@ -7,14 +7,21 @@ evidence. No solver, license or ODB is used. They exercise display behaviour
 
 import argparse
 import json
+import math
 from pathlib import Path
 import sys
+import tempfile
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from packages.engineering import portable, synthetic
+from integrations.abaqus.extract_odb import extract
+from integrations.abaqus.welt import metadata
+from packages.engineering import generate_mesh, portable, synthetic
+from packages.engineering.model import BEND_SIDES, Extrusion, Project
+from packages.engineering.welt import position
 
 NOTICE = "MANUFACTURED TEST EVIDENCE - not an Abaqus analysis."
 
@@ -575,8 +582,67 @@ def write_partial_body(folder: Path):
     return _publish(folder, "partial-body", index, {"frame-00000.json": frame})
 
 
-def _publish(folder: Path, stem: str, index: dict, frames: dict[str, dict]):
-    setup = synthetic().model_dump(mode="json")
+def bend_project(direction: str):
+    """A short seal without a panel that turns by 60 degrees to one side."""
+    project = synthetic()
+    project.components = [c for c in project.components if c.role == "seal"]
+    project.edges = [e for e in project.edges if e.component == project.components[0].id]
+    project.dimension, project.formulation = "3D", "welt_followability"
+    project.extrusion = Extrusion(
+        length=60, radius=30, tangent_angle=30, bend_direction=direction, axial_size=4
+    )
+    return Project.model_validate(project.model_dump())
+
+
+def bent_odb(project, mesh, squash=0.1, times=(0.0, 0.5, 1.0)):
+    """The solver file of a bend that turns every section with its base.
+
+    The sections only lose the share ``squash`` of their height, evenly over the
+    step, so the correct change in peak height is known everywhere.
+    """
+    spec = project.extrusion
+    axis, side = BEND_SIDES[spec.bend_direction]
+    arc = math.radians(90 - spec.tangent_angle) * spec.radius
+    nodes = [SimpleNamespace(label=n["id"], coordinates=tuple(n["xyz"])) for n in mesh["nodes"]]
+    elements = [SimpleNamespace(label=e["id"], type=e["type"], connectivity=tuple(e["nodes"])) for e in mesh["elements"]]
+    instance = SimpleNamespace(name="WS-1", nodes=nodes, elements=elements)
+    frames = []
+    for number, time in enumerate(times):
+        values = []
+        for node in nodes:
+            x, y, z = node.coordinates
+            base = position(spec, -z, time)
+            turn = time * min(-z, arc) / spec.radius
+            y *= 1 - squash * time
+            # The section stays at right angles to the guide: its side toward the
+            # inside of the bend turns back along the guide.
+            local = [x, y][axis] * side
+            moved = [x, y, base[2] + local * math.sin(turn)]
+            moved[axis] = base[axis] + side * local * math.cos(turn)
+            values.append(SimpleNamespace(
+                instance=instance, position="NODAL", nodeLabel=node.label, precision="SINGLE_PRECISION",
+                data=tuple(a - b for a, b in zip(moved, node.coordinates)), elementLabel=None, localCoordSystem=None))
+        field = SimpleNamespace(componentLabels=("U1", "U2", "U3"), type="VECTOR", values=values)
+        frames.append(SimpleNamespace(frameValue=time, incrementNumber=number, frameId=number, fieldOutputs={"U": field}))
+    step = SimpleNamespace(name="Followability", totalTime=0.0, frames=frames, historyRegions={})
+    return SimpleNamespace(rootAssembly=SimpleNamespace(instances={"WS-1": instance}), steps={"Followability": step})
+
+
+def write_bend(folder: Path, direction: str):
+    """A Welt result bent to one side, read by the extractor from a made-up solver file."""
+    project = bend_project(direction)
+    mesh = generate_mesh(project)
+    record = {**metadata(project, mesh), "requested": ["U"], "solver_outcome": "Succeeded"}
+    with tempfile.TemporaryDirectory() as directory:
+        extract(bent_odb(project, mesh), record, directory)
+        index = json.loads((Path(directory) / "results.json").read_text(encoding="utf-8"))
+        frames = {f["file"]: json.loads((Path(directory) / f["file"]).read_text(encoding="utf-8")) for f in index["frames"]}
+    index.update(notice=NOTICE, manufactured=True)
+    return _publish(folder, "bend-" + direction, index, frames, project)
+
+
+def _publish(folder: Path, stem: str, index: dict, frames: dict[str, dict], project=None):
+    setup = (project or synthetic()).model_dump(mode="json")
     provenance = {
         "job": {
             "id": "manufactured-" + stem,
@@ -614,9 +680,13 @@ def _publish(folder: Path, stem: str, index: dict, frames: dict[str, dict]):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--folder", required=True)
+    parser.add_argument("--bend", choices=list(BEND_SIDES), help="Only a Welt result bent to this side")
     args = parser.parse_args()
     folder = Path(args.folder)
     folder.mkdir(parents=True, exist_ok=True)
+    if args.bend:
+        print(write_bend(folder, args.bend))
+        return
     for writer in (write_arrows, write_gaps, write_permuted, write_history_only, write_partial, write_partial_body):
         print(writer(folder))
 

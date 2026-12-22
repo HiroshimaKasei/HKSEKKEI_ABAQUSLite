@@ -168,7 +168,7 @@ class Tools(unittest.TestCase):
             data = {"history_csv", "input_deck", "section_dwg", "parts_zip", "otr_mesh_dxf", "linear_elastic", "neo_hookean",
                     "hyperfoam_test", "test_data", "moving_panel", "vehicle_body", "holding_force", "insertion_force", "welt_followability",
                     "otr_followability", "clip_followability", "step_cad", "step_mesh", "first_contact_fraction", "quality_low", "ask_the_user",
-                    "straight_ahead", "part_gaps", "sign_in", "no_git", "local_changes", "door_stroke", "mesh_size", "model_name", "seal_length", "bend_radius", "end_angle"}
+                    "straight_ahead", "part_gaps", "sign_in", "no_git", "local_changes", "door_stroke", "mesh_size", "model_name", "seal_length", "bend_direction", "bend_radius", "end_angle"}
             self.assertEqual(set(), words - tools.keys() - parameters - data)
 
         self.session(steps)
@@ -388,6 +388,9 @@ class Tools(unittest.TestCase):
                 if kind == "otr_followability":
                     base = [e["id"] for e in await call("seal_edges", revision_id=row["revision"]) if e["start"][1] == e["end"][1] == 0]
                     row = await call("select_mounting_edges", revision_id=row["revision"], edges=base)
+                else:
+                    row = await call("change_settings", revision_id=row["revision"], changes={"bend_direction": "up", "end_angle": 60})
+                    self.assertEqual("up", (await call("inspect_model", revision_id=row["revision"]))["settings"]["bend_direction"]["value"])
                 ready = await call("prepare_analysis", revision_id=row["revision"], model_path=str(self.work / (kind + ".aqmodel")))
                 self.assertTrue(ready["ready"], ready)
                 self.assertGreater(ready["fixed_nodes"], 0)

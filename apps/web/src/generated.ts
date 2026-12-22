@@ -2949,6 +2949,12 @@ export interface components {
              */
             tangent_angle: number;
             /**
+             * Bend Direction
+             * @default right
+             * @enum {string}
+             */
+            bend_direction: "right" | "left" | "up" | "down";
+            /**
              * Subdivisions
              * @default 4
              */
@@ -2975,6 +2981,12 @@ export interface components {
              * @default 37.4
              */
             tangent_angle: number;
+            /**
+             * Bend Direction
+             * @default right
+             * @enum {string}
+             */
+            bend_direction: "right" | "left" | "up" | "down";
             /**
              * Subdivisions
              * @default 4

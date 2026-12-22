@@ -15,7 +15,7 @@ Updated 22 December 2026 for updates that were found but not installed, the inse
 | 2D compression | Single/multiple seals, shared panel motions, Closing or Body seating then Closing; plane-stress implicit dynamics | [deck.py](integrations/abaqus/deck.py), [multiple.py](integrations/abaqus/multiple.py) |
 | 2D insertion force | One Insertion step, `analysis.mode = "insertion_force"`; fixture held for the whole run, 0–2 fixed walls; shares geometry, mesh identity and deck code with holding force | [holding geometry](packages/engineering/holding.py), [holding deck](integrations/abaqus/holding.py) |
 | 2D holding force | Insertion then Withdrawal, two fixed retaining walls, insertion-only fixture, free/guided transverse panel motion | [holding geometry](packages/engineering/holding.py), [holding deck](integrations/abaqus/holding.py) |
-| 3D Welt followability | Partitioned solid sweep, prescribed base guide, nonlinear static step | [Welt geometry](packages/engineering/welt.py), [Welt deck](integrations/abaqus/welt.py) |
+| 3D Welt followability | Partitioned solid sweep, prescribed base guide bent right, left, up or down, nonlinear static step | [Welt geometry](packages/engineering/welt.py), [Welt deck](integrations/abaqus/welt.py) |
 | 3D OTR followability | Bonded footprint, fixed floor, wall seating then followability, free overhang | [OTR geometry](packages/engineering/otr.py), [OTR deck](integrations/abaqus/otr.py) |
 | 3D clip followability | Straight extrusion, steel clip plates tied to a clip face, rigid STL/STEP panel, one implicit dynamic step driving each clip to its hole | [clip geometry](packages/engineering/clip.py), [clip deck](integrations/abaqus/clip.py), [panel store](services/panels.py), [setup UI](apps/web/src/features/clip/ClipSetup.tsx) |
 
@@ -43,6 +43,17 @@ If the task is meshing development, start with the outstanding candidate control
 
 - **A client always updates with its old updater.** Never add a tracked file at a path that older versions ignored or created: the old updater refuses it. That is why the practice drawings are in `examples/practice`.
 - **Open.** The reported PC itself was not seen. If it still does not update, its `.local\update.json` and newest `.local\logs\server-*.log` give the reason.
+
+## Bend direction for 3D Welt followability (22 December 2026)
+
+- **Request.** "INR bending test" with a choice of direction: read as the inner W/S, i.e. 3D Welt. OTR still bends one way. Ask before adding the choice there; its wall and floor belong to one side.
+- **Model.** `extrusion.bend_direction`; α from the chosen side (0–90°), θ = 90° − α. `right` with α above 90° is an older model bent to −X: do not migrate it, `readBend` in [weltBend.ts](apps/web/src/weltBend.ts) and `position` in [welt.py](packages/engineering/welt.py) read it. Up and down drive the whole base width, sideways only the guide line. Details: [implementation report](docs/implementation-report.md).
+- **Not run in Abaqus.** Only `syntaxcheck` passed for up, down and left. Each licensed run needs a new authorization.
+- **Next slice.** With authorization: left against right (mirror check), then up and down, on one symmetric section. Watch the top of the seal in a tight bend up, where it is compressed.
+- **Outstanding.** The internal Word/PDF pair still describes only the bend from +X, which is the default. Update both together on a PC with Word.
+- **Made-up results.** `scripts/manufactured_result_fixtures.py --folder <dir> --bend up` writes a bent result with a known height change.
+
+Evidence: full Python suite in five parallel parts 858 passed / 33 skipped; translation parity (1,927 keys), encoding, typecheck and build passed; full browser suite in six parallel parts 268 passed / 34 skipped / 3 failed (playback cadence, a dropped test connection, undo of a partition guide). The three pass when repeated without the parallel load, 10 of 10 runs.
 
 ## Insertion force, setup layout and manual in the application (22 December 2026)
 

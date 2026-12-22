@@ -55,21 +55,41 @@ Click the section and set **Engineering role** to **Weatherstrip seal**. Leave o
 Click each region and choose its card under **Assign from the material library**. Cavities stay empty. Each
 material runs along the whole length.
 
-<a id="mesh"></a>
-### Step 4: Set the guide and generate the mesh (Mesh)
-
-**Guide shape**
+<a id="mesh-path"></a>
+### Step 4a: Bend direction and guide (Mesh → Guide shape)
 
 | Field | Meaning and how to choose it | Default and limits |
 |---|---|---|
-| **Segment length (mm)** | Length of the seal in the model. It must be longer than the arc: radius × turn angle | 100 mm |
+| **Bend direction** | The side to which the free end bends: **Left (−X)**, **Right (+X)**, **Up (+Y)** or **Down (−Y)** | Right |
+| **Segment length (mm)** | Length of the seal in the model. It must be longer than the arc: radius × bend angle | 100 mm |
 | **Bend radius** | Radius of the guide at the base of the seal | 50 mm |
-| **Final tangent angle from +X** | Direction of the straight part after the bend, from +X toward −Z. **90°** = no bend. Below 90° the seal bends toward +X, above 90° toward −X | 40° (0–180) |
+| **Final tangent angle from …** | α, the direction of the straight part after the bend, measured from the chosen side toward −Z. **90°** = no bend | 40° (0–90) |
 
-The seal turns by 90° minus the angle. At 40° it turns by 50°. With a radius of 50 mm the arc is
+The bend angle is **θ = 90° − α**. At 40° the seal turns by 50°. With a radius of 50 mm the arc is
 50 × 0.873 = 43.6 mm long, so a 100 mm segment has 56 mm of straight seal after it.
 
-**Section mesh**
+| Direction | What the base does | Section on the inside of the bend |
+|---|---|---|
+| Left, Right | It stays flat in the plane Y = 0. The line through the origin follows the guide; the rest of the base can slide in that plane | The −X or +X side |
+| Up | Its whole width follows a floor that curves up | The top of the seal, which is compressed |
+| Down | Its whole width follows a floor that curves down | The base; the top is stretched |
+
+The figure shows the bend at true proportions: from above for left and right, from the side for up and down.
+θ is also drawn in the 3D view, between the straight seal and the end of the guide.
+
+1. Click the bend direction, then type the radius and the angle. The figure and the blue path follow at once.
+2. For **Up**, use a radius clearly larger than the height of the seal. The top has only the radius minus the
+   height to bend around.
+
+![Bend to the right, seen from above](../images/en/w02-path-settings.jpg)
+
+![Bend up, seen from the side](../images/en/w04-bend-up.jpg)
+
+> Models made before the direction could be chosen keep their bend. An angle above 90° then meant a bend
+> to −X; it opens as **Left** with the matching angle (140° becomes 40°).
+
+<a id="mesh-mesh"></a>
+### Step 4b: Generate the mesh (Mesh → Mesh)
 
 | Field | Meaning and how to choose it | Default and limits |
 |---|---|---|
@@ -78,11 +98,10 @@ The seal turns by 90° minus the angle. At 40° it turns by 50°. With a radius 
 | **Lengthwise mesh size** | Element length along the seal. In the bend, use no more than 3 times the profile size | 1 mm |
 | **Local edge** and **Edge size (mm)** | A smaller size on one edge. Switch the viewport to **2D** to click the edge | Profile size |
 
-1. Type the guide values. The blue path in the viewport follows at once.
-2. Set the mesh sizes and click **Generate mesh**.
-3. Turn the model in **3D** and look at the bend and at thin walls.
+1. Set the mesh sizes and click **Generate mesh**.
+2. Turn the model in **3D** and look at the thin walls. The mesh is straight; the bend is made by the analysis.
 
-![Path and mesh settings](../images/en/w02-path-settings.jpg)
+![Mesh settings](../images/en/w05-mesh-settings.jpg)
 
 ![Swept 3D mesh](../images/en/w03-mesh-3d.jpg)
 
@@ -102,7 +121,7 @@ While Abaqus runs, open the run page and click **Refresh result now** to see the
 ## 5.3 Check before you run
 
 - [ ] The base line of the section is at Y = 0 and is straight.
-- [ ] The guide in the viewport bends to the correct side.
+- [ ] The guide in the viewport bends to the correct side, and θ is the angle you want.
 - [ ] The segment is longer than the arc, with some straight seal after it.
 - [ ] Every region has a material, and the cavities are empty.
 - [ ] The mesh is fine enough in the bend.
@@ -112,7 +131,9 @@ While Abaqus runs, open the run page and click **Refresh result now** to see the
 
 - **Peak height change (mm)**: for every position along the length, the highest point of the
   deformed section minus its original highest point. A crest that drops from 20 mm to 18 mm shows −2 mm, even
-  if another point is now the highest.
+  if another point is now the highest. For a bend up or down the height is measured at right angles to the
+  bent base, so the bend itself does not count as a change.
+- The page repeats the direction, θ, the radius and the angle, and draws θ on the deformed seal.
 - **von Mises** stress in MPa on the deformed solid.
 
 | What you see | What it means |
@@ -138,12 +159,14 @@ Report the value with the radius, the angle, the segment length and the mesh siz
 | *Use one connected seal profile for Welt followability* | Delete or disable the other parts, or connect the section in CAD |
 | *Check the profile origin and path dimensions* | Move the drawing so that the straight base is at Y = 0 |
 | *This bend needs at least … mm of extrusion* | Increase the segment length, or use a smaller turn |
-| The seal bends to the wrong side | Use an angle on the other side of 90° |
+| The seal bends to the wrong side | Choose another **Bend direction** under **Mesh → Guide shape**. The drawing does not need to be turned |
 | The run stops in the bend | Open the partial result. Refine the lengthwise mesh in small steps, or check the material in compression |
 
 ## 5.6 Limits of this model
 
 - The base follows the guide exactly. The model does not show whether the seal lifts off the flange.
-- The guide is flat, in the XZ plane, with one bend.
+- The guide has one bend, in one plane: XZ for left and right, YZ for up and down. A corner that turns both ways
+  needs two models.
+- In a bend up or down the base cannot lift or tilt across its width.
 - The metal carrier is solid. Slots or a lanced carrier are not modelled.
 - The motion is prescribed. Judge the shape and the height, not a force.

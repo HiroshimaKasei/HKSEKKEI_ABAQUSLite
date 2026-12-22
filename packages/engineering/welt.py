@@ -1,7 +1,14 @@
-"""Arc-length parameterized Welt installation in the assembly XZ plane."""
+"""Arc-length parameterized Welt installation: sideways in XZ, up or down in YZ."""
 
 import math
 from collections import Counter, defaultdict
+
+from .model import BEND_SIDES
+
+
+def vertical(spec):
+    """The base leaves the Y=0 plane instead of turning within it."""
+    return BEND_SIDES[spec.bend_direction][0] == 1
 
 
 def stations(spec):
@@ -35,6 +42,7 @@ def stations(spec):
 
 def position(spec, s, fraction=1.0):
     """Material station s during progressive bending at constant developed length."""
+    axis, side = BEND_SIDES[spec.bend_direction]
     turn = math.radians(90 - spec.tangent_angle)
     if abs(turn * fraction) < 1e-12:
         return (0.0, 0.0, -s)
@@ -42,11 +50,10 @@ def position(spec, s, fraction=1.0):
     k = fraction * turn / arc
     phi = k * min(s, arc)
     tail = max(0.0, s - arc)
-    return (
-        2 * math.sin(phi / 2) ** 2 / k + tail * math.sin(phi),
-        0.0,
-        -math.sin(phi) / k - tail * math.cos(phi),
-    )
+    point = [0.0, 0.0, -math.sin(phi) / k - tail * math.cos(phi)]
+    # ``or 0.0`` keeps a negative zero out of the stored target.
+    point[axis] = side * (2 * math.sin(phi / 2) ** 2 / k + tail * math.sin(phi)) or 0.0
+    return tuple(point)
 
 
 def base_edges(project):

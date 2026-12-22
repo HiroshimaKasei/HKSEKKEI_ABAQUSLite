@@ -8,6 +8,7 @@ import vtkPolyData from '@kitware/vtk.js/Common/DataModel/PolyData'
 import vtkDataArray from '@kitware/vtk.js/Common/Core/DataArray'
 import {
   colorAt,
+  type AngleMark,
   type Picked,
   type PressureArrows,
   type Scene,
@@ -197,6 +198,7 @@ export class ViewportRenderer {
   private fixture: Set<string> = new Set()
   private box: { x0: number; y0: number; x1: number; y1: number } | null = null
   private guide: number[][] = []
+  private angleMark: AngleMark | null = null
   private cut: ViewportCut | null = null
   private pressure: PressureArrows | null = null
   private diagnostics: ViewportDiagnostics | null = null
@@ -504,6 +506,11 @@ export class ViewportRenderer {
     this.guide = points
     this.drawOverlay()
   }
+  setAngleMark(mark: AngleMark | null) {
+    this.angleMark = mark
+    this.host.dataset.angleMark = mark?.text ?? ''
+    this.drawOverlay()
+  }
   /** Interactive section-cut state drawn on the 2D overlay, never in the model. */
   setCut(cut: ViewportCut | null) {
     this.cut = cut
@@ -595,6 +602,7 @@ export class ViewportRenderer {
     this.drawFixture(ctx)
     this.drawBox(ctx)
     this.drawGuide(ctx)
+    this.drawAngleMark(ctx)
     this.drawCut(ctx)
     this.drawPressure(ctx)
     this.drawDiagnostics(ctx)
@@ -671,6 +679,62 @@ export class ViewportRenderer {
       ctx.strokeStyle = '#ffffff'
       ctx.stroke()
     }
+    ctx.restore()
+  }
+  private drawAngleMark(ctx: CanvasRenderingContext2D) {
+    const mark = this.angleMark
+    if (!mark || this.dimension !== '3D' || !this.axes.length) return
+    const project = (point: number[]) => {
+      const at: [number, number] = [this.originPoint[0], this.originPoint[1]]
+      for (let axis = 0; axis < 3; axis++)
+        for (let k = 0; k < 2; k++) at[k] += this.axes[axis][k] * point[axis]
+      return at
+    }
+    const stroke = (points: number[][], color: string, width: number, dash: number[] = []) => {
+      const line = points.map(project)
+      const trace = () => {
+        ctx.beginPath()
+        line.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])))
+        ctx.stroke()
+      }
+      // A white edge keeps the line readable over the rubber and over a contour.
+      ctx.setLineDash([])
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineWidth = width + 2.6
+      trace()
+      ctx.setLineDash(dash)
+      ctx.strokeStyle = color
+      ctx.lineWidth = width
+      trace()
+    }
+    ctx.save()
+    ctx.lineJoin = 'round'
+    stroke(mark.straight, '#5b6b75', 1.6, [6, 4])
+    stroke(mark.turned, '#235ad7', 1.6, [6, 4])
+    stroke(mark.arc, '#c64952', 2.4)
+    const [cx, cy] = project(mark.corner)
+    const [x, y] = project(mark.label)
+    const away = Math.hypot(x - cx, y - cy)
+    ctx.font = '700 14px system-ui, sans-serif'
+    const width = ctx.measureText(mark.text).width + 12
+    // Outside the arc, on the line that halves the angle. A view along the
+    // plane of the bend has no such line; the label then stands above.
+    const [ux, uy] = away > 4 ? [(x - cx) / away, (y - cy) / away] : [0, -1]
+    const gap = 6 + Math.abs(ux) * width / 2 + Math.abs(uy) * 11
+    const lx = Math.min(this.width - width / 2 - 4, Math.max(width / 2 + 4, x + ux * gap))
+    const ly = Math.min(this.height - 15, Math.max(15, y + uy * gap))
+    ctx.setLineDash([])
+    ctx.fillStyle = '#ffffff'
+    ctx.strokeStyle = '#c64952'
+    ctx.lineWidth = 1.2
+    ctx.beginPath()
+    ctx.roundRect(lx - width / 2, ly - 11, width, 22, 5)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#b3202d'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(mark.text, lx, ly + 0.5)
     ctx.restore()
   }
   private drawCut(ctx: CanvasRenderingContext2D) {

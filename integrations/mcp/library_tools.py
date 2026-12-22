@@ -308,9 +308,9 @@ GUIDES = {
                   "select_mounting_edges: these nodes are fixed during insertion only.", *COMMON_END]},
     "welt_followability": {
         "answers": "Does a welt seal follow a curved flange without collapsing?",
-        "ask_the_user": ["section drawing with its base at the origin", "material of each region", "bend radius, end angle, seal length"],
+        "ask_the_user": ["section drawing with its base at the origin", "material of each region", "bend direction (right, left, up, down), bend radius, end angle, seal length"],
         "steps": ["import_drawing with simulation=welt_followability.", "assign_roles: the one part is the seal. assign_material_by_name.",
-                  "change_settings: seal_length, bend_radius, end_angle, mesh sizes.", *COMMON_END]},
+                  "change_settings: seal_length, bend_direction, bend_radius, end_angle, mesh sizes.", *COMMON_END]},
     "otr_followability": {
         "answers": "Does a bonded seal stay seated on the floor and wall around a curve?",
         "ask_the_user": ["section drawing", "material of each region", "bonded edges", "floor and wall dimensions, radius, end angle"],

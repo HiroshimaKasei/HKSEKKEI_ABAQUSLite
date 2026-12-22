@@ -21,7 +21,7 @@ TARGETS = {
     "03-compression": STEPS_2D,
     "14-insertion-force": STEPS_2D,
     "04-holding-force": STEPS_2D,
-    "05-welt-followability": STEPS_3D | {"mesh"},
+    "05-welt-followability": STEPS_3D | {"mesh-path", "mesh-mesh"},
     "06-otr-followability": STEPS_3D | {"mesh-path", "mesh-wall", "mesh-seat", "mesh-bond", "mesh-mesh"},
     "11-clip-followability": STEPS_3D | {"mesh-panel", "mesh-seal", "mesh-clips", "mesh-step", "mesh-mesh"},
 }

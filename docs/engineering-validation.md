@@ -6,6 +6,12 @@ Documentation review: 11 December 2026, source baseline 193b653. This refresh ad
 
 The latest multipartition entries establish workflow/mesh/deck preparation, including shared nodes; they do not establish a solved three-material NONAME_3 model. The supplied holding recovery establishes completion and extraction for one unchanged-mesh time-resolution correction. Earlier 2024 and later 2026 cases are separate installed-runtime evidence, not a blanket certification of every solver version or formulation. Consult the [current handoff](../agent.md) for outstanding work and the [documentation index](README.md) for operating guides.
 
+## Welt bend up, down and left: input syntax only · 22 December 2026
+
+A made-up hollow seal section, 60 mm long, radius 30 mm, tangent angle 40° (θ = 50°): 5,250 nodes and 3,808 elements for each direction. `abaqus syntaxcheck` of Abaqus 2026 read the three input files (up, down, left) without an error. The two warnings are the same for all three: 68 distorted elements in the coarse mesh, and output at exact times. The solver was not started, and right after the check this PC held no license.
+
+**Solver execution, extraction, sensitivity and physical correlation: none.** Convergence, contact and the height change of a bend up or down are therefore open. The earlier licensed Welt runs that state an angle used α = 37.4°, a bend to +X. A first run should compare left with right, which must mirror each other for a section that is symmetric about X = 0, and then solve up and down with the same section.
+
 ## Peak insertion force with the force stored at every increment · 22 December 2026
 
 The model of the run below without any change to geometry, mesh, fixture, material, friction or motion. Its input file differs in one line: the force history is stored every 0.001 s instead of every 0.02 s, which is the largest increment the step already allowed. Run `ed6232e1-7e21-482c-b1e9-c97ba7d20a88`, mesh `49fe5076-88f6-4951-a764-1eb98e82c2d0`, 1 CPU, isolated data folder. SHA-256 begins `e276ee1675309067` (INP) and `d2be97e74e12bf79` (ODB); the files are in `.local/evidence/insertion-20261222-ed6232e1` on this workstation. The user authorized this one run.

@@ -2,7 +2,7 @@
 
 import json
 
-from packages.engineering.welt import position
+from packages.engineering.welt import position, vertical
 from .deck import material_cards, set_lines
 
 
@@ -74,6 +74,15 @@ def write_inp(project, mesh, fixture):
     lines.extend(set_lines("*Nset, nset=XY_SYMM, instance=WS-1", w["section_nodes"]))
     for i, node in enumerate(w["guide"]):
         lines.extend([f"*Nset, nset=GUIDE_{i}, instance=WS-1", str(node)])
+    # Sideways the base slides within its plane, so only the guide line is driven.
+    # Up or down every base node of a station lies on the same curved floor line.
+    lifted = vertical(project.extrusion)
+    if lifted:
+        rows = {}
+        for node in w["base"]:
+            rows.setdefault((node - 1) // w["stride"], []).append(node)
+        for i in range(len(w["stations"])):
+            lines.extend(set_lines(f"*Nset, nset=BASE_{i}, instance=WS-1", rows[i]))
     lines.append("*End Assembly")
     for mat_id in sorted({f.material for f in project.material_regions}):
         lines.extend(material_cards(*materials[mat_id], require_density=False))
@@ -82,25 +91,28 @@ def write_inp(project, mesh, fixture):
     boundaries = []
     for i, s in enumerate(w["stations"]):
         samples = [position(project.extrusion, s, t / 40) for t in range(41)]
-        for axis, initial in ((1, 0.0), (3, -s)):
+        for axis, initial in ((1, 0.0), (2, 0.0), (3, -s)):
             if i == 0 and axis == 3:
                 continue  # ZSYMM already owns U3 on the origin section.
+            if axis == 2 and not lifted:
+                continue  # The whole base is held in Y.
+            driven = f"BASE_{i}" if lifted and axis != 1 else f"GUIDE_{i}"
             values = [point[axis - 1] - initial for point in samples]
             if max(abs(v) for v in values) < 1e-12:
-                boundaries.extend(["*Boundary", f"GUIDE_{i}, {axis}, {axis}, 0."])
+                boundaries.extend(["*Boundary", f"{driven}, {axis}, {axis}, 0."])
                 continue
             amp = f"A_{i}_{axis}"
             lines.append(f"*Amplitude, name={amp}")
             lines.extend(f"{t / 40:.6g}, {v:.12g}" for t, v in enumerate(values))
             boundaries.extend(
-                [f"*Boundary, amplitude={amp}", f"GUIDE_{i}, {axis}, {axis}, 1."]
+                [f"*Boundary, amplitude={amp}", f"{driven}, {axis}, {axis}, 1."]
             )
     lines.extend(
         [
             "*Contact",
             "*Contact Inclusions, all exterior",
             "*Boundary",
-            "BASE, 2, 2",
+            *([] if lifted else ["BASE, 2, 2"]),
             "XY_SYMM, ZSYMM",
             "*Step, name=Followability, nlgeom=YES, inc=1000",
             "*Static",

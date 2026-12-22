@@ -2,6 +2,13 @@ import type { Revision } from '../src/api'
 import { registerTestMaterials } from './libraryFixture'
 import { currentSetupId, saveRevision } from './save'
 import { expect, test } from './fixtures'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { openSetupTab } from './setup-panel'
+
+const root = resolve('../..')
 
 test('new Welt model keeps its simulation type and exposes its path inputs', async ({ page }) => {
   await page.goto('/')
@@ -25,11 +32,11 @@ test('new Welt model keeps its simulation type and exposes its path inputs', asy
   await expect(diagram).toBeVisible()
   const initialTip = (await guide.getAttribute('data-tip'))!.split(',').map(Number)
   expect(initialTip[0]).toBeCloseTo(61.040069, 5)
+  await expect(guide).toHaveAttribute('data-direction', 'right')
   await change(angle, '90')
   await expect(guide).toHaveAttribute('data-tip', '0,100')
   await expect(diagram).toContainText('Straight guide')
-  await change(angle, '140')
-  expect(Number((await guide.getAttribute('data-tip'))!.split(',')[0])).toBeCloseTo(-initialTip[0], 5)
+  await change(angle, '40')
   await change(radius, '150')
   await expect(page.getByText(/This bend needs at least/)).toBeVisible()
   await expect(diagram).toHaveCount(0)
@@ -74,6 +81,7 @@ test('Welt partitions and assigns on XY before sweeping with separate mesh sizes
     await saveRevision(page)
   }
   await stage('mesh')
+  await openSetupTab(page, 'mesh')
   await page.getByRole('button', { name: '2D', exact: true }).click()
   await expect(viewport).toHaveAttribute('data-dimension', '2D')
   const axialControl = page.getByRole('combobox', { name: 'Lengthwise mesh control' })
@@ -99,3 +107,66 @@ test('Welt partitions and assigns on XY before sweeping with separate mesh sizes
   await expect(viewport).toHaveAttribute('data-dimension', '3D')
   await expect(page.getByTestId('mesh-status')).toContainText('Mesh ready', { timeout: 60000 })
 })
+
+test('the bend direction is chosen, drawn and saved, and an older angle keeps its side', async ({ page, request }) => {
+  const made: Revision = await (
+    await request.post('/api/projects', { data: { name: 'Bend sides', simulation: 'welt_followability' } })
+  ).json()
+  // Before the direction existed, an angle above 90 degrees meant a bend to -X.
+  made.setup.extrusion.tangent_angle = 140
+  const old = await request.put('/api/projects/' + made.project, { data: { base: made.id, setup: made.setup } })
+  expect(old.ok(), await old.text()).toBeTruthy()
+  await page.goto('/#workspace/' + made.project)
+  await page.locator('[data-stage="mesh"]').click()
+  const guide = page.getByTestId('welt-plan-guide')
+  const choice = page.getByTestId('bend-direction')
+  const angle = page.getByRole('spinbutton', { name: /Final tangent angle/ })
+  await expect(choice.locator('[aria-pressed="true"]')).toHaveText('Left (−X)')
+  await expect(angle).toHaveValue('40')
+  const tip = async () => (await guide.getAttribute('data-tip'))!.split(',').map(Number)
+  const bent = async () => {
+    const id = await currentSetupId(page)
+    return ((await (await request.get('/api/revisions/' + id)).json()) as Revision).setup.extrusion
+  }
+  for (const [side, axis, title, end] of [
+    ['right', '+X', 'Bend seen from above', [61.040069, 74.534083]],
+    ['left', '−X', 'Bend seen from above', [-61.040069, 74.534083]],
+    ['up', '+Y', 'Bend seen from the side', [74.534083, 61.040069]],
+    ['down', '−Y', 'Bend seen from the side', [74.534083, -61.040069]],
+  ] as const) {
+    await choice.locator(`[data-direction="${side}"]`).click()
+    await expect(guide).toHaveAttribute('data-direction', side)
+    await expect(choice.locator('[aria-pressed="true"]')).toHaveAttribute('data-direction', side)
+    await expect(page.getByRole('spinbutton', { name: 'Final tangent angle from ' + axis })).toHaveValue('40')
+    await expect(page.getByTestId('welt-path-diagram')).toContainText(title)
+    await expect(page.getByTestId('welt-path-diagram').locator('svg[role=img]')).toContainText('θ 50°')
+    const at = await tip()
+    for (const [i, value] of end.entries()) expect(at[i]).toBeCloseTo(value, 4)
+    await saveRevision(page)
+    expect(await bent()).toMatchObject({ bend_direction: side, tangent_angle: 40 })
+  }
+})
+
+for (const [side, words] of [['up', 'Bends 60° to the side Up (+Y)'], ['left', 'Bends 60° to the side Left (−X)']] as const) {
+  test('a result bent ' + side + ' shows its direction, its angle and the height along the bend', async ({ page, request }) => {
+    const folder = mkdtempSync(join(tmpdir(), 'aqol-bend-'))
+    execFileSync(process.env.SEAL_TEST_PYTHON || join(root, '.venv', 'Scripts', 'python.exe'), [
+      join(root, 'scripts', 'manufactured_result_fixtures.py'), '--folder', folder, '--bend', side,
+    ])
+    const opened = await request.post('/api/files/result/open', { data: { path: join(folder, `bend-${side}.aqresult`) } })
+    expect(opened.ok(), await opened.text()).toBeTruthy()
+    await page.goto('/#results/' + (await opened.json()).id)
+    await expect(page.getByTestId('welt-bend')).toContainText(words)
+    await expect(page.locator('[data-angle-mark]').first()).toHaveAttribute('data-angle-mark', 'θ 60°')
+    await expect(page.getByTestId('playback')).toContainText('1 / 3')
+    await page.getByTestId('playback').locator('input[type=range]').focus()
+    await page.keyboard.press('End')
+    await expect(page.getByTestId('playback')).toContainText('3 / 3')
+    // Every section lost a tenth of its height, whichever way the seal turned.
+    const heights = () => page.locator('[data-testid=welt-result] .js-plotly-plot').evaluate(
+      (plot) => (plot as unknown as { data: { y: number[] }[] }).data[0].y.map(Number))
+    await expect.poll(async () => Math.max(...(await heights()))).toBeLessThan(-0.3)
+    const last = await heights()
+    expect(Math.max(...last) - Math.min(...last)).toBeLessThan(1e-3)
+  })
+}

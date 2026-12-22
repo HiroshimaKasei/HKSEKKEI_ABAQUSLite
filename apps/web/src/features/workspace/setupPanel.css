@@ -331,9 +331,38 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.segment.setup-choice.four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.bend-direction {
+  display: grid;
+  gap: 3px;
+  container: bend-direction / inline-size;
+}
+.bend-direction > span {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+/* The words name the side as well, so a narrow panel drops the arrows. */
+@container bend-direction (max-width: 370px) {
+  .right .setup-choice.four svg {
+    display: none;
+  }
+}
 .right .setup-choice button {
   justify-content: center;
   min-height: 32px;
+}
+.right .setup-choice.four button {
+  gap: 3px;
+  min-width: 0;
+  padding: 3px 4px;
+  white-space: nowrap;
+}
+.right .setup-choice.four svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
 }
 .right .region-list {
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -22,9 +22,9 @@
 - **2D force basis**: displayed force = (RF · d) × W / t, where RF is the reaction, d the unit motion
   direction, W the reporting width (default 100 mm) and t the solver thickness (1 mm). Per-mm reporting
   divides by t only.
-- **Welt tangent angle**: from +X toward −Z; 90° = straight.
+- **Welt tangent angle α**: from the chosen side (+X, −X, +Y or −Y) toward −Z; 90° = straight. Bend angle θ = 90° − α.
 - **OTR tangent angle**: from −Y toward +Z; 90° = straight. **OTR wall starting angle**: from −Y toward +X.
-- **Peak-height change** (Welt, OTR): deformed section maximum minus original maximum; negative = dropped.
+- **Peak-height change** (Welt, OTR): deformed section maximum minus original maximum; negative = dropped. For a Welt bend up or down it is measured at right angles to the bent base.
 - **Pressure** CPRESS ≥ 0; missing samples stay blank, a measured zero stays zero.
 
 ## 10.3 Elements and formulations
@@ -50,7 +50,7 @@ nodes (no slip). Interior partition seams are excluded from contact.
 | Friction coefficients | 0.7 each (range 0–5) |
 | Reporting width W / solver thickness t | 100 mm / 1 mm |
 | Insertion stroke (insertion and holding force) and withdrawal stroke | 12 mm each, direction 0° (+X), 1 s per step, transverse **Free** |
-| Welt segment / radius / tangent | 100 mm / 50 mm / 40° |
+| Welt segment / radius / tangent | 100 mm / 50 mm / 40°, bend to the right |
 | OTR seal / guide / radius / tangent | 100 mm / 80 mm / 30 mm / 40° |
 | OTR floor width / tilt | 30 mm / 10° |
 | OTR wall toe offset / length / inside angle | 10 mm / 20 mm / 110° |

@@ -1,5 +1,24 @@
 # Implementation report
 
+## Bend direction for 3D Welt followability · 22 December 2026
+
+The user asked to choose the bend direction of the "INR bending test": up, down and the other side, with the angle drawn properly. INR was read as the inner W/S, which is the 3D Welt simulation. OTR is unchanged.
+
+`extrusion.bend_direction` is `right` (+X, the default), `left`, `up` or `down` ([model.py](../packages/engineering/model.py)). The tangent angle α is measured from the chosen side and runs from 0 to 90°; the seal turns by θ = 90° − α. Before, one angle from 0 to 180° could bend to +X or −X only. Those models keep their stored value and their bend; the page shows an angle above 90° as **Left** with the matching angle. A `right` bend is left out of the mesh identity, so existing meshes stay valid.
+
+| | Left, right | Up, down |
+|---|---|---|
+| Driven nodes ([deck](../integrations/abaqus/welt.py)) | The line through the origin, U1 and U3 | Every base node of a station, U2 and U3; the line is held in U1 |
+| Base | U2 = 0, slides in the plane Y = 0 | Follows the curved floor over its whole width |
+| Peak height ([extraction](../integrations/abaqus/extract_odb.py)) | Highest Y | Highest point at right angles to the bent base |
+| CSV column | `peak_y_mm` | `peak_height_mm` |
+
+**Angle.** The figure ([WeltPathDiagram.tsx](../apps/web/src/features/workspace/WeltPathDiagram.tsx)) shows the guide and the seal at true proportions, from above for left and right and from the side for up and down, with θ and α as arcs. θ is also drawn in the 3D view of the setup and on the deformed seal of a result ([weltBend.ts](../apps/web/src/weltBend.ts)). The Welt mesh step now has two tabs, **Guide shape** and **Mesh**, so that the figure still fits without scrolling.
+
+The station table, live preview, assistant tools and both manuals follow the direction. The base outline in XZ is refused for up and down, because such a base is not flat.
+
+**Evidence.** The four bends of one section are congruent (geometry, deck and height change), and a made-up solver file that shortens each section by 10% gives −10% everywhere in the extraction, the live preview and the page. This is not a solver result: no bend up, down or with the new `left` setting has been solved. Abaqus 2026 accepted the input files for up, down and left in a syntax check ([validation record](engineering-validation.md)). Tests: [test_welt.py](../tests/test_welt.py), [welt.spec.ts](../apps/web/tests/welt.spec.ts), [followability-height.spec.ts](../apps/web/tests/followability-height.spec.ts), [setup-fits.spec.ts](../apps/web/tests/setup-fits.spec.ts).
+
 ## Force stored at every increment for insertion and holding · 22 December 2026
 
 The peak force of an insertion fell between two stored samples: the lips let go of the panel tip within 0.006 mm, and the force was stored only with the frames, every 2% of a 1 s step. [output_cards](../integrations/abaqus/deck.py) now takes a separate `force_interval`, and the [holding deck](../integrations/abaqus/holding.py) passes 1/1000 of the step. That is the increment limit these steps already had, so the solver does no extra work. The frames keep their interval. Compression is unchanged: its increments have no such limit, and exact output times every 1/1000 would make it many times slower.

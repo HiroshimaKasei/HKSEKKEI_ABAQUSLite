@@ -360,6 +360,9 @@ export function Viewport(props: ViewportProps) {
     controller.current?.setGuide(props.guide ?? [])
   }, [props.guide])
   useEffect(() => {
+    controller.current?.setAngleMark(props.angleMark ?? null)
+  }, [props.angleMark])
+  useEffect(() => {
     if (!props.cut?.active) setCutHover(null)
     const cut = props.cut
     controller.current?.setCut(

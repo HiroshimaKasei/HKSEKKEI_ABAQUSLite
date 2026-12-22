@@ -250,5 +250,7 @@ def export(index, frame, kind, mirror=False):
     if kind == "section-xy.dxf":
         return _dxf(elements, coords, "XY", mirror)
     if kind == "base-xz.dxf":
+        if index["welt"].get("bend_direction") in ("up", "down"):
+            raise ValueError("The base leaves the XZ plane in an up or down bend. Export the solid or the XY section.")
         return _dxf(elements, coords, "XZ", mirror)
     raise ValueError("Unknown Welt export format.")

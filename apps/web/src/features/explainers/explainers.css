@@ -60,6 +60,7 @@
 .explainer-figure .panel.after { stroke: #7f98a6; stroke-width: 3; stroke-dasharray: 6 4; }
 .explainer-figure .panel.body { stroke: #9a6a1d; }
 .explainer-figure .rubber { fill: #d5e5e9; stroke: #416679; stroke-width: 2; }
+.explainer-figure .band { fill: #d5e5e9; fill-opacity: 0.75; stroke: #a9c0c9; stroke-width: 1; }
 .explainer-figure .cavity { fill: #fff; stroke: #416679; stroke-width: 1.5; }
 .explainer-figure .ground { fill: none; stroke: #6b7a83; stroke-width: 1.2; }
 .explainer-figure .fixed { fill: #2d7d63; stroke: none; }

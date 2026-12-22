@@ -4,6 +4,7 @@ import { useTranslate } from '../../i18n'
 import { Plot } from '../../Plot'
 import { HeightChangePlot } from './HeightChangePlot'
 import type { OtrMount } from './heightChange'
+import type { BendSpec } from '../../weltBend'
 import Viewport from '../../Viewport'
 import type { Picked, ResultFrame, ResultInstance } from '../../viewportModel'
 
@@ -19,6 +20,7 @@ interface Snapshot {
   maximum: number
   guide?: number[][]
   otr_mount?: OtrMount
+  welt_bend?: BendSpec
   local_time?: number
   curves?: Record<string, [number | null, number | null][]>
   force_unit?: string
@@ -110,7 +112,7 @@ export const RunningPreview = memo(function RunningPreview({ id, running }: { id
               <div className="preview-plot">
                 {snapshot.guide && (
                   <HeightChangePlot instances={snapshot.instances} frame={snapshot.frame} mount={snapshot.otr_mount}
-                    step={snapshot.step} localTime={snapshot.local_time} />
+                    step={snapshot.step} localTime={snapshot.local_time} bend={snapshot.welt_bend} />
                 )}
                 {names.length > 1 && (
                   <label>

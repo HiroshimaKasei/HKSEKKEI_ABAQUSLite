@@ -41,6 +41,7 @@ import type { AnySimulation } from './features/workspace/simulation'
 import { RunningPreview } from './features/run/RunningPreview'
 import { HeightChangePlot } from './features/run/HeightChangePlot'
 import type { OtrMount } from './features/run/heightChange'
+import { BEND_AXIS, bendMark, readBend, type BendSpec } from './weltBend'
 import { ProgressSummary } from './features/run/ProgressSummary'
 import {
   DEFAULT_STATION_INTERVAL_MM,
@@ -100,7 +101,7 @@ interface Closing {
 interface Index {
   sets?: { xy_symmetry?: string }
   otr?: OtrMount & { target: number[][] }
-  welt?: { length: number; radius: number; tangent_angle: number; target: number[][] }
+  welt?: BendSpec & { target: number[][] }
   clip?: {
     friction: number
     clearance?: number | null
@@ -994,6 +995,8 @@ export function RunView({
   const shortTravelAxis = t('run.displacementAxis')
   const shortForceAxis = t('run.forceAxis', { unit: forceUnit }) + factorTag
   const plotDescription = `${travelAxisLabel} · ${forceAxisLabel}`
+  const weltBend = index?.welt ? readBend(index.welt) : null
+  const weltMark = useMemo(() => index?.welt ? bendMark(index.welt) : null, [index])
   const [insertionPeak, holdingPeak] = useMemo(() => ['insertion', 'withdrawal'].map(name =>
     (index?.history ?? []).filter(row =>
       (row.step_id === name || row.step?.toLowerCase() === name) && row.force != null && Number.isFinite(row.force)
@@ -2055,6 +2058,7 @@ export function RunView({
                 nodeMarkers={markers}
                 materialOutlines={materialOutlines}
                 faceMaterials={faceMaterials}
+                angleMark={weltMark}
                 plain
               />
             </div>
@@ -2411,8 +2415,12 @@ export function RunView({
           </aside> : index.welt ? <aside className="card" data-testid="welt-result">
             <div className="panel-title"><Activity /> {t('welt.name')}</div>
             <div className="property-body">
-              <p>{t('welt.guide')} · {index.welt.length} mm · R {index.welt.radius} mm · {index.welt.tangent_angle}°</p>
-              <HeightChangePlot instances={index.instances} frame={frame} />
+              <p data-testid="welt-bend">{t('welt.pathDimensions', {
+                direction: t(`welt.direction.${weltBend!.direction}`), bend: formatNumber(Number(weltBend!.bend.toFixed(2))) + '°',
+                radius: formatNumber(index.welt.radius), angle: formatNumber(Number(weltBend!.angle.toFixed(2))) + '°',
+                axis: BEND_AXIS[weltBend!.direction],
+              })} {t('extrusion.length')}: {formatNumber(index.welt.length)}</p>
+              <HeightChangePlot instances={index.instances} frame={frame} bend={index.welt} />
               <a className="button" href={'/api/jobs/' + id + '/welt-measurements/stations.csv?generation=' + resultGeneration}
                 download><Download /> {t('welt.csv')}</a>
               <fieldset className="result-controls">

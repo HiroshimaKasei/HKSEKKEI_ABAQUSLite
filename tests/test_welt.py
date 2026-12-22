@@ -10,7 +10,7 @@ from integrations.abaqus.extract_odb import welt_measurements
 from integrations.abaqus.welt import fixture_labels
 from packages.engineering import generate_mesh, mesh_compat
 from packages.engineering.geometry import synthetic
-from packages.engineering.model import Extrusion, Project
+from packages.engineering.model import BEND_SIDES, Extrusion, Project
 from packages.engineering.welt import position, stations
 
 
@@ -228,3 +228,174 @@ def test_legacy_welt_mesh_identity_and_axial_size_mode():
     spec.extrusion.axial_size = 0.01
     with pytest.raises(ValueError, match="mesh budget"):
         stations(spec.extrusion)
+
+
+def prescribed(inp, mesh):
+    """Every nodal motion of the step at its end, and the nodes held from the start."""
+    sets, amplitudes, held, moved = {}, {}, [], []
+    current = None
+    for line in inp.splitlines():
+        if line.startswith("*"):
+            parts = dict(p.strip().lower().split("=") for p in line.split(",")[1:] if "=" in p)
+            current = (line.split(",")[0].lower(), parts)
+            if current[0] == "*nset":
+                sets[parts["nset"].upper()] = []
+            continue
+        kind, parts = current
+        values = [v.strip() for v in line.split(",") if v.strip()]
+        if kind == "*nset":
+            sets[parts["nset"].upper()] += map(int, values)
+        elif kind == "*amplitude":
+            amplitudes.setdefault(parts["name"], []).append(tuple(map(float, values)))
+        elif kind == "*boundary" and len(values) == 4:
+            table = amplitudes[parts["amplitude"]] if "amplitude" in parts else [(0.0, 0.0), (1.0, 0.0)]
+            moved += [(node, int(values[1]), table) for node in sets[values[0].upper()]]
+        elif kind == "*boundary":
+            dofs = [3] if values[1] == "ZSYMM" else [int(values[1])]
+            held += [(node, dof) for node in sets[values[0].upper()] for dof in dofs]
+    return held, moved
+
+
+@pytest.mark.parametrize("direction", BEND_SIDES)
+def test_every_direction_is_the_same_bend_to_another_side(direction):
+    axis, side = BEND_SIDES[direction]
+    right = Extrusion(length=100, radius=50, tangent_angle=40)
+    spec = right.model_copy(update={"bend_direction": direction})
+    assert stations(spec) == stations(right)
+    for fraction in (0.0, 0.3, 1.0):
+        for s in stations(spec):
+            x, _, z = position(right, s, fraction)
+            expected = [0.0, 0.0, z]
+            expected[axis] = side * x
+            assert position(spec, s, fraction) == pytest.approx(expected, abs=1e-12)
+    a, b = position(spec, 99), position(spec, 100)
+    # The straight part stands at the final tangent angle from the chosen axis.
+    assert side * (b[axis] - a[axis]) == pytest.approx(math.cos(math.radians(40)), abs=1e-10)
+    assert a[2] - b[2] == pytest.approx(math.sin(math.radians(40)), abs=1e-10)
+
+
+def test_older_models_keep_their_side_and_their_mesh():
+    from packages.engineering.identity import mesh_inputs
+
+    old = Extrusion.model_validate({"length": 100, "radius": 50, "tangent_angle": 140})
+    left = Extrusion(length=100, radius=50, tangent_angle=40, bend_direction="left")
+    for s in stations(old):
+        assert position(old, s) == pytest.approx(position(left, s), abs=1e-12)
+    p = seal()
+    assert "bend_direction" not in mesh_inputs(p)["sweep"]
+    digests = {mesh_compat(p)}
+    for direction in ("left", "up", "down"):
+        p.extrusion.bend_direction = direction
+        digests.add(mesh_compat(p))
+    assert len(digests) == 4
+
+
+def test_a_direction_is_checked_with_its_angle_and_simulation():
+    for direction in ("left", "up", "down"):
+        assert Extrusion(tangent_angle=90, bend_direction=direction)
+        with pytest.raises(ValueError, match="0 to 90"):
+            Extrusion(tangent_angle=91, bend_direction=direction)
+    with pytest.raises(ValueError):
+        Extrusion(bend_direction="sideways")
+    flat = synthetic().model_dump()
+    flat["extrusion"]["bend_direction"] = "up"
+    with pytest.raises(ValueError, match="Welt followability only"):
+        Project.model_validate(flat)
+
+
+@pytest.mark.parametrize("direction", BEND_SIDES)
+def test_the_deck_drives_the_base_to_the_chosen_side(direction):
+    p = seal()
+    p.extrusion.bend_direction = direction
+    mesh = generate_mesh(p)
+    w = mesh["welt"]
+    coords = {n["id"]: n["xyz"] for n in mesh["nodes"]}
+    held, moved = prescribed(deck.write_inp(p, mesh, fixture_labels(mesh)), mesh)
+    owned = held + [(node, dof) for node, dof, _ in moved]
+    assert len(owned) == len(set(owned))  # No node has two conditions in one direction.
+    final = {}
+    for node, dof, table in moved:
+        assert table[0] == (0.0, 0.0) and table[-1][0] == 1.0
+        final[node, dof] = table[-1][1]
+    final.update({key: 0.0 for key in held})
+    lifted = direction in ("up", "down")
+    base = [i for i, xyz in coords.items() if abs(xyz[1]) < 1e-7]
+    assert sorted(w["base"]) == sorted(base) and len(base) > len(w["guide"])
+    for node in base:
+        layer = (node - 1) // w["stride"]
+        target = w["target"][layer]
+        guide = node == w["guide"][layer]
+        assert ((node, 1) in final) == guide
+        assert (node, 2) in final
+        assert ((node, 3) in final) == (guide or lifted or layer == 0)
+        for dof in (1, 2, 3):
+            if (node, dof) in final and (guide or dof > 1):
+                assert coords[node][dof - 1] + final[node, dof] == pytest.approx(target[dof - 1], abs=1e-9)
+    end = w["target"][-1]
+    axis, side = BEND_SIDES[direction]
+    assert side * end[axis] > 5 and end[1 - axis] == 0
+
+
+@pytest.mark.parametrize("direction", ["up", "down"])
+def test_height_is_measured_from_the_bent_base(direction):
+    p = seal()
+    p.extrusion.bend_direction = direction
+    mesh = generate_mesh(p)
+    w = {**mesh["welt"], **p.extrusion.model_dump()}
+    coords = {n["id"]: n["xyz"] for n in mesh["nodes"]}
+    top = max(xyz[1] for xyz in coords.values())
+    side = 1 if direction == "up" else -1
+    for time in (0.0, 0.5, 1.0):
+        rows = []
+        for node, (x, y, z) in coords.items():
+            s = -z
+            _, by, bz = position(p.extrusion, s, time)
+            turn = time * min(s, math.radians(60) * 10) / 10
+            # The section turns with the base and its height shrinks by a tenth.
+            rows.append([node, 0.0, by + 0.9 * y * math.cos(turn) - y, bz + side * 0.9 * y * math.sin(turn) - z])
+        for row in welt_measurements(w, coords, {"WS-1": rows}, time):
+            assert row[8:] == pytest.approx([0.9 * top, 0.9 * top], abs=1e-9)
+            assert (row[7] == pytest.approx(0, abs=1e-9)) == (time == 1.0 or row[0] == 0)
+    missing = [row for row in rows if row[0] != w["guide"][-1]]
+    assert welt_measurements(w, coords, {"WS-1": missing}, 1.0)[-1][4:] == [None] * 6
+
+
+@pytest.mark.parametrize("direction", BEND_SIDES)
+def test_a_bent_solver_file_gives_the_same_height_change_to_every_side(direction, tmp_path):
+    from integrations.abaqus.extract_odb import extract
+    from integrations.abaqus.preview_odb import latest_frame
+    from integrations.abaqus.welt import metadata
+    from scripts.manufactured_result_fixtures import bend_project, bent_odb
+
+    p = bend_project(direction)
+    mesh = generate_mesh(p)
+    odb = bent_odb(p, mesh)
+    record = {**metadata(p, mesh), "requested": ["U"], "solver_outcome": "Succeeded"}
+    extract(odb, record, tmp_path)
+    welt = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))["welt"]
+    assert welt["bend_direction"] == direction
+    top = welt["reference_peak_y"]
+    assert top > 3
+    for entry in welt["measurements"]:
+        for row in entry["rows"]:
+            assert row[9] - top == pytest.approx(-0.1 * entry["time"] * top, abs=1e-6)
+    assert all(row[7] == pytest.approx(0, abs=1e-6) for row in welt["measurements"][-1]["rows"])
+    live = latest_frame(odb, record)
+    assert live["welt_bend"] == {"bend_direction": direction, "length": 60, "radius": 30, "tangent_angle": 30}
+    assert [height for _, height in live["heights"]] == pytest.approx([0.9 * top] * len(live["heights"]), abs=1e-6)
+
+
+def test_the_station_table_and_the_flat_base_export_name_the_direction():
+    import csv
+    import io
+    from integrations.abaqus.interchange import write_welt_history
+    from services.welt_exports import export
+
+    for direction, column in (("right", "peak_y_mm"), (None, "peak_y_mm"), ("up", "peak_height_mm"), ("down", "peak_height_mm")):
+        out = io.StringIO()
+        write_welt_history(csv.writer(out), [], direction)
+        assert out.getvalue().strip().endswith("section_height_mm," + column)
+    index = {"mode": "ABAQUS", "welt": {"bend_direction": "up"}, "instances": [
+        {"name": "WS-1", "nodes": [[1, 0, 0, 0]], "elements": [{"type": "C3D8RH", "connectivity": [1]}]}]}
+    with pytest.raises(ValueError, match="leaves the XZ plane"):
+        export(index, {"displacements": {"WS-1": [[1, 0, 0, 0]]}}, "base-xz.dxf")

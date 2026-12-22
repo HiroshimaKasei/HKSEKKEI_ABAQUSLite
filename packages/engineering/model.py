@@ -557,14 +557,32 @@ class ClipFollowability(Model):
         return self
 
 
+# Side of the straight seal its free end bends to: the axis of the section
+# (0 is X, 1 is Y) and the sign along that axis.
+BEND_SIDES = {"right": (0, 1), "left": (0, -1), "up": (1, 1), "down": (1, -1)}
+
+
 class Extrusion(Model):
     otr: OtrPanel | None = None
     clip: ClipFollowability | None = None
     axial_size: BoundedSize | None = None
     length: Positive = 18
     radius: Positive = 40
+    # Welt: measured from the axis of ``bend_direction`` toward -Z, so 90 is a
+    # straight guide. OTR: measured from -Y toward +Z.
     tangent_angle: Annotated[float, Field(ge=0, le=180)] = 37.4
+    # Welt only. Models saved before this field bend toward +X, and toward -X
+    # with an angle above 90; that meaning stays with the default.
+    bend_direction: Literal["right", "left", "up", "down"] = "right"
     subdivisions: Annotated[int, Field(ge=1, le=100)] = 4
+
+    @model_validator(mode="after")
+    def one_direction(self):
+        if self.bend_direction != "right" and self.tangent_angle > 90:
+            raise ValueError(
+                "The final tangent angle must be 0 to 90 degrees when a bend direction is chosen."
+            )
+        return self
 
 
 class Plane(Model):
@@ -745,6 +763,8 @@ class Project(Model):
             self.analysis.template = "static_welt_followability"
         elif self.analysis.mode.endswith("_followability") or self.analysis.template.endswith("_followability"):
             raise ValueError("Choose 3D Welt followability for a static Welt analysis.")
+        if self.extrusion.bend_direction != "right" and not self.is_welt:
+            raise ValueError("The bend direction belongs to 3D Welt followability only.")
         if self.source.kind == "empty":
             if self.vertices or self.edges or self.faces or self.components or self.materials or self.selections:
                 raise ValueError(

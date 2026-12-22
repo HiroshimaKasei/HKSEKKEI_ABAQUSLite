@@ -568,10 +568,10 @@ def _validate_generation(base, result):
             raise ValueError(f"Frame {name!r} does not match its recorded step.")
 
 
-def write_welt_history(writer, measurements):
+def write_welt_history(writer, measurements, direction="right"):
     writer.writerow(["step_time", "station_mm", "target_X_mm", "target_Y_mm", "target_Z_mm",
                      "guide_X_mm", "guide_Y_mm", "guide_Z_mm", "distance_to_final_target_mm",
-                     "section_height_mm", "peak_y_mm"])
+                     "section_height_mm", "peak_height_mm" if direction in ("up", "down") else "peak_y_mm"])
     for entry in measurements:
         writer.writerows([entry["time"], *row] for row in entry["rows"])
 
@@ -654,7 +654,7 @@ def finish(directory, result, availability=None, require_frames=False):
             for entry in result["otr"]["measurements"]:
                 writer.writerows([entry["step"], entry["time"], *row] for row in entry["rows"])
         elif result.get("welt"):
-            write_welt_history(writer, result["welt"]["measurements"])
+            write_welt_history(writer, result["welt"]["measurements"], result["welt"].get("bend_direction"))
         else:
             writer.writerow(header)
         for row in result["history"]:

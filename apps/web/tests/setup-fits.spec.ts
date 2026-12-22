@@ -66,6 +66,13 @@ for (const [simulation, file] of Object.entries(DRAWINGS)) {
         for (const tab of tabs.length ? tabs : ['']) {
           if (tab) await page.locator(`[data-setup-tab="${tab}"]`).click()
           await expect.poll(() => below(page), { message: [language, step, tab].join(' ') }).toEqual([])
+          // The words of the bend directions stay inside their buttons, beside the drawing of the bend.
+          if (simulation === 'welt_followability' && tab === 'path') {
+            const wide = await page.locator('[data-testid="bend-direction"] button').evaluateAll((all) =>
+              all.filter((button) => button.scrollWidth > button.clientWidth).map((button) => button.textContent))
+            expect(wide).toEqual([])
+            await expect(page.getByTestId('welt-plan-guide')).toBeVisible()
+          }
         }
       }
     }

@@ -356,15 +356,35 @@ def section_y_extrema(labels, coords, shifts):
     return min(ys), max(ys)
 
 
-def welt_measurements(welt, coords, displacement):
-    """Measurements on original material slices; preserve absent ODB samples."""
+def base_normal(welt, s, time):
+    """Unit normal (Y, Z) of the base at station s, or None for a base that stays in Y=0."""
+    side = {"up": 1, "down": -1}.get(welt.get("bend_direction"))
+    if side is None:
+        return None
+    arc = math.radians(90 - welt["tangent_angle"]) * welt["radius"]
+    turn = min(max(time, 0.0), 1.0) * min(s, arc) / welt["radius"]
+    return math.cos(turn), side * math.sin(turn)
+
+
+def welt_measurements(welt, coords, displacement, time=1.0):
+    """Measurements on original material slices; preserve absent ODB samples.
+
+    The last two values are the span and the highest point of the section, at right
+    angles to the base. The base stays in Y=0 in a sideways bend, where they are
+    global Y. An up or down bend carries the base along, at ``time`` of the 1 s step.
+    """
     shifts = {row[0]: row[1:] for row in displacement.get("WS-1", [])}
     rows = []
     for i, (s, guide, target) in enumerate(zip(welt["stations"], welt["guide"], welt["target"])):
         labels = [node + i * welt["stride"] for node in welt["section_nodes"]]
         low_y, peak_y = section_y_extrema(labels, coords, shifts)
-        span = peak_y - low_y if peak_y is not None else None
         xyz = [coords[guide][k] + shifts[guide][k] for k in range(3)] if guide in shifts and guide in coords else [None] * 3
+        normal = base_normal(welt, s, time)
+        if normal is not None and peak_y is not None and xyz[0] is not None:
+            heights = [(coords[n][1] + shifts[n][1] - xyz[1]) * normal[0]
+                       + (coords[n][2] + shifts[n][2] - xyz[2]) * normal[1] for n in labels]
+            low_y, peak_y = min(heights), max(heights)
+        span = peak_y - low_y if peak_y is not None else None
         error = math.dist(xyz, target) if xyz[0] is not None else None
         rows.append([s, *target, *xyz, error, span, peak_y])
     return rows
@@ -443,10 +463,12 @@ def extract(odb, metadata, directory):
                       history_components=[], reporting_width_mm=None)
     if welt:
         result["welt"] = {k: welt[k] for k in ("length", "radius", "tangent_angle", "reference_height", "target")}
+        # Older decks have no direction: they bend sideways, by the angle alone.
+        result["welt"]["bend_direction"] = welt.get("bend_direction", "right")
         result["welt"]["measurements"] = []
         coords = {node[0]: node[1:] for inst in instances if inst["name"] == "WS-1" for node in inst["nodes"]}
         result["welt"]["reference_peak_y"] = max(xyz[1] for xyz in coords.values())
-        result.update(history_description="Measured guide positions, section spans and peak global Y by material station.",
+        result.update(history_description="Measured guide positions, section spans and peak height above the base by material station.",
                       history_components=[], reporting_width_mm=None)
     reset_staging(directory)
     # The door profile axis is derived once from the ODB's own assembled R2D2
@@ -580,7 +602,7 @@ def extract(odb, metadata, directory):
                 result["otr"]["measurements"].append({"step":display_name, "time":total_time,
                     "rows":otr_measurements(otr, coords, displacement)})
             if welt:
-                rows = welt_measurements(welt, coords, displacement)
+                rows = welt_measurements(welt, coords, displacement, total_time)
                 result["welt"]["measurements"].append({"time": total_time, "rows": rows})
             present_steps.add(step_id)
             if door.get("enabled"):

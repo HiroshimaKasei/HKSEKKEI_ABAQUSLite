@@ -62,7 +62,10 @@ SETTINGS = {
     "welt_followability": {
         "seal_length": ("extrusion.length", "mm", "Length of the straight seal"),
         "bend_radius": ("extrusion.radius", "mm", "Radius of the base guide"),
-        "end_angle": ("extrusion.tangent_angle", "deg", "Tangent angle at the end of the bend"),
+        "bend_direction": ("extrusion.bend_direction", "", "Side the seal bends to: right (+X), left (-X), up (+Y) or down (-Y)"),
+        "end_angle": ("extrusion.tangent_angle", "deg",
+                      "Direction of the straight part after the bend, from the axis of bend_direction toward -Z. "
+                      "90 is straight; the seal turns by 90 minus this angle"),
         "mesh_size": ("mesh.size", "mm", "Element size in the section"),
         "lengthwise_size": ("extrusion.axial_size", "mm", "Element size along the seal"),
     },

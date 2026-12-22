@@ -405,8 +405,16 @@ for (const [simulation, prefix] of [['welt_followability', 'w'], ['otr_followabi
     await edit(page, request, (rev) => { roles(rev.setup); rev.setup.mesh.size = 0.8 })
     await sealMaterials(page, request)
     await stage(page, 'mesh')
-    if (prefix === 'o') await openSetupTab(page, 'path')
+    await openSetupTab(page, 'path')
     await shot(page, prefix + '02-path-settings')
+    if (prefix === 'w') {
+      await page.locator('[data-direction="up"]').first().click()
+      await expect(page.getByTestId('welt-plan-guide')).toHaveAttribute('data-direction', 'up')
+      await shot(page, 'w04-bend-up')
+      await page.locator('[data-direction="right"]').first().click()
+      await openSetupTab(page, 'mesh')
+      await shot(page, 'w05-mesh-settings')
+    }
     if (prefix === 'o') {
       for (const [tab, name] of [['wall', 'o04-wall'], ['seat', 'o05-seat'], ['bond', 'o06-bond']]) {
         await openSetupTab(page, tab)

@@ -4,7 +4,11 @@ import { useDefaulted, useSettings } from './features/settings/SettingsContext'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
+  ArrowDown,
   ArrowDownToLine,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   BookOpen,
   Axis3D,
   Box,
@@ -96,7 +100,8 @@ import {
 } from './features/workspace/stages'
 import { freshCard, materialIssues } from './features/materials/MaterialEditor'
 import { meshQuality, type MeshFile } from './features/mesh/meshQuality'
-import { WeltPathDiagram } from './features/workspace/WeltPathDiagram'
+import { WeltPathDiagram, type SectionExtent } from './features/workspace/WeltPathDiagram'
+import { BEND_AXIS, BEND_DIRECTIONS, bendMark, readBend } from './weltBend'
 import { OtrDimensionGuide } from './features/workspace/OtrDimensionGuide'
 import { ClipSetup, applyClipPick, clipView, holeNear, type ClipTab, type ClipTool } from './features/clip/ClipSetup'
 import { ExplainField } from './features/explainers/SetupExplainer'
@@ -308,6 +313,17 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
       ? { ...spec, otr: { ...spec.otr, [key]: value } }
       : { ...spec, [key]: value }
   }, [draftDimension, p.extrusion])
+  const welt = p.formulation === 'welt_followability'
+  const bend = readBend(p.extrusion)
+  const angleMark = useMemo(() => welt ? bendMark(p.extrusion) : null, [welt, p.extrusion])
+  const sectionExtent = useMemo<SectionExtent | null>(() => {
+    if (!welt) return null
+    const points = (display?.primitives ?? []).filter(item => item.entity !== 'welt-guide').flatMap(item => item.points)
+    if (!points.length) return null
+    const range = (axis: number): [number, number] => points.reduce<[number, number]>(
+      ([low, high], point) => [Math.min(low, point[axis]), Math.max(high, point[axis])], [0, 0])
+    return { x: range(0), y: range(1) }
+  }, [welt, display])
   function previewNumber(key: OtrDimension) {
     return otr ? (value: number | null) => setDraftDimension(value === null ? null : { key, value }) : undefined
   }
@@ -2075,7 +2091,9 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
     ? (['panel', 'seal', 'clips', 'step', 'mesh'] as const).map((id) => ({ id: id as string, name: t(('clip.tab.' + id) as TranslationKey) }))
     : otr
       ? (['path', 'wall', 'seat', 'bond', 'mesh'] as const).map((id) => ({ id: id as string, name: t(('otr.tab.' + id) as TranslationKey) }))
-      : []
+      : welt
+        ? [{ id: 'path', name: t('welt.guideShape') }, { id: 'mesh', name: t('otr.tab.mesh') }]
+        : []
   const inTab = (id: string) => !setupTabs.length || setupTab === id
   function openSetupTab(id: string) {
     // The same rule as leaving a step: an invalid number is corrected first.
@@ -2583,6 +2601,8 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                   if (followability) setProfileMeshView(true)
                   setStage('mesh')
                 }
+                // An edge is picked for its own mesh size.
+                if (welt && hit?.kind === 'edge') setSetupTab('mesh')
               }}
               colors={colors}
               hidden={hidden}
@@ -2630,6 +2650,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
               onCutHover={wallActive ? setWallHover : setCutHover}
               onCutCancel={wallEditing ? cancelWalls : resetCut}
               guide={null}
+              angleMark={angleMark}
               diagnostics={assemblyDiagnostics}
             />}
           </div>
@@ -3720,7 +3741,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                 </div>
               )}
               {setupTabs.length > 0 && (
-                <SetupTabs label={t(clipMode ? 'clip.setup' : 'otr.setup')} tabs={setupTabs} value={setupTab}
+                <SetupTabs label={t(clipMode ? 'clip.setup' : otr ? 'otr.setup' : 'welt.setup')} tabs={setupTabs} value={setupTab}
                   onChange={openSetupTab} />
               )}
               {dimension && !followability && stage !== 'results' && (
@@ -3735,20 +3756,35 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
               )}
               {followability && !clipMode && stage === 'mesh' && inTab('path') && (
                 <>
-                  {!otr && <h2>{t('welt.guideShape')}</h2>}
+                  {!otr && <div className="bend-direction"><span id="bend-direction-label">{t('welt.direction')}</span><div className="segment setup-choice four" role="group" aria-labelledby="bend-direction-label" data-testid="bend-direction">
+                    {BEND_DIRECTIONS.map(side => {
+                      const Arrow = { left: ArrowLeft, right: ArrowRight, up: ArrowUp, down: ArrowDown }[side]
+                      return <button key={side} type="button" data-direction={side} title={t('welt.bendTo', { side: t(`welt.direction.${side}`) })}
+                        className={bend.direction === side ? 'active' : ''} aria-pressed={bend.direction === side}
+                        // The size of the bend stays when only its side changes.
+                        onClick={() => edit(n => { n.extrusion.bend_direction = side; n.extrusion.tangent_angle = bend.angle })}>
+                        <Arrow aria-hidden="true" />{t(`welt.direction.${side}`)}
+                      </button>
+                    })}
+                  </div></div>}
                   <div className={'field-grid' + (otr ? '' : ' three')}>
                     {lengthField}
                     <ExplainField part="radius"><NumberInput label={t(otr ? 'otr.radius' : 'welt.radius')} unit="mm" min={0.001} value={p.extrusion.radius}
                       onPreview={previewNumber('radius')}
                       onChange={v => edit(n => { n.extrusion.radius = v })} /></ExplainField>
-                    <ExplainField part="angle"><NumberInput label={t(otr ? 'otr.angle' : 'welt.angle')} unit="°" min={0} max={180} value={p.extrusion.tangent_angle}
+                    <ExplainField part="angle"><NumberInput label={otr ? t('otr.angle') : t('welt.angle', { axis: BEND_AXIS[bend.direction] })} unit="°" min={0} max={otr ? 180 : 90}
+                      value={otr ? p.extrusion.tangent_angle : bend.angle}
                       onPreview={previewNumber('tangent_angle')}
-                      onChange={v => edit(n => { n.extrusion.tangent_angle = v })} /></ExplainField>
+                      onChange={v => edit(n => {
+                        n.extrusion.tangent_angle = v
+                        if (!otr) n.extrusion.bend_direction = bend.direction
+                      })} /></ExplainField>
                     {otr && p.extrusion.otr && <ExplainField part="supported"><NumberInput label={t('otr.guideLength')} unit="mm" min={0.001} max={100000}
                       value={p.extrusion.otr.guide_length} onPreview={previewNumber('guide_length')}
                       onChange={v => edit(n => { n.extrusion.otr!.guide_length = v })} /></ExplainField>}
                   </div>
-                  {otr && <OtrDimensionGuide view="baseline" spec={previewExtrusion} />}
+                  {otr ? <OtrDimensionGuide view="baseline" spec={previewExtrusion} />
+                    : <WeltPathDiagram spec={previewExtrusion} section={sectionExtent} />}
                 </>
               )}
               {otr && p.extrusion.otr && stage === 'mesh' && inTab('wall') && (
@@ -3996,7 +4032,6 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       {t('otr.meshDxf')}
                     </a>
                   )}
-                  {followability && !otr && !clipMode && <WeltPathDiagram spec={previewExtrusion} />}
                   {compatibleMesh && (
                     <>
                       <h3>{t('mesh.identity')}</h3>

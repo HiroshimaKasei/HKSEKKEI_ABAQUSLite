@@ -8,7 +8,8 @@ Fictional sections, and one fictional panel, used by the [simulation manual](../
 |---|---|
 | `bulb-seal-door.dxf` | 2D compression |
 | `bulb-seal-section.dxf` | 3D Welt and 3D OTR followability |
-| `clip-channel-holding.dxf` | 2D insertion force and 2D holding force |
+| `clip-channel-insertion.dxf` | 2D insertion force |
+| `clip-channel-holding.dxf` | 2D holding force |
 | `curved-panel-holes.step` | 3D clip-mounted followability (panel); the seal is `bulb-seal-section.dxf` |
 
 These are teaching shapes, not customer parts.

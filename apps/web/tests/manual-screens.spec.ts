@@ -335,10 +335,17 @@ test('2D holding force walk-through', async ({ page, request }) => {
 test('2D insertion force walk-through', async ({ page, request }) => {
   await sampleMaterials(request)
   await newModel(page, 'insertion_force')
-  await importDrawing(page, 'clip-channel-holding.dxf')
+  await importDrawing(page, 'clip-channel-insertion.dxf')
   await edit(page, request, (rev) => {
     roles(rev.setup)
+    // The sizes that chapter 14 gives for this drawing.
+    const lips = ['Edge 4', 'Edge 5', 'Edge 6', 'Edge 10', 'Edge 11', 'Edge 12']
+    const seal = rev.setup.faces.find((face) => !face.cavity)!.component
     rev.setup.mesh.size = 0.3
+    for (const edge of rev.setup.edges) {
+      if (edge.component !== seal) rev.setup.mesh.local[edge.id] = 0.05
+      else if (lips.includes(edge.name)) rev.setup.mesh.local[edge.id] = 0.1
+    }
     rev.setup.motion.angle = -90; rev.setup.motion.stroke = 6
   })
   await stage(page, 'components')

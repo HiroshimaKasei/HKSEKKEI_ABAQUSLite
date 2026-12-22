@@ -73,17 +73,37 @@ def section():
     doc.saveas(OUT / "bulb-seal-section.dxf")
 
 
-def holding():
-    """Clip channel with two lips and a 1 mm flange above the opening."""
-    doc = new_drawing()
-    msp = doc.modelspace()
-    channel = [
+def channel(msp):
+    """Clip channel with two lips, 0.6 mm apart."""
+    points = [
         (-4, 0), (4, 0), (4, 10), (1.2, 10), (0.3, 9.2), (0.3, 8.6), (0.8, 8.2), (0.8, 3),
         (-0.8, 3), (-0.8, 8.2), (-0.3, 8.6), (-0.3, 9.2), (-1.2, 10), (-4, 10),
     ]
-    msp.add_lwpolyline(channel, close=True, dxfattribs={"layer": "SEAL"})
+    msp.add_lwpolyline(points, close=True, dxfattribs={"layer": "SEAL"})
+
+
+def holding():
+    """The channel and a 1 mm flange with a square end above the opening."""
+    doc = new_drawing()
+    msp = doc.modelspace()
+    channel(msp)
     polyline(msp, [(-0.5, 16), (-0.5, 10.6), (0.5, 10.6), (0.5, 16)], "PANEL")
     doc.saveas(OUT / "clip-channel-holding.dxf")
+
+
+def insertion():
+    """The channel and a 1 mm flange with a round end (radius 0.5 mm).
+
+    The square end of the holding drawing catches on the lips: an insertion run
+    with it stopped at 2.15 of 6 mm.
+    """
+    doc = new_drawing()
+    msp = doc.modelspace()
+    channel(msp)
+    polyline(msp, [(-0.5, 16), (-0.5, 11.1)], "PANEL")
+    msp.add_arc((0, 11.1), 0.5, 180, 360, dxfattribs={"layer": "PANEL"})
+    polyline(msp, [(0.5, 11.1), (0.5, 16)], "PANEL")
+    doc.saveas(OUT / "clip-channel-insertion.dxf")
 
 
 def panel():
@@ -116,6 +136,7 @@ if __name__ == "__main__":
     compression()
     section()
     holding()
+    insertion()
     panel()
     for path in sorted([*OUT.glob("*.dxf"), *OUT.glob("*.step")]):
         print(path.relative_to(ROOT))

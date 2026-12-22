@@ -13,8 +13,8 @@ one button in **Motion** changes one into the other.
 with nonlinear geometry and **one step, Insertion**. The nodes you select hold the seal for the whole run.
 The panel is a rigid profile that moves in a straight line. Metal inserts stay bonded inside the rubber.
 
-**Practice drawing:** [`clip-channel-holding.dxf`](../../../examples/practice/clip-channel-holding.dxf), a
-channel with two lips and a 1 mm flange above the opening.
+**Practice drawing:** [`clip-channel-insertion.dxf`](../../../examples/practice/clip-channel-insertion.dxf), a
+channel with two lips and a 1 mm flange above the opening. The end of the flange is round (radius 0.5 mm).
 
 | | Insertion force | Holding force |
 |---|---|---|
@@ -83,6 +83,10 @@ In the practice drawing the channel is `Sample solid rubber`.
 
 Click **Generate mesh** and zoom in on the lips. This is where the force comes from.
 
+For the practice drawing use a **Global size** of **0.3 mm** and a **Door panel segment size** of **0.05 mm**.
+Then choose the lip edges in **Local edge** (`Edge 4`, `5`, `6`, `10`, `11` and `12`) and set **Edge size** to
+**0.1 mm** for each.
+
 <a id="mounting"></a>
 ### Step 5: Hold the seal (Mounting)
 
@@ -143,9 +147,10 @@ For the practice drawing use a stroke of **6 mm** and a direction of **−90°**
 
 The progress page shows one step, **Insertion**, and how far the panel has travelled.
 
-> **The practice drawing does not reach 6 mm yet.** With the values of this chapter Abaqus 2026 stopped at
-> 2.15 mm (22 December 2026): the sharp corner of the panel tip caught on the corner of the lips. The result
-> opens as a partial result, up to that depth. Use it to learn the steps, not as an example of a full curve.
+> **What to expect with the practice drawing.** Abaqus 2026 completed the 6 mm in two minutes on one CPU
+> (22 December 2026). There is no force up to 1.5 mm. It then rises to about 42 N per 100 mm at 2.04 mm, drops
+> suddenly when the lips let go of the tip, and stays at about 2.5 N while the panel slides. The rubber is
+> invented, so these numbers only show the form of the curve.
 
 ## 14.3 Check before you run
 
@@ -172,6 +177,10 @@ The progress page shows one step, **Insertion**, and how far the panel has trave
 | Level after the peak | The panel slides between the lips. This part is mainly friction |
 | A second rise near the end | The tip touches the base of the channel. Reduce the stroke if that is not intended |
 
+**When the force drops suddenly after the peak**, the true peak can be higher than the shown one. The force is
+stored at every 2% of the stroke when the duration is 1 s, and the drop can start between two points. A longer
+**Insertion duration** stores more points: 5 s gives one every 0.4%.
+
 1. Step through the frames and find the frame of the peak. Check which lip or corner causes it.
 2. Look at the stress at the root of the lips.
 3. Export the curve with **Export load CSV**.
@@ -190,7 +199,7 @@ completed insertion.
 | A panel or wall initially penetrates the material | Move the panel out of the seal in CAD |
 | The panel moves in the wrong direction | Change **Insertion direction**. −90° is down and 0° is to the right |
 | The whole seal moves with the panel | No nodes, or too few, are held in Mounting |
-| The run stops when the tip meets the lips | Refine the lips, add the real tip radius to the panel, or check the material at large strain |
+| The run stops when the tip meets the lips | Refine the lips, add the real tip radius to the panel, or check the material at large strain. The practice flange with a square end and a coarser mesh stopped at 2.15 mm |
 | The force rises steeply at the end | The tip has reached the base. Reduce the stroke |
 
 ## 14.6 Limits of this model
@@ -199,5 +208,5 @@ completed insertion.
   than this model shows.
 - The panel is rigid and does not rotate.
 - The peak is the largest recorded sample, not an interpolated maximum. Compare two mesh sizes.
-- One Abaqus run of this simulation type is recorded, and it stopped before the full stroke. No comparison with
-  a test is recorded. Check your first results against a test.
+- Two Abaqus runs of this simulation type are recorded, and one of them reached the full stroke. No comparison
+  of mesh sizes or with a test is recorded. Check your first results against a test.

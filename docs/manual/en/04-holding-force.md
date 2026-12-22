@@ -16,7 +16,9 @@ panel. The nodes you select hold the seal during Insertion only. They are releas
 only the walls and contact hold the seal back. Metal inserts stay bonded inside the rubber.
 
 **Practice drawing:** [`clip-channel-holding.dxf`](../../../examples/practice/clip-channel-holding.dxf), a
-channel with two lips and a 1 mm flange above the opening.
+channel with two lips and a 1 mm flange above the opening. If the run stops at about 2 mm because the square end
+of the flange catches on the lips, use [`clip-channel-insertion.dxf`](../../../examples/practice/clip-channel-insertion.dxf) with the mesh
+sizes of [14. Step 4](14-insertion-force.md#mesh). Its insertion was run in Abaqus; its withdrawal was not.
 
 ## 4.1 Before you start
 

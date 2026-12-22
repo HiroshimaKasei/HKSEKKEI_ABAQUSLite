@@ -13,7 +13,9 @@
 シールを固定し、引抜きでは解除されます。引抜き中のシールを支えるのは、壁と接触だけです。内部の金属はゴムと結合しています。
 
 **練習用図面：** [`clip-channel-holding.dxf`](../../../examples/practice/clip-channel-holding.dxf)。2 枚のリップを持つ
-チャンネルと、開口部の上にある厚さ 1 mm のフランジです。
+チャンネルと、開口部の上にある厚さ 1 mm のフランジです。フランジの角がリップに引っかかり、約 2 mm で解析が止まる場合は、
+[`clip-channel-insertion.dxf`](../../../examples/practice/clip-channel-insertion.dxf) と、[14 章の手順 4](14-insertion-force.md#mesh) の
+メッシュサイズを使います。この図面の挿入は Abaqus で確認しましたが、引抜きは確認していません。
 
 ## 4.1 準備するもの
 

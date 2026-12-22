@@ -6,6 +6,26 @@ Documentation review: 11 December 2026, source baseline 193b653. This refresh ad
 
 The latest multipartition entries establish workflow/mesh/deck preparation, including shared nodes; they do not establish a solved three-material NONAME_3 model. The supplied holding recovery establishes completion and extraction for one unchanged-mesh time-resolution correction. Earlier 2024 and later 2026 cases are separate installed-runtime evidence, not a blanket certification of every solver version or formulation. Consult the [current handoff](../agent.md) for outstanding work and the [documentation index](README.md) for operating guides.
 
+## Insertion-force run to the full stroke · 22 December 2026
+
+The channel of the run below with two changes: the 1 mm flange has a round end (radius 0.5 mm, drawing `clip-channel-insertion.dxf`), and the three edges of each lip are meshed at 0.1 mm and the round end at 0.05 mm. Everything else is the same: global size 0.3 mm, one Insertion step, 6 mm at −90° in 1 s, free transverse motion, friction 0.7, sample neo-Hookean rubber (C10 0.6 MPa, D1 0.05), no walls. 1,391 nodes, 1,216 CPS4R, 68 R2D2, 55 nodes held at the base. Run `ddb342d9-ba18-430e-bf82-11c91acfc040`, 1 CPU, isolated data folder. SHA-256 begins `2aecc6ceff6a0c79` (INP) and `6ff956edd90bb403` (ODB); the files are in `.local/evidence/insertion-20261222-ddb342d9` on this workstation. The user authorized this one run.
+
+**Solver execution: succeeded.** Abaqus/Standard 2026 completed the step in 120 s with 1,110 increments and 34 cutbacks, all but one of them between 0.355 and 0.364 s, where the lips let go of the tip. **Extraction: succeeded,** 51 frames, availability complete, nothing unavailable.
+
+| Insertion depth | Force for 100 mm (2D plane stress, 1 mm thickness, resistance positive) |
+|---|---|
+| up to 1.44 mm | 0 N |
+| 1.56 / 1.80 / 1.92 mm | 4.5 / 23.5 / 32.8 N |
+| 2.04 mm | **42.08 N**, the largest stored sample |
+| 2.16 mm | 1.98 N, just after the lips let go |
+| 2.64 to 6.00 mm | 2.47 N, constant sliding |
+
+**Independent reading.** Read directly from the ODB, the reference point gives −0.42080 N per mm at 2.04 mm and −0.024716 N per mm at 6 mm, as in the application. The fixed nodes carry the same force with the opposite sign in both frames. In the frame at 2.16 mm the two differ (−0.020 and −0.213 N per mm) because the lips are springing back. The first force is expected at 1.50 mm from the drawing; the line through the first samples reaches zero at 1.50 mm. Hourglass energy is at most 1.2% of the internal energy up to the largest sample and 64% at the end, where little elastic energy is left. The energy total ends at −0.0148 mJ per mm, 6% of the work put in, all of it from the sudden release.
+
+**The peak is not resolved.** The force is stored every 0.02 s, 0.12 mm here. It is still rising by 77 N per mm at the largest sample, and the first cutback is at about 2.13 mm. Extending the line to that depth gives about 49 N; this is an extrapolation, not a result. Up to the release the friction energy is almost zero: at a coefficient of 0.7 the lips stick to the tip and then slip at once.
+
+**Not shown by this run.** Which of the two changes was decisive was not separated. There is no comparison of mesh sizes, output intervals or friction values, and no comparison with a test. The rubber values are invented.
+
 ## First licensed insertion-force run: stopped at 2.15 of 6 mm · 22 December 2026
 
 The fictional practice drawing `clip-channel-holding.dxf` with the values of [manual chapter 14](manual/en/14-insertion-force.md): one Insertion step, 6 mm at −90° in 1 s, free transverse motion, friction 0.7, sample neo-Hookean rubber (C10 0.6 MPa, D1 0.05), global mesh size 0.3 mm (1,185 nodes, CPS4R), 56 nodes held at the base, no walls. Run `a419a161-4d8e-49b2-ad73-f8ebcf35447d` on commit `f1ab770`, 1 CPU, isolated data folder. SHA-256 begins `a00fdbf046e66a3d` (INP) and `7a0384497815fd2d` (ODB); the files are in `.local/evidence/insertion-20261222-a419a161` on this workstation.

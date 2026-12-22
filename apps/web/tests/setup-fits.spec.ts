@@ -11,7 +11,7 @@ import type { Revision } from '../src/api'
  */
 const DRAWINGS: Record<string, string> = {
   compression: 'bulb-seal-door.dxf',
-  insertion_force: 'clip-channel-holding.dxf',
+  insertion_force: 'clip-channel-insertion.dxf',
   holding_force: 'clip-channel-holding.dxf',
   welt_followability: 'bulb-seal-section.dxf',
   otr_followability: 'bulb-seal-section.dxf',

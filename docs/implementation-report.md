@@ -38,7 +38,7 @@ The practice drawings, then in `examples/manual`, were excluded by `.gitignore` 
 
 Three faults found on the way were fixed: the red **Failed** label had a grey background and was hard to read, the clip setup reported a missing clip face whenever the flat 2D view was shown, and leaving the results page while a chart was still drawing raised an error in the browser log.
 
-Tests: [test_insertion.py](../tests/test_insertion.py), [test_manual.py](../tests/test_manual.py), [insertion-force.spec.ts](../apps/web/tests/insertion-force.spec.ts), [setup-fits.spec.ts](../apps/web/tests/setup-fits.spec.ts), [manual.spec.ts](../apps/web/tests/manual.spec.ts). One licensed run was made afterwards and stopped at 2.15 of 6 mm; see the [validation record](engineering-validation.md).
+Tests: [test_insertion.py](../tests/test_insertion.py), [test_manual.py](../tests/test_manual.py), [insertion-force.spec.ts](../apps/web/tests/insertion-force.spec.ts), [setup-fits.spec.ts](../apps/web/tests/setup-fits.spec.ts), [manual.spec.ts](../apps/web/tests/manual.spec.ts). Two licensed runs were made afterwards. The first stopped at 2.15 of 6 mm. The second, with a round panel tip ([clip-channel-insertion.dxf](../examples/practice/clip-channel-insertion.dxf), now the practice drawing of chapter 14) and finer lips, completed the stroke; see the [validation record](engineering-validation.md).
 
 ## Simulation type on the run page · 21 December 2026
 

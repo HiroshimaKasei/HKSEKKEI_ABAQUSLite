@@ -84,7 +84,7 @@ test('the whole manual is a page of its own', async ({ page, request }) => {
   await expect(body).toHaveAttribute('data-chapter', '14-insertion-force')
   await expect(page).toHaveURL(/#manual\/14-insertion-force$/)
 
-  const link = body.getByRole('link', { name: 'clip-channel-holding.dxf' }).first()
+  const link = body.getByRole('link', { name: 'clip-channel-insertion.dxf' }).first()
   const file = await request.get((await link.getAttribute('href'))!)
   expect(file.ok()).toBeTruthy()
   expect(await file.text()).toContain('LWPOLYLINE')

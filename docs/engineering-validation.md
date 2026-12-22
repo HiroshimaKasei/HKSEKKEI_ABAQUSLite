@@ -6,11 +6,33 @@ Documentation review: 11 December 2026, source baseline 193b653. This refresh ad
 
 The latest multipartition entries establish workflow/mesh/deck preparation, including shared nodes; they do not establish a solved three-material NONAME_3 model. The supplied holding recovery establishes completion and extraction for one unchanged-mesh time-resolution correction. Earlier 2024 and later 2026 cases are separate installed-runtime evidence, not a blanket certification of every solver version or formulation. Consult the [current handoff](../agent.md) for outstanding work and the [documentation index](README.md) for operating guides.
 
+## Welt bend up and down: first solved cases · 22 December 2026
+
+The practice section `bulb-seal-section.dxf` (14 × 2 mm base, bulb with 5 mm outer radius and 1.5 mm wall, 11 mm high) with the default guide: 100 mm long, radius 50 mm, tangent angle 40° (θ = 50°, arc 43.6 mm). One made-up rubber in both regions (neo-Hookean, C10 0.6 MPa, D1 0.05 MPa⁻¹). Profile size 0.75 mm, lengthwise spacing at most 2.5 mm: 11,550 nodes, 9,102 C3D8RH. Prepared, saved and run through the normal API, worker and extractor in an isolated data folder, Abaqus/Standard 2026, 1 CPU. The user authorized these two runs.
+
+| | Up | Down |
+|---|---|---|
+| Run | `a3abafa3-ced6-40ab-9208-2a8c4cf66cfe` | `adbbef0f-4806-498d-afd0-2931bb306bab` |
+| Mesh | `38b4a904-cf87-4485-80ad-1af227235c7c` | `679adcb6-e1d8-418a-8a47-c400ce6674f7` |
+| SHA-256 begins, INP / ODB | `b0d2d59f448af388` / `35b71f0fa9e637ef` | `239ae2252cf1d24b` / `c957231e147d45f2` |
+| **Solver execution** | Succeeded, 22 increments, no cutback, 50 s | Succeeded, 22 increments, no cutback, 76 s |
+| **Extraction** | Succeeded, 11 frames | Succeeded, 11 frames |
+| Height change at the start face | +0.215 mm | −0.932 mm (largest drop) |
+| Largest rise | +0.381 mm at 36.4 mm | +0.014 mm at the free end |
+| Height change past the bend, 58 mm and beyond | +0.040 to −0.018 mm | −0.041 to +0.014 mm |
+| Largest von Mises stress | 0.793 MPa | 0.693 MPa |
+
+**Independent reading.** A separate script read nodal coordinates and U from both ODBs and computed the floor from the arc and the tangent, without code of the application. Every base node lies on the curved floor within 5.1 × 10⁻⁶ mm in every frame. The 462 height changes of each run agree with the application within 4.4 × 10⁻⁶ mm.
+
+**Plausibility.** A bend up shortens the top of the seal and a bend down stretches it. Nearly incompressible rubber then grows or shrinks across its length by about half that strain; over 11 mm of height at a radius of 50 mm this gives about ±0.6 mm. Half the difference of the two runs is 0.57 mm at the start face. The rest, about −0.36 mm in both runs, is the flattening of a hollow section in a bend. This is an estimate, not a proof.
+
+**Not covered.** Mesh size and increment were not varied, energies were not recorded, the rubber is invented and there is no comparison with a test. A bend to the left was not solved. A tighter bend up, where the top of the seal may buckle, was not tried. Files are in `.local/evidence/welt-bend-up-20261222-a3abafa3` and `.local/evidence/welt-bend-down-20261222-adbbef0f` on this workstation.
+
 ## Welt bend up, down and left: input syntax only · 22 December 2026
 
 A made-up hollow seal section, 60 mm long, radius 30 mm, tangent angle 40° (θ = 50°): 5,250 nodes and 3,808 elements for each direction. `abaqus syntaxcheck` of Abaqus 2026 read the three input files (up, down, left) without an error. The two warnings are the same for all three: 68 distorted elements in the coarse mesh, and output at exact times. The solver was not started, and right after the check this PC held no license.
 
-**Solver execution, extraction, sensitivity and physical correlation: none.** Convergence, contact and the height change of a bend up or down are therefore open. The earlier licensed Welt runs that state an angle used α = 37.4°, a bend to +X. A first run should compare left with right, which must mirror each other for a section that is symmetric about X = 0, and then solve up and down with the same section.
+**Solver execution, extraction, sensitivity and physical correlation: none in this check.** Up and down were solved afterwards with another section (entry above); left was not. The earlier licensed Welt runs that state an angle used α = 37.4°, a bend to +X. A run to the left should be compared with one to the right; they must mirror each other for a section that is symmetric about X = 0.
 
 ## Peak insertion force with the force stored at every increment · 22 December 2026
 

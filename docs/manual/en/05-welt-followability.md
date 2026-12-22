@@ -140,6 +140,7 @@ While Abaqus runs, open the run page and click **Refresh result now** to see the
 |---|---|
 | Near zero along the whole length | The section keeps its height |
 | Negative in the bend, zero elsewhere | The bulb sinks in the bend. Compare the largest value with your limit |
+| Positive in a bend up | The top of the seal is squeezed lengthwise and swells. In a bend down it is stretched and drops |
 | Negative after the bend as well | The seal twists or leans. Look at the 3D shape from the end |
 | A jump between neighbouring stations | The bulb has buckled, or the lengthwise mesh is too coarse |
 

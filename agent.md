@@ -48,8 +48,8 @@ If the task is meshing development, start with the outstanding candidate control
 
 - **Request.** "INR bending test" with a choice of direction: read as the inner W/S, i.e. 3D Welt. OTR still bends one way. Ask before adding the choice there; its wall and floor belong to one side.
 - **Model.** `extrusion.bend_direction`; α from the chosen side (0–90°), θ = 90° − α. `right` with α above 90° is an older model bent to −X: do not migrate it, `readBend` in [weltBend.ts](apps/web/src/weltBend.ts) and `position` in [welt.py](packages/engineering/welt.py) read it. Up and down drive the whole base width, sideways only the guide line. Details: [implementation report](docs/implementation-report.md).
-- **Not run in Abaqus.** Only `syntaxcheck` passed for up, down and left. Each licensed run needs a new authorization.
-- **Next slice.** With authorization: left against right (mirror check), then up and down, on one symmetric section. Watch the top of the seal in a tight bend up, where it is compressed.
+- **Licensed runs.** One bend up and one bend down of the practice bulb seal (R 50 mm, θ 50°) solved without a cutback: +0.38 mm and −0.93 mm height change in the bend ([validation record](docs/engineering-validation.md)). Left passed only `syntaxcheck`. Each further run needs a new authorization.
+- **Next slice.** With authorization: a real section with its material, left against right (mirror check), a finer mesh, and a tighter bend up, where the top of the seal may buckle.
 - **Outstanding.** The internal Word/PDF pair still describes only the bend from +X, which is the default. Update both together on a PC with Word.
 - **Made-up results.** `scripts/manufactured_result_fixtures.py --folder <dir> --bend up` writes a bent result with a known height change.
 

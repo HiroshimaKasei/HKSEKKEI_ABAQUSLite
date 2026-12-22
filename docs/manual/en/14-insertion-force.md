@@ -143,6 +143,10 @@ For the practice drawing use a stroke of **6 mm** and a direction of **−90°**
 
 The progress page shows one step, **Insertion**, and how far the panel has travelled.
 
+> **The practice drawing does not reach 6 mm yet.** With the values of this chapter Abaqus 2026 stopped at
+> 2.15 mm (22 December 2026): the sharp corner of the panel tip caught on the corner of the lips. The result
+> opens as a partial result, up to that depth. Use it to learn the steps, not as an example of a full curve.
+
 ## 14.3 Check before you run
 
 - [ ] The tag beside the model name says **2D insertion force**.
@@ -195,5 +199,5 @@ completed insertion.
   than this model shows.
 - The panel is rigid and does not rotate.
 - The peak is the largest recorded sample, not an interpolated maximum. Compare two mesh sizes.
-- No licensed Abaqus run or test comparison of this simulation type has been recorded yet. Its insertion step
-  is the same as the first step of the holding-force simulation. Check your first results against a test.
+- One Abaqus run of this simulation type is recorded, and it stopped before the full stroke. No comparison with
+  a test is recorded. Check your first results against a test.

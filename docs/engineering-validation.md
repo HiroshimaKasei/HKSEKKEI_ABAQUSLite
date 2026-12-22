@@ -6,6 +6,22 @@ Documentation review: 11 December 2026, source baseline 193b653. This refresh ad
 
 The latest multipartition entries establish workflow/mesh/deck preparation, including shared nodes; they do not establish a solved three-material NONAME_3 model. The supplied holding recovery establishes completion and extraction for one unchanged-mesh time-resolution correction. Earlier 2024 and later 2026 cases are separate installed-runtime evidence, not a blanket certification of every solver version or formulation. Consult the [current handoff](../agent.md) for outstanding work and the [documentation index](README.md) for operating guides.
 
+## First licensed insertion-force run: stopped at 2.15 of 6 mm · 22 December 2026
+
+The fictional practice drawing `clip-channel-holding.dxf` with the values of [manual chapter 14](manual/en/14-insertion-force.md): one Insertion step, 6 mm at −90° in 1 s, free transverse motion, friction 0.7, sample neo-Hookean rubber (C10 0.6 MPa, D1 0.05), global mesh size 0.3 mm (1,185 nodes, CPS4R), 56 nodes held at the base, no walls. Run `a419a161-4d8e-49b2-ad73-f8ebcf35447d` on commit `f1ab770`, 1 CPU, isolated data folder. SHA-256 begins `a00fdbf046e66a3d` (INP) and `7a0384497815fd2d` (ODB); the files are in `.local/evidence/insertion-20261222-a419a161` on this workstation.
+
+**Solver execution: failed.** Abaqus/Standard 2026 ended after 414 converged increments, 32 cutbacks and 36 s with "time increment required is less than the minimum specified", at 0.358 s. All 32 cutbacks but one fall at the stop. **Extraction: succeeded,** 19 frames, availability partial. The application reports the stop as 2.15 of 6.00 mm.
+
+**Figures up to the stop.** 2D plane stress, 1 mm thickness, reported for 100 mm, resistance positive. No force up to 1.20 mm; contact was expected at about 1.2 mm from the drawing. 13.2 N at 1.44 mm, 43.3 N at 1.80 mm, largest sample 61.2 N at 2.04 mm, 60.4 N at 2.15 mm. This is the largest value up to that depth, not a peak insertion force. Largest stored von Mises 1.05 MPa at the lip.
+
+**Independent reading.** Read directly from the ODB, the reference point gives −0.61191 N per mm at 2.04 mm, the same as the application. At that time the fixed nodes carry +0.61191 N, so the section is in equilibrium. Kinetic energy at the end is 1.5% of the strain energy.
+
+**Where it stops.** The square corners of the rigid panel tip are passing the upper inner corners of the lips (drawn at 9.2 mm), where one 0.3 mm element carries the corner. The last iterations are out of balance at that corner node (WS-1.12), and elements distort excessively. Likely causes are the sharp tip and the coarse lip; neither has been confirmed by a second run.
+
+**Unusable field in the last frame.** Abaqus wrote reaction forces of the order of 1e22 N at 52 fixed nodes in the final frame. The history force, stresses and contact fields are not affected. The RF contour of that frame shows these values.
+
+**Not established.** The full insertion, a peak insertion force, mesh convergence and physical correlation. The rubber constants are invented. The holding-force chapter uses the same drawing and was not run.
+
 ## Licensed run started through the MCP tools · 16 December 2026
 
 A stdio client imported the fictional practice drawing `bulb-seal-door.dxf`, moved the door to a measured 1 mm gap, fixed the 19 nodes of the base edge, prepared and submitted the run with 1 CPU, and read the result, using only MCP tools on an isolated data folder.

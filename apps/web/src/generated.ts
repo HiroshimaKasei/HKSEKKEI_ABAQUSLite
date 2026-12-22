@@ -3377,6 +3377,8 @@ export interface components {
             extraction_exit: number | null;
             /** Cpus */
             cpus: number;
+            /** Ahead */
+            ahead?: number | null;
             /** Build */
             build: string | null;
             /** Mesh */
@@ -4574,6 +4576,11 @@ export interface components {
              * @default 0
              */
             active: number;
+            /**
+             * In Line
+             * @default 0
+             */
+            in_line: number;
             /**
              * State
              * @default

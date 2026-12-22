@@ -2154,6 +2154,19 @@ input,
   font-size: var(--text-meta);
   font-weight: 600;
 }
+/* The way to the next simulation while this one waits or solves. */
+.progress-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+}
+.progress-next p {
+  flex: 1 1 280px;
+  margin: 0;
+  font-size: var(--text-meta);
+}
 /* Completed result: the status/DEMO line stays in the existing banner. */
 .banner-complete {
   display: inline-flex;

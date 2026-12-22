@@ -1,5 +1,5 @@
 import { Activity, AlertTriangle, Clock } from 'lucide-react'
-import { request, err, type Job, type Revision } from '../../api'
+import { request, err, go, type Job, type Revision } from '../../api'
 import { labelFrom, useI18n, type TranslationKey } from '../../i18n'
 import { Badge } from '../../Dashboard'
 import { progressOf, isStale } from './progress'
@@ -25,6 +25,7 @@ export function ProgressSummary({
   const active =
     progress.active === null ? undefined : progress.steps[progress.active]
   const stale = isStale(job, now)
+  const unsolved = !stale && ['Queued', 'Preparing', 'Running', 'Waiting for license'].includes(job.status)
   const extractionFailed = ['Failed', 'Cancelled'].includes(job.extraction)
   const last = job.heartbeat ?? job.started ?? job.created
   const stageLabel = t(('progress.stage.' + progress.stage) as TranslationKey)
@@ -75,6 +76,21 @@ export function ProgressSummary({
                 })
               : t('progress.indeterminate')}
       </p>
+
+      {unsolved && (
+        <div className="progress-next" data-testid="run-next">
+          <p>
+            {!!job.ahead && <strong data-testid="run-ahead">{t('progress.inLine', { count: job.ahead })}</strong>}
+            {t('progress.nextHint')}
+          </p>
+          <button type="button" onClick={() => go('workspace/' + job.project)}>
+            {t('progress.sameModel')}
+          </button>
+          <button type="button" onClick={() => go('dashboard')}>
+            {t('progress.otherModel')}
+          </button>
+        </div>
+      )}
 
       {/* The active step stays visible even when a short window scrolls the
           detailed chips and facts below. */}

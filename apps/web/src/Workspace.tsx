@@ -62,6 +62,7 @@ import {
   type PickedPath,
   type Project,
   type Revision,
+  type RunPage,
 } from './api'
 import { useI18n, labelFrom } from './i18n'
 import type { TranslationKey } from './i18n'
@@ -357,6 +358,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
   const rejectedDrawing = stage === 'import' && importPreview
   const [cap, setCap] = useState<Record<string, string>>({}),
     [related, setRelated] = useState<Job[]>([]),
+    [inLine, setInLine] = useState(0),
     [readinessResponse, setReadiness] = useState<Readiness | null>(null),
     [readinessError, setReadinessError] = useState(false),
     [readinessLoading, setReadinessLoading] = useState(true)
@@ -801,12 +803,14 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
       if (polling) return
       polling = true
       try {
-        const [ms, ds, rs] = await Promise.all([
+        const [ms, ds, rs, line] = await Promise.all([
           request<Job[]>('/api/meshes?project=' + rev.project),
           request<Job[]>('/api/decks?project=' + rev.project),
           request<Job[]>('/api/runs?project=' + rev.project),
+          request<RunPage>('/api/runs/page?page_size=1'),
         ])
         if (live) {
+          setInLine(line.in_line ?? 0)
           setMeshJobs(ms.filter((j) => j.project === rev.project))
           setDeckJobs(ds.filter((j) => j.project === rev.project))
           setRelated(rs.filter((r) => locked ? r.revision === rev.id : r.project === rev.project))
@@ -2028,6 +2032,8 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
               ? cap.abaqus || t('actions.checking')
               : ''
   const activeRun = related.find((run) => anyActive([run])) ?? null
+  // Once the model is changed, the bar leads to its next run instead of the earlier one.
+  const shownRun = related.find((run) => run.revision === rev.id && anyActive([run])) ?? null
   // One handler per production action, shared by the Results pane and the
   // quick-action bar so both paths run the same saves and server checks.
   function runPrepare() {
@@ -2334,7 +2340,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
           mesh={quickMesh}
           deck={quickDeck}
           run={quickRun}
-          activeRun={activeRun ? () => go('diagnostics/' + activeRun.id) : null}
+          activeRun={shownRun ? () => go('diagnostics/' + shownRun.id) : null}
           status={
             readiness?.first_blocker &&
             (STAGE_ORDER as readonly string[]).includes(readiness.first_blocker.stage) ? (
@@ -2355,7 +2361,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
               </div>
             ) : (
               <span className="quick-ready" aria-live="polite">
-                {activeRun ? t('quick.statusRunning') : deckReady ? t('quick.statusRun') : readiness?.can_prepare ? t('quick.statusDeck') : t('quick.statusSetup')}
+                {shownRun ? t('quick.statusRunning') : deckReady ? t('quick.statusRun') : readiness?.can_prepare ? t('quick.statusDeck') : t('quick.statusSetup')}
               </span>
             )
           }
@@ -4132,6 +4138,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                   resultFolder={filePath ? filePath.replace(/[\\/][^\\/]*$/, '') : ''}
                   cap={cap}
                   activeRun={activeRun}
+                  inLine={inLine}
                   readinessError={readinessError}
                   readinessLoading={readinessLoading}
                   onRetry={() => refresh((g) => g + 1)}

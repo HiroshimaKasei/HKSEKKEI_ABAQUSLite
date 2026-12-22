@@ -448,6 +448,8 @@ class Job(BaseModel):
     exit_code: int | None
     extraction_exit: int | None
     cpus: int
+    # Runs the solver works on before this waiting one; null once it has started.
+    ahead: int | None = None
     build: str | None
     mesh: str | None = None
     mesh_digest: str | None = None
@@ -520,6 +522,8 @@ class RunPage(Contract):
     page_size: int
     pages: int
     active: int = 0
+    # Runs, on any page, that still need the solver.
+    in_line: int = 0
     state: str = ""
 
 

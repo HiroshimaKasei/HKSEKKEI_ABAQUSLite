@@ -421,6 +421,7 @@ export const ja = {
   'dashboard.diagnostics': '診断情報を開く',
   'dashboard.cancelJob': '実行を中止',
   'dashboard.retryExtraction': '結果抽出を再実行',
+  'dashboard.inLine': '順番待ち（先に {count} 件）',
   'dashboard.increment': 'インクリメント {value}',
   'dashboard.modelName': 'モデル名',
   'dashboard.groupHint':
@@ -901,6 +902,7 @@ export const ja = {
   'actions.checking': '実行条件を確認しています。',
   'actions.readyPrepare': 'デッキを作成できます。',
   'actions.readySubmit': '解析を実行できます。',
+  'actions.readyInLine': '実行できます。先に {count} 件あり、順番が来ると自動で始まります。',
   'actions.submitting': '解析を投入しています。',
   'actions.saveModelAndRun': 'モデルを保存して実行…',
   'actions.activeRun': '解析状況: {state}。',
@@ -1440,6 +1442,10 @@ export const ja = {
   'diag.openSourceLog': 'このメッセージの元ログを表示',
   'progress.simulatedProgress': '模擬時間の進捗',
   'progress.simulated': '設定した模擬時間の {percent}%',
+  'progress.inLine': '先に {count} 件あります。順番が来ると自動で始まります。',
+  'progress.nextHint': '終了を待たずに、次の解析を設定して実行できます。',
+  'progress.sameModel': 'このモデルを変更',
+  'progress.otherModel': '別のモデルを選ぶ',
   'progress.indeterminate':
     '進捗率を算出できません。割合や完了予想時刻は表示しません。',
   'progress.complete': '解析と結果抽出が完了しました。',

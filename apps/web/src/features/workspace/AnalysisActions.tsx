@@ -29,6 +29,7 @@ export function AnalysisActions({
   resultFolder,
   cap,
   activeRun,
+  inLine,
   readinessError,
   readinessLoading,
   onRetry,
@@ -56,6 +57,8 @@ export function AnalysisActions({
   resultFolder: string
   cap: Record<string, string>
   activeRun: Job | null
+  /** Runs of any model that still need the solver. */
+  inLine: number
   readinessError: boolean
   readinessLoading: boolean
   onRetry: () => void
@@ -176,7 +179,7 @@ export function AnalysisActions({
           </div>
           {/* The same blocker is written once, under the first button it blocks. */}
           <p className={'action-reason' + (submitReason && submitReason === prepareReason ? ' sr-only' : '')} data-testid="submit-reason" aria-live="polite">
-            {submitting ? t('actions.submitting') : submitReason || t('actions.readySubmit')}
+            {submitting ? t('actions.submitting') : submitReason || (inLine ? t('actions.readyInLine', { count: inLine }) : t('actions.readySubmit'))}
           </p>
           {activeRun && (
             <a className="action-run" href={'#diagnostics/' + activeRun.id}>

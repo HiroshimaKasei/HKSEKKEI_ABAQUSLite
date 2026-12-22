@@ -116,7 +116,7 @@ no job is active **and** the running job list was readable.
 
 With a browser start, open [the local workbench](http://127.0.0.1:8765). The command starts FastAPI, serves the built UI
 and starts an independent worker. Close the browser freely. Press **Ctrl+C** in the serving terminal
-to stop the API and let the worker finish its current operation. Queued work resumes at the next
+to stop the API and let the worker finish its current operations. Queued work resumes at the next
 start. The database and artifacts stay in `%LOCALAPPDATA%\SimplifyAbaqus` — the directory keeps its
 original name so existing installations keep their projects.
 

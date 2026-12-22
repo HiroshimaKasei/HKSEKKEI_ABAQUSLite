@@ -1,5 +1,17 @@
 # Implementation report
 
+## Next simulation without waiting · 23 December 2026
+
+The user wants to set up a simulation, start it, and go straight on to the next one.
+
+**Before.** Several runs could be submitted, and they ran in order, also after a failure, a cancelled run or a restart. But the worker did one job of any kind at a time. In a test with the stand-in solver the mesh of a second model waited 97 s for the runs before it; the meshing itself took 7 s. With real runs of minutes to an hour the next model could not be prepared.
+
+**Now.** The worker solves, reads results and prepares models side by side ([worker](../services/worker/__main__.py), `LANES` in [store.py](../services/store.py)). One run is solved at a time, in the order of submission. The next solve starts while the results before it are still being read. A run that waits for a license holds up only the runs behind it.
+
+**Screens.** The run page says how many runs come first and offers **Change this model** and **Choose another model**. The Dashboard shows the place in line, and the submit note says it before the start. The last button of the top bar opens the running analysis only while the model is unchanged; after a change it submits the next run.
+
+**Evidence.** Python: 860 passed, 35 skipped, 1 failed under load (STEP meshing: Windows refused to replace a status file that was being read); it passes alone, 3 of 3. Browser: 281 passed, 31 skipped, 3 failed under load, all three pass alone. After the last change to the top bar its tests were run again. 1,945 texts in both languages; type check, encoding check and build passed (release `4aa44a31615e`). No licensed run was made.
+
 ## Hide the lines, angles and labels of a picture · 22 December 2026
 
 The user asked for an option to show and hide the lines, the angles and any annotation in the pictures, above all for the bending simulations.

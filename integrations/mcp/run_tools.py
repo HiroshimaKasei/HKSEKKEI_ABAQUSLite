@@ -193,7 +193,8 @@ def submit_run(revision_id: UUID, deck_job: UUID, document: str, name: str, toke
                cpus: Cpus | None = None, wait_for_license: bool = False, run_again: bool = False) -> dict:
     """Start the Abaqus simulation. This uses a paid license: call it only when the user asked to run.
     Values come from prepare_analysis. Default CPUs: the app setting. With no free license nothing starts unless
-    wait_for_license=true. Repeating the call never starts a second run; run_again=true does."""
+    wait_for_license=true. Repeating the call never starts a second run; run_again=true does.
+    Runs are solved one after another in the order they were submitted, so prepare and submit the next model without waiting."""
     cpus = cpus or api("GET", "settings")["settings"]["solver"]["cpus"]
     body = {"revision": str(revision_id), "deck": str(deck_job), "document": document, "name": name, "cpus": cpus}
     if token is None and run_again:
@@ -220,7 +221,7 @@ def list_runs(state: str = "", page: Annotated[int, Field(ge=1)] = 1, page_size:
     return {"total": found["total"], "active": found["active"], "pages": found["pages"], "runs": [{
         "run_job": r["id"], "name": r["name"], "model": r["project_name"], "project": r["project"], "revision": r["revision"],
         "status": r["status"], "solver": r["solver"], "extraction": r["extraction"], "result": r["result_state"],
-        "percent": (r["progress"] or {}).get("percent"), "cpus": r["cpus"], "created": r["created"],
+        "percent": (r["progress"] or {}).get("percent"), "runs_before_it": r.get("ahead"), "cpus": r["cpus"], "created": r["created"],
         "result_file": r["result_file"]} for r in found["items"]]}
 
 

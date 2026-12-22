@@ -9,6 +9,7 @@ Scenario control is per job directory, so it works for both the in-process
 worker and a separately started worker process:
 
 * ``fail-solver``        -> the solver invocation exits non-zero
+* ``hold-solver``        -> the solve does not finish before this file is removed
 * ``fail-extract-once``  -> the first extraction exits non-zero, then is removed
 """
 
@@ -91,6 +92,8 @@ if (job / "odb-before-slow").exists():
     (job / "analysis.sta").write_text("1 1 1 0 1 0 0.1 0.1 0.1\\n", encoding="ascii")
     (job / "analysis.odb").write_bytes(b"manufactured readable ODB\\n")
 
+while (job / "hold-solver").exists():
+    time.sleep(0.1)
 time.sleep(float(os.environ.get("ABAQUS_QOL_FAKE_SOLVE_SECONDS", "0.2")))
 (job / "analysis.sta").write_text(
     "1 1 1 0 1 0 0.1 0.1 0.1\\nTHE ANALYSIS HAS COMPLETED SUCCESSFULLY\\n", encoding="ascii"

@@ -948,7 +948,16 @@ def public(row):
     return result
 
 
-JOB_SELECT = """SELECT j.*,r.project,r.number,
+# A run that still needs the solver. One left behind by a stopped PC holds nobody up.
+IN_LINE = f"""q.mode='ABAQUS' AND (
+ (q.solver='Queued' AND q.owner IS NULL AND q.cancelled=0)
+ OR (q.solver IN ('Preparing','Running','Waiting for license')
+     AND q.heartbeat>strftime('%s','now')-{STALE_SECONDS}))"""
+
+JOB_SELECT = f"""SELECT j.*,r.project,r.number,
+ CASE WHEN j.mode='ABAQUS' AND j.solver='Queued' AND j.cancelled=0 THEN
+   (SELECT COUNT(*) FROM jobs q WHERE q.created<j.created AND {IN_LINE})
+ END AS ahead,
  json_extract(r.setup,'$.dimension') AS dimension,json_extract(r.setup,'$.name') AS project_name,
  json_extract(r.setup,'$.formulation') AS formulation,json_extract(r.setup,'$.analysis.mode') AS analysis_mode,
  r.setup AS revision_setup,
@@ -1095,6 +1104,7 @@ def jobs_page(page=1, page_size=10, state=None, before=None, modes=("DEMO", "ABA
                    OR j.extraction IN ('Queued','Running')"""
             ).fetchone()[0]
         )
+        in_line = int(db.execute("SELECT COUNT(*) FROM jobs q WHERE " + IN_LINE).fetchone()[0])
         rows = db.execute(
             JOB_SELECT
             + where
@@ -1109,6 +1119,7 @@ def jobs_page(page=1, page_size=10, state=None, before=None, modes=("DEMO", "ABA
         "page_size": page_size,
         "pages": max(1, (total + page_size - 1) // page_size),
         "active": active,
+        "in_line": in_line,
         "state": state or "",
     }
 
@@ -1614,11 +1625,22 @@ def import_mesh_job(revision, digest, compat, members, fixture=None):
     return job(jid)
 
 
-def claim(owner):
+# What each lane of the worker takes. One lane works on one job at a time, so there is
+# never more than one solver, while a model can be meshed and prepared during a solve.
+LANES = {
+    "": "",
+    "solve": "AND mode='ABAQUS' AND solver='Queued'",
+    "results": "AND mode='ABAQUS' AND solver<>'Queued'",
+    "prepare": "AND mode<>'ABAQUS'",
+}
+
+
+def claim(owner, lane=""):
+    """Take the oldest waiting job of a lane; without a lane, the oldest of all."""
     with connection(True) as db:
         # Synthetic DEMO execution is withdrawn. A queued legacy DEMO row is never
         # converted into a licensed job, relocated or relaunched.
-        row = db.execute("""SELECT id,solver FROM jobs WHERE owner IS NULL
+        row = db.execute(f"""SELECT id,solver FROM jobs WHERE owner IS NULL {LANES[lane]}
           AND mode IN ('ABAQUS', 'MESH', 'DECK', 'IMPORT')
           AND (
             (solver='Queued' AND cancelled=0)

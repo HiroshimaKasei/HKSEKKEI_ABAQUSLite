@@ -44,6 +44,16 @@ If the task is meshing development, start with the outstanding candidate control
 - **A client always updates with its old updater.** Never add a tracked file at a path that older versions ignored or created: the old updater refuses it. That is why the practice drawings are in `examples/practice`.
 - **Open.** The reported PC itself was not seen. If it still does not update, its `.local\update.json` and newest `.local\logs\server-*.log` give the reason.
 
+## Next simulation without waiting (23 December 2026)
+
+- **Request.** Set up a simulation, press simulate, set up the next one, press simulate, and so on, without waiting for an earlier result.
+- **Cause.** The queue existed, but one worker took all jobs in turn: a mesh or deck waited until every submitted run was solved and read.
+- **Behaviour.** The worker has three lanes, `solve`, `results` and `prepare` ([architecture](docs/architecture.md#lanes-of-the-worker)). Still one solver at a time. `Job.ahead` and `RunPage.in_line` feed the run page, the Dashboard and the submit note. Tests: [test_run_queue.py](tests/test_run_queue.py), [run-queue.spec.ts](apps/web/tests/run-queue.spec.ts).
+- **Not checked.** No licensed run was made with it. Two solves at once were not built: 12 tokens are shared with another PC.
+- **Outstanding.** The internal Word/PDF pair does not mention it. Update both together on a PC with Word.
+
+Evidence: Python: 860 passed, 35 skipped, 1 failed under load (STEP meshing: Windows refused to replace a status file that was being read); it passes alone, 3 of 3. Browser: 281 passed, 31 skipped, 3 failed under load, all three pass alone. After the last change to the top bar its tests were run again. 1,945 texts in both languages; type check, encoding check and build passed (release `4aa44a31615e`).
+
 ## Switch for lines, angles and labels (22 December 2026)
 
 - **Request.** Show and hide the lines, angles and any annotation in the pictures, above all in the bending simulations.

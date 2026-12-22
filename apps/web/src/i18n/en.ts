@@ -419,6 +419,7 @@ export const en: Dictionary = {
   'dashboard.diagnostics': 'Open diagnostics',
   'dashboard.cancelJob': 'Cancel job',
   'dashboard.retryExtraction': 'Retry extraction',
+  'dashboard.inLine': 'Waiting, runs before it: {count}',
   'dashboard.increment': 'Inc {value}',
   'dashboard.modelName': 'Model name',
   'dashboard.groupHint':
@@ -910,6 +911,7 @@ export const en: Dictionary = {
   'actions.checking': 'Checking readiness.',
   'actions.readyPrepare': 'Ready to prepare.',
   'actions.readySubmit': 'Ready to submit.',
+  'actions.readyInLine': 'Ready. Runs before this one: {count}. It starts by itself.',
   'actions.submitting': 'Submitting analysis.',
   'actions.saveModelAndRun': 'Save model and run…',
   'actions.activeRun': 'Analysis status: {state}.',
@@ -1457,6 +1459,10 @@ export const en: Dictionary = {
   'diag.openSourceLog': 'Show the source log for this message',
   'progress.simulatedProgress': 'Simulated-time progress',
   'progress.simulated': '{percent}% of the configured simulated time',
+  'progress.inLine': 'Runs before this one: {count}. It starts by itself. ',
+  'progress.nextHint': 'You do not have to wait. Set up and start the next simulation now.',
+  'progress.sameModel': 'Change this model',
+  'progress.otherModel': 'Choose another model',
   'progress.indeterminate':
     'Progress is not available yet. No percentage or completion time is estimated.',
   'progress.complete': 'Solver and result extraction completed.',

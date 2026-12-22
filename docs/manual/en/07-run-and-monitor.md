@@ -36,6 +36,24 @@ The submitted run is frozen: it keeps the exact deck, mesh and setup. Editing th
 never changes it. Results are written next to the `.aqmodel` as
 `<model>-<run>-<time>-<id>.aqresult`, even if you close the window.
 
+### Start the next simulation without waiting
+
+You can go on as soon as a run is submitted:
+
+1. On the run page, click **Change this model** to try another value, or **Choose another model**.
+2. Set it up as usual. Import, mesh, fixed nodes and input deck work while Abaqus is running.
+3. Click **Submit Abaqus analysis** again. Repeat as often as you like.
+
+- Runs are solved **one after another**, in the order you submitted them, so they use one set of licenses
+  at a time. The next one starts by itself, also when the one before it fails or is cancelled.
+- A waiting run shows how many runs come before it. **Cancel job** takes it out of the line.
+- Every run keeps its own setup. You may save the changed model over the same `.aqmodel` file; each run
+  still writes its own result file.
+- Without a free license the first run waits for one and the others wait behind it. You can go on
+  setting up models meanwhile.
+- You may close the window. The line goes on until it is empty. After a restart of the PC, open the
+  application again and the waiting runs continue; the one that was interrupted is not repeated.
+
 ## 7.3 Follow progress
 
 ![Run diagnostics](../images/en/c10-diagnostics.jpg)

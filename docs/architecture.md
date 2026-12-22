@@ -171,6 +171,21 @@ single-sourced and testable.
 | `integrations/abaqus/results.py` | Result manifest, synthetic playback, metadata |
 | `integrations/abaqus/extract_odb.py` | Runs under `abaqus python`; reads the ODB only |
 
+## Lanes of the worker
+
+One worker process owns the queue and works in three lanes at the same time, each on one job:
+
+| Lane | Takes | Why it is separate |
+|---|---|---|
+| `solve` | Submitted runs, in the order of submission | One solver, so one set of license tokens at a time |
+| `results` | Finished solves whose ODB must be read | Reading takes minutes; the next solve starts meanwhile |
+| `prepare` | Imports, meshes and decks | The next model can be set up during a solve or a license wait |
+
+`store.claim(owner, lane)` picks the oldest waiting job of a lane; `--once` and a call without a lane take
+the oldest of all. A stop lets every lane finish its current job. An unexpected error in one lane ends the
+worker once the others are done. `Job.ahead` counts the runs before a waiting one and `RunPage.in_line` all
+runs that still need the solver; a run whose worker stopped does not count.
+
 ## Data flow for one run
 
 1. `PUT /api/projects/{id}` appends a revision; material versions are recomputed server-side.

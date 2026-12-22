@@ -804,7 +804,7 @@ export default function Dashboard({ notify }: { notify: (s: string) => void }) {
                       <td data-label={t('dashboard.colState')}>
                         <Badge value={r.status} />
                         <small>
-                          {labelFrom(t, 'phase', r.phase)}
+                          {r.ahead ? t('dashboard.inLine', { count: r.ahead }) : labelFrom(t, 'phase', r.phase)}
                           {r.increment != null
                             ? ' · ' + t('dashboard.increment', { value: r.increment })
                             : ''}

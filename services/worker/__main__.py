@@ -718,13 +718,23 @@ def perform(row, owner):
         )
 
 
-def once(owner):
-    row = store.claim(owner)
+def once(owner, lane=""):
+    row = store.claim(owner, lane)
     if row:
         with pulse(row["id"], owner):
             perform(row, owner)
         return True
     return False
+
+
+def work(owner, lane, stopped, failures):
+    """Work through one lane until the worker is told to stop."""
+    try:
+        while not stopped():
+            if not once(owner, lane):
+                time.sleep(0.35)
+    except BaseException as error:  # noqa: BLE001 - the main thread raises it again.
+        failures.append(error)
 
 
 def main():
@@ -742,13 +752,29 @@ def main():
         print(f"Abaqus QOL worker: {error}", flush=True)
         raise SystemExit(2) from None
     owner = f"{socket.gethostname()}:{os.getpid()}:{store.new_id()}"
+    failures = []
+
+    def stopped():
+        return bool(failures) or bool(args.stop_file and args.stop_file.exists())
+
     try:
-        while not (args.stop_file and args.stop_file.exists()):
-            claimed = once(owner)
-            if args.once:
-                return
-            if not claimed:
-                time.sleep(0.35)
+        if args.once:
+            once(owner)
+            return
+        # A solve can take hours and reading its results minutes. Neither may hold up
+        # the next model: imports, meshes and decks keep the main thread for themselves.
+        lanes = [
+            threading.Thread(target=work, args=(owner, lane, stopped, failures), name=lane)
+            for lane in ("solve", "results")
+        ]
+        for lane in lanes:
+            lane.start()
+        work(owner, "prepare", stopped, failures)
+        for lane in lanes:
+            lane.join()
+        # An unexpected error ends the worker, as before, once the other lanes are done.
+        if failures:
+            raise failures[0]
     finally:
         store.release_worker_root(os.getpid())
 

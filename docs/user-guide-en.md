@@ -119,7 +119,7 @@ On desktop, the page does not scroll. Every step of every simulation shows its f
 |---|---|
 | Sidebar | Product logo and name with the Hiroshima Kasei · Design tag; **Dashboard → Workspace → Materials → STEP to mesh → Manual**, then **Settings**; at the bottom **Welcome guide**, language selector, session indicator and **Collapse sidebar**. The Workspace and result views, and windows narrower than 1200 px, start with icons only until you choose otherwise; your choice is remembered. On a phone-width window it becomes a compact top bar. |
 | Model header | Model name, revision, dimension, unit system, readiness notice; automatic save state and **Duplicate setup** |
-| Quick-action bar | Under the model header on every stage: the next-action guidance with **Open this step**, then **Generate mesh → Prepare deck → Run Abaqus** (keyboard **Alt+Shift+M / D / R**). The next step is highlighted, finished steps show a check, and a disabled step names what is missing in its tooltip. They run exactly the same actions and checks as the Mesh and Results panes; regenerating a mesh whose fixed nodes were reviewed still asks first in the Mesh pane. While an analysis runs, the last button opens it. |
+| Quick-action bar | Under the model header on every stage: the next-action guidance with **Open this step**, then **Generate mesh → Prepare deck → Run Abaqus** (keyboard **Alt+Shift+M / D / R**). The next step is highlighted, finished steps show a check, and a disabled step names what is missing in its tooltip. They run exactly the same actions and checks as the Mesh and Results panes; regenerating a mesh whose fixed nodes were reviewed still asks first in the Mesh pane. While an analysis runs, the last button opens it; once the model is changed, it submits the next one. |
 | Workflow steps | One row under the quick-action bar, each step with its configuration state |
 | Assembly tree | Left column: parts, regions and edges, with **Undo**, **Redo** and **History** under them on every step |
 | Setup panel | Beside the tree: the fields of the selected step or CAD entity, with **Manual** and **Next** at the top |
@@ -292,6 +292,9 @@ The header shows one language button labelled with the destination language (`En
     the displayed reason: correct invalid input, generate a compatible mesh, review fixed nodes,
     configure the Abaqus launcher or prepare a current deck. A motion-only or friction edit reuses the
     mesh but needs a new deck.
+    You do not have to wait for the result: change this model or open another one, prepare it and submit
+    again. Runs are solved one after another in the order of submission. A waiting run shows how many come
+    before it, on the run page and on the Dashboard.
 11. **Results** — opens on **von Mises** and element probing when the run contains stress (otherwise
     on displacement magnitude and node probing). Switch the **Field**, set the displacement (0–5 mm) or stress (0–0.50 MPa) range
     (fixed default, run-wide auto, or editable limits), toggle mesh edges and

@@ -18,6 +18,7 @@ import { Badge, JobActions } from './Dashboard'
 import { solverFailureMessage } from './features/workspace/solverDiagnostic'
 import { sectionPlaneMessage } from './features/workspace/importDiagnostic'
 import Viewport from './Viewport'
+import { showAnnotations, useAnnotations } from './viewportAnnotations'
 import type { Picked, ResultFrame, ResultInstance } from './viewportModel'
 import {
   materialTopology,
@@ -508,6 +509,7 @@ export function RunView({
   // arrows and the spatial graph always read the displayed frame's arrays.
   const [pressureProfile, setPressureProfile] = useState<string | null>(null)
   const [showPressureArrows, setShowPressureArrows] = useState(true)
+  const annotated = useAnnotations()
   const [pressureSelected, setPressureSelected] = useState<number | null>(null)
   const [pressureHover, setPressureHover] = useState<number | null>(null)
   // Two-row export controls. The interval is user-editable and independent per
@@ -2281,14 +2283,18 @@ export function RunView({
                   <input
                     type="checkbox"
                     data-testid="pressure-arrows-toggle"
-                    checked={showPressureArrows}
+                    checked={showPressureArrows && annotated}
                     disabled={!doorProfiles.length}
                     title={
                       doorProfiles.length
                         ? undefined
                         : t('run.pressureArrowsUnavailable')
                     }
-                    onChange={(event) => setShowPressureArrows(event.target.checked)}
+                    onChange={(event) => {
+                      setShowPressureArrows(event.target.checked)
+                      // Arrows are annotations: asking for them brings those back.
+                      if (event.target.checked) showAnnotations(true)
+                    }}
                   />
                   {t('run.pressureArrows')}
                 </label>
@@ -2758,7 +2764,7 @@ export function RunView({
                           {t('run.pressureStationsUnavailable')}
                         </p>
                       ) : null}
-                      {showPressureArrows && pressureStationsOk && pressureMapping.ok && (
+                      {showPressureArrows && annotated && pressureStationsOk && pressureMapping.ok && (
                         <div className="pressure-scale" data-testid="pressure-scale">
                           <svg width={70} height={12} aria-hidden="true">
                             <line
@@ -2843,7 +2849,7 @@ export function RunView({
                         </div>
                       ) : (
                         <small data-testid="pressure-readout-prompt">
-                          {t('run.pressureSelectStation')}
+                          {t(showPressureArrows && annotated ? 'run.pressureSelectStation' : 'run.pressureSelectValues')}
                         </small>
                       )}
                       <div className="export-controls" data-testid="pressure-export">

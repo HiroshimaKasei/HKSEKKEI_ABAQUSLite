@@ -231,6 +231,8 @@ export interface ViewportProps {  dimension: '2D' | '3D'
    * A display copy only: it has no labels or values of its own.
    */
   mirror?: boolean
+  /** A clip tool is on: its lines and hole markers stay, also when annotations are hidden. */
+  clipTool?: boolean
   /**
    * Interactive section cut. The boundary is the selected face's eligible
    * exterior polyline in model XY; points are always snapped onto it before
@@ -294,6 +296,8 @@ export interface Surface {
   materials?: string[]
   /** Which display overlay produced this surface; never a pick target. */
   overlay?: 'material-perimeter' | 'material-interface'
+  /** A guide line or marker, not a part: hidden together with the labels. */
+  annotation?: boolean
 }
 export interface Scene {
   surfaces: Surface[]
@@ -871,7 +875,7 @@ export function makeScene(props: ViewportProps): Scene {
     surfaces.push(...materialOutlineSurfaces(props))
     if (props.results.guide?.length) {
       surfaces.push({ key: 'welt-guide', kind: 'edge', points: props.results.guide,
-        cells: [props.results.guide.map((_, i) => i)], color: '#235ad7', meshEdges: false })
+        cells: [props.results.guide.map((_, i) => i)], color: '#235ad7', meshEdges: false, annotation: true })
     }
     return {
       surfaces,
@@ -961,6 +965,7 @@ export function makeScene(props: ViewportProps): Scene {
             : p.entity.startsWith('clip-') ? '#3c4a52'
               : cadColor(p.source ?? p.entity, p.component, props.colors ?? {}),
       meshEdges: p.meshEdges ?? false,
+      annotation: p.entity.endsWith('-guide') || p.entity.startsWith('clip-path-') || p.entity === 'clip-holes',
     })
   }
   return { surfaces, range: null }

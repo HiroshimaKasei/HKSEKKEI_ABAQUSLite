@@ -142,6 +142,8 @@ While Abaqus runs, open the run page and click **Refresh result now** to see the
   value of the simulated half. Curves, CSV and exports do not change. Results of early versions without this
   symmetry condition start with it off, because their halves may not join.
 - Mesh edges that would hide the colours are left out until you zoom in.
+- **Labels**, the eye button in the picture, hides the guide line, the angle and the texts over the parts. The parts, the colours and
+  the colour legend stay ([1.5](01-getting-started.md#labels)). It works in the setup too.
 
 ![A bend up, shown as one whole unit (manufactured test data)](../images/en/w06-result-mirrored.jpg)
 

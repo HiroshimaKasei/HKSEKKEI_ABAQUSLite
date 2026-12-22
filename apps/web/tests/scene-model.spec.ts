@@ -182,6 +182,8 @@ test('two swept bricks expose ten faces with native element labels and measured 
   expect(faces.magnitudes?.every(v => v === 0.25)).toBe(true)
   expect(Math.max(...faces.points.map(xyz => xyz[2]))).toBe(1.75)
   expect(result.surfaces.find(s => s.key === 'welt-guide')?.points).toEqual(guide)
+  // The guide is a line over the part and can be hidden; the part cannot.
+  expect(result.surfaces.filter(s => s.annotation).map(s => s.key)).toEqual(['welt-guide'])
 })
 
 test('the mirrored half reuses the simulated surfaces and answers with their labels', () => {

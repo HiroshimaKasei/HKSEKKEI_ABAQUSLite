@@ -34,6 +34,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import Viewport from './Viewport'
+import { useAnnotations } from './viewportAnnotations'
 import RejectedDrawing, { type ImportPreview } from './features/workspace/RejectedDrawing'
 import { useCompatibility } from './Compat'
 import type {
@@ -294,6 +295,9 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
   const [setupTab, setSetupTab] = useState<string>(clipMode ? 'panel' : 'path')
   const [clipTool, setClipTool] = useState<ClipTool | null>(null)
   const [clipStandoff, setClipStandoff] = useState(10)
+  const annotated = useAnnotations()
+  // A clip tool belongs to its tab; without its button nobody could switch it off.
+  useEffect(() => setClipTool(null), [stage, setupTab])
   const [profileMeshView, setProfileMeshView] = useState(false)
   const editingProfile = followability && (stage === 'components' || stage === 'materials')
   const profileView = editingProfile || (followability && stage === 'mesh' && profileMeshView)
@@ -2651,6 +2655,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
               onCutCancel={wallEditing ? cancelWalls : resetCut}
               guide={null}
               angleMark={angleMark}
+              clipTool={!!clipTool}
               diagnostics={assemblyDiagnostics}
             />}
           </div>
@@ -2661,7 +2666,8 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                 {m.name}
               </span>
             ))}
-            {!profileView && <span>
+            {/* Hidden with its line, but keeps its place: the picture must not change size. */}
+            {!profileView && <span style={followability && !clipMode && !annotated ? { visibility: 'hidden' } : undefined}>
               <b style={{ background: clipMode ? '#80949b' : followability ? '#235ad7' : '#50616e' }} />
               {t(clipMode ? 'clip.legendPanel' : followability ? 'welt.guide' : 'workspace.rigidPanel')}
             </span>}
@@ -2670,7 +2676,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
             {(() => {
               // One line at every step, so the viewport never shifts when the
               // hint changes length; the full hint is in the tooltip.
-              const hint = geometryBoxActive ? t(materialPicking ? 'materials.boxHint' : 'components.boxHint') : profileView ? t('workspace.hint2d') : clipMode ? t(clipTool ? (clipTool.kind === 'add' ? 'clip.clickSeal' : 'clip.clickPanel') : 'clip.hint') : followability ? t('welt.guide') : dimension ? t('workspace.hint3d') : t('workspace.hint2d')
+              const hint = geometryBoxActive ? t(materialPicking ? 'materials.boxHint' : 'components.boxHint') : profileView ? t('workspace.hint2d') : clipMode ? t(clipTool ? (clipTool.kind === 'add' ? 'clip.clickSeal' : 'clip.clickPanel') : annotated ? 'clip.hint' : 'workspace.hint3d') : followability && annotated ? t('welt.guide') : dimension ? t('workspace.hint3d') : t('workspace.hint2d')
               return <span title={hint}>
                 <MousePointer2 />
                 <span className="canvas-hint">{hint}</span>

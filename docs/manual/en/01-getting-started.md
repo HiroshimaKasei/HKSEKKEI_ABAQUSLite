@@ -68,8 +68,24 @@ panel, and explanations are folded away under the fields. Click a folded line to
 | **Workflow** | The steps, in one row over the work area. Work from left to right. A green tick means the stage is complete; an empty circle means something is missing (hover it); a warning triangle means it is usable but needs review (for example mesh-quality warnings). |
 | **Setup panel** | The settings of the selected step. At the top, the book button opens the manual at this step, and **Next** opens the following step. The Mesh step of OTR and clip followability has tabs. |
 | **Figure** | On Motion (2D) and on the guide, panel and wall settings (3D): a figure that follows your values. Click a field to highlight its dimension. **Enlarge the figure** opens it full size, with a summary and the meaning of each symbol. |
-| **Viewport** | The drawing, mesh or result. Wheel zooms, Shift + drag or middle drag pans, **F** or the frame button fits the view. **2D / 3D** switches the view. |
+| **Viewport** | The drawing, mesh or result. Wheel zooms, Shift + drag or middle drag pans, **F** or the frame button fits the view. **2D / 3D** switches the view. The eye button **Labels** hides the lines, angles and labels (see below). |
 | **Assembly tree** | Every component with its role. The pencil renames a component (the CAD identity is kept) and the eye hides it. In the 2D simulations, the red bin deletes it from the model at once, without asking, and the amber button (**Disable**) leaves it out of the simulation but keeps it in the model. **History** under the tree has **Undo** and **Redo**, in every step. |
+
+<a id="labels"></a>
+### A picture without lines, angles and labels
+
+The eye button (**Labels**) at the right of every picture hides what is drawn over the parts, and shows it again:
+
+- **Hidden:** guide and path lines, the bend angle, arrows, contact and clearance marks, hole markers, the axes, the
+  scale bar, the name of the view and the text at the pointer.
+- **Not hidden:** the parts, the mesh, the colours and the colour legend. **Mesh edges**, **Node markers** and
+  **Material outlines** in the results have their own switches.
+- **Shown while you need it:** the line of a cut or wall that you draw, the fixed nodes while you select them, and the
+  lines and holes while a clip tool is on. The outline of the selected part, edge or node also stays; **Esc** in the
+  picture removes it.
+
+The choice applies to the setup, the results and the live picture, and is remembered on this PC. It changes only the
+picture, never the model, the results or the exports.
 
 ## 1.6 Saving and files
 

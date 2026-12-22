@@ -408,6 +408,7 @@ test('the live picture of a bend shows the mirrored half until it is switched of
     status: 'ready', dimension: '3D', step: 'Followability', step_ordinal: 0, frame_ordinal: 2, increment: 4, xy_symmetry: symmetry,
     instances: [{ name: 'WS-1', nodes, elements: [{ label: 1, type: 'C3D8RH', connectivity: [5, 6, 7, 8, 1, 2, 3, 4] }] }],
     maximum: 0.1, frame: { time: 0.2, displacements: { 'WS-1': nodes.map(([id]) => [id, 0, 0.1, 0]) } },
+    guide: [[0, 0, 0], [0, 0, 1]],
   })
   let symmetry = false
   await page.route('**/api/jobs/' + JOB_ID + '/preview', route => route.fulfill({ json: reply(symmetry) }))
@@ -424,4 +425,11 @@ test('the live picture of a bend shows the mirrored half until it is switched of
   await expect(view).toHaveAttribute('data-mirrored', 'on')
   await mirror.uncheck()
   await expect(view).toHaveAttribute('data-mirrored', 'off')
+  // The guide line of the live picture follows the switch for lines and labels.
+  const host = view.locator('.seal-vtk-host')
+  await expect(host).toHaveAttribute('data-guides', '1')
+  await view.getByTestId('annotations-toggle').click()
+  await expect(host).toHaveAttribute('data-guides', '0')
+  await expect(view.locator('.seal-vtk-orientation')).toHaveCount(0)
+  await expect(view.locator('.seal-vtk-legend')).toBeVisible()
 })

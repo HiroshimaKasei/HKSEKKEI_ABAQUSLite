@@ -250,6 +250,9 @@ export class ViewportRenderer {
   /** Results viewport: solid white background, no section grid. */
   plain = false
   private started = false
+  /** Axes, scale bar and the guide lines of the scene. The rest is passed in only when shown. */
+  private annotations = true
+  private guides = true
   /** Told whether mesh lines were left out because they would hide the colours. */
   onDenseEdges: (dense: boolean) => void = () => undefined
   constructor(
@@ -307,6 +310,7 @@ export class ViewportRenderer {
     }
     this.actors = next
     this.scene = scene
+    this.showGuides()
     this.dimension = dimension
     // Observable actor count for regression tests: a leaked or collided actor
     // shows up here before it can be seen as a wrong pick.
@@ -365,6 +369,28 @@ export class ViewportRenderer {
       this.draw()
     }
     if (scene.surfaces.length) this.started = true
+  }
+  /**
+   * Guide lines keep their place in the scene, so hiding them moves neither the
+   * camera nor the size of the drawing. A hidden line cannot be picked.
+   */
+  setAnnotations(shown: boolean, guides: boolean) {
+    if (shown === this.annotations && guides === this.guides) return
+    this.annotations = shown
+    this.guides = guides
+    this.showGuides()
+    // The first scene draws itself.
+    if (this.started) this.draw()
+  }
+  private showGuides() {
+    let visible = 0
+    for (const item of this.actors)
+      if (item.surface.annotation) {
+        item.actor.setVisibility(this.guides)
+        item.twin?.setVisibility(this.guides)
+        if (this.guides) visible++
+      }
+    this.host.dataset.guides = String(visible)
   }
   private discard(item: ReturnType<typeof makeActor>) {
     this.renderer.removeActor(item.actor)
@@ -531,9 +557,9 @@ export class ViewportRenderer {
         },
       }
     }
-    this.projected = this.scene.surfaces.map((surface) => projection(surface, false))
-    if (this.scene.mirror)
-      this.projected.push(...this.scene.surfaces.map((surface) => projection(surface, true)))
+    const drawn = this.scene.surfaces.filter((surface) => this.guides || !surface.annotation)
+    this.projected = drawn.map((surface) => projection(surface, false))
+    if (this.scene.mirror) this.projected.push(...drawn.map((surface) => projection(surface, true)))
     this.drawOverlay()
     this.publishViewState()
   }
@@ -701,7 +727,7 @@ export class ViewportRenderer {
     this.drawCut(ctx)
     this.drawPressure(ctx)
     this.drawDiagnostics(ctx)
-    if (!this.axes.length || !this.scene.surfaces.length) return
+    if (!this.annotations || !this.axes.length || !this.scene.surfaces.length) return
     const scale =
       this.height / (2 * this.renderer.getActiveCamera().getParallelScale())
     const origin = [38, this.height - 39],

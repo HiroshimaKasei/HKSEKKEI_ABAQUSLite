@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Maximize, Minus, Plus } from 'lucide-react'
+import { Eye, EyeOff, Maximize, Minus, Plus } from 'lucide-react'
 import { makeScene, ramp, type Picked, type ViewportProps } from './viewportModel'
 import { ViewportRenderer } from './viewportRenderer'
+import { showAnnotations, useAnnotations } from './viewportAnnotations'
 import { useI18n } from './i18n'
 import './viewport.css'
 
@@ -16,6 +17,7 @@ export type {
 
 export function Viewport(props: ViewportProps) {
   const { t, formatNumber } = useI18n()
+  const annotated = useAnnotations()
   // The renderer effect must not depend on the language: recreating it would
   // discard the camera state the user is working with.
   const translate = useRef(t)
@@ -306,7 +308,8 @@ export function Viewport(props: ViewportProps) {
         },
         { signal, passive: false },
       )
-      el.addEventListener(
+      // The buttons over the picture belong to it: Escape works right after a click on one.
+      el.parentElement!.addEventListener(
         'keydown',
         (e) => {
           if (e.key.toLowerCase() === 'f') {
@@ -343,6 +346,17 @@ export function Viewport(props: ViewportProps) {
     }
   }, [])
 
+  // What a tool draws with stays: the cut and wall lines, the selection box and
+  // the outline of a pick always, the clip lines and fixed nodes while in use.
+  const guides = annotated || !!props.clipTool
+  useEffect(() => {
+    try {
+      controller.current?.setAnnotations(annotated, guides)
+    } catch (e) {
+      // Without WebGL every drawing fails; the page around the picture must stay.
+      setError(translate.current('viewport.displayError') + ' ' + String(e))
+    }
+  }, [annotated, guides])
   useEffect(() => {
     if (!controller.current) return
     controller.current.lengthUnit = props.lengthUnit ?? 'mm'
@@ -367,11 +381,11 @@ export function Viewport(props: ViewportProps) {
   // The partition guide is an overlay in model space; it never becomes a
   // pickable CAD primitive and never enters the saved model.
   useEffect(() => {
-    controller.current?.setGuide(props.guide ?? [])
-  }, [props.guide])
+    controller.current?.setGuide((annotated && props.guide) || [])
+  }, [props.guide, annotated])
   useEffect(() => {
-    controller.current?.setAngleMark(props.angleMark ?? null)
-  }, [props.angleMark])
+    controller.current?.setAngleMark((annotated && props.angleMark) || null)
+  }, [props.angleMark, annotated])
   useEffect(() => {
     if (!props.cut?.active) setCutHover(null)
     const cut = props.cut
@@ -382,13 +396,13 @@ export function Viewport(props: ViewportProps) {
   // Pressure glyphs are an overlay on the exact displayed geometry: the same
   // frame, deformation toggle and scale as the contour. They are never picked.
   useEffect(() => {
-    controller.current?.setPressureArrows(props.pressureArrows ?? null)
-  }, [props.pressureArrows, scene])
+    controller.current?.setPressureArrows((annotated && props.pressureArrows) || null)
+  }, [props.pressureArrows, scene, annotated])
   // Assembly diagnostic overlays are geometry-only: they draw the prescribed
   // motion and the measured witnesses and never change the scene or picking.
   useEffect(() => {
-    controller.current?.setDiagnostics(props.diagnostics ?? null)
-  }, [props.diagnostics, scene])
+    controller.current?.setDiagnostics((annotated && props.diagnostics) || null)
+  }, [props.diagnostics, scene, annotated])
 
   useEffect(() => {
     hover.current = null
@@ -397,9 +411,10 @@ export function Viewport(props: ViewportProps) {
   }, [props.selection, props.mode])
 
   const fixtureKey = (props.selectedNodes ?? []).join(',')
+  const fixtureShown = annotated || !!props.boxSelect
   useEffect(() => {
-    controller.current?.setSelection(props.selectedNodes ?? [])
-  }, [fixtureKey, props.selectedNodes])
+    controller.current?.setSelection((fixtureShown && props.selectedNodes) || [])
+  }, [fixtureKey, props.selectedNodes, fixtureShown])
   // Toolbar camera changes update the same signature pointer gestures record,
   // so the viewport has one authoritative camera identity.
   const recordCamera = () => {
@@ -434,6 +449,7 @@ export function Viewport(props: ViewportProps) {
         .join(',')}
       data-plain={props.plain ? 'true' : 'false'}
       data-mirrored={scene.mirror ? 'on' : 'off'}
+      data-annotations={annotated ? 'on' : 'off'}
       data-cut-phase={props.cut?.active ? props.cut.phase ?? 'start' : ''}
       data-preview-translation={
         props.previewTranslation ? JSON.stringify(props.previewTranslation) : ''
@@ -496,11 +512,25 @@ export function Viewport(props: ViewportProps) {
         >
           <Maximize size={15} />
         </button>
+        <button
+          type="button"
+          className="seal-vtk-annotations"
+          data-testid="annotations-toggle"
+          aria-pressed={annotated}
+          title={t(annotated ? 'viewport.annotationsHide' : 'viewport.annotationsShow')}
+          aria-label={t('viewport.annotations')}
+          onClick={() => showAnnotations(!annotated)}
+        >
+          {annotated ? <Eye /> : <EyeOff />}
+          <small>{t('viewport.annotationsShort')}</small>
+        </button>
       </div>
-      <div className="seal-vtk-orientation">
-        {props.dimension === '2D' ? t('viewport.xySection') : t('viewport.segment3d')}
-        {scene.mirror && ' · ' + t('viewport.mirroredView')}
-      </div>
+      {annotated && (
+        <div className="seal-vtk-orientation">
+          {props.dimension === '2D' ? t('viewport.xySection') : t('viewport.segment3d')}
+          {scene.mirror && ' · ' + t('viewport.mirroredView')}
+        </div>
+      )}
       {error && (
         <div role="alert" className="seal-vtk-empty">
           {error}
@@ -547,7 +577,7 @@ export function Viewport(props: ViewportProps) {
           )}
         </div>
       )}
-      {hoverLabel && <div className="seal-vtk-tip">{hoverLabel}</div>}
+      {annotated && hoverLabel && <div className="seal-vtk-tip">{hoverLabel}</div>}
     </div>
   )
 }

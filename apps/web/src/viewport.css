@@ -68,6 +68,23 @@
   width: 21px;
   height: 21px;
 }
+/* The one tool with a name under its icon: it hides what the others only move. */
+.seal-vtk-tools .seal-vtk-annotations {
+  align-content: center;
+  gap: 1px;
+}
+.seal-vtk-tools .seal-vtk-annotations svg {
+  width: 19px;
+  height: 19px;
+}
+.seal-vtk-tools .seal-vtk-annotations small {
+  font-size: 10.5px;
+  line-height: 1.1;
+}
+.seal-vtk-tools .seal-vtk-annotations[aria-pressed='false'] {
+  color: #536975;
+  background: #eef2f5;
+}
 .seal-vtk-tools button:hover:not(:disabled) {
   background: #e8f0f5;
   border-color: #3d6880;

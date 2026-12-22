@@ -165,6 +165,8 @@ while Abaqus runs, with both halves of the seal; see [6.4](#read).
   value of the simulated half. Curves, CSV and exports do not change. Results of early versions without this
   symmetry condition start with it off, because their halves may not join.
 - Mesh edges that would hide the colours are left out until you zoom in.
+- **Labels**, the eye button in the picture, hides the guide line and the texts over the parts. The parts, the colours and
+  the colour legend stay ([1.5](01-getting-started.md#labels)). It works in the setup too.
 
 | What you see | What it means |
 |---|---|

@@ -135,6 +135,15 @@ test('native sample order is mapped to the profile station by node identity', as
   expect((tipPx[0] - tailPx[0]) / pixelLength).toBeCloseTo(0.6, 2)
   expect((tipPx[1] - tailPx[1]) / pixelLength).toBeCloseTo(-0.8, 2)
 
+  // Arrows are annotations: hidden with the other labels, shown again on request.
+  const arrows = page.getByTestId('pressure-arrows-toggle')
+  await page.getByTestId('annotations-toggle').click()
+  await expect(host).toHaveAttribute('data-pressure-arrows', '0')
+  await expect(arrows).not.toBeChecked()
+  await arrows.check()
+  await expect(host).toHaveAttribute('data-pressure-node', '2')
+  await expect(page.getByTestId('annotations-toggle')).toHaveAttribute('aria-pressed', 'true')
+
   // The two-row CSV is emitted from the same mapped samples. Original sampling
   // makes the two measured stations explicit.
   await page.getByTestId('pressure-sampling').selectOption('original')

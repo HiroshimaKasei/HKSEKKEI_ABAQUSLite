@@ -120,8 +120,8 @@ test('the viewport exposes exactly three comfortably sized icon tools', async ({
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/#workspace/' + revision.id)
   const tools = page.locator('.seal-vtk-tools button')
-  await expect(tools).toHaveCount(3)
-  for (const name of ['Zoom in', 'Zoom out', 'Fit and reset view']) {
+  await expect(tools).toHaveCount(4)
+  for (const name of ['Zoom in', 'Zoom out', 'Fit and reset view', 'Lines, angles and labels']) {
     const box = (await page.getByRole('button', { name }).boundingBox())!
     expect(box.width).toBeGreaterThanOrEqual(40)
     expect(box.height).toBeGreaterThanOrEqual(40)

@@ -1332,6 +1332,7 @@ export const ja = {
   'run.pressureForceReadout': 'CNORMF ({fx}, {fy}) {unit}',
   'run.pressureNoForce':
     'この節点の CNORMF がないため矢印は表示しません。測定された接触圧はグラフに残ります。',
+  'run.pressureSelectValues': 'グラフ上の点を選ぶと、値を確認できます。接触圧の矢印をオンにすると、ドア上の節点も表示します。',
   'run.pressureSelectStation': 'グラフ上の点を選ぶと、同じ節点の値と矢印を確認できます。',
   'run.pressureAmbiguous':
     '同一節点に矛盾する接触観測が {count} 件あるため、その値は表示しません。',
@@ -1490,6 +1491,10 @@ export const ja = {
   'viewport.zoomIn': '拡大',
   'viewport.zoomOut': '縮小',
   'viewport.fit': '全体表示に戻す',
+  'viewport.annotations': '線・角度・注記',
+  'viewport.annotationsShort': '注記',
+  'viewport.annotationsHide': '線・角度・注記を隠す',
+  'viewport.annotationsShow': '線・角度・注記を表示',
   'viewport.xySection': 'XY 断面',
   'viewport.segment3d': '3D セグメント',
   'viewport.denseEdges': '拡大するとメッシュの辺を表示します',

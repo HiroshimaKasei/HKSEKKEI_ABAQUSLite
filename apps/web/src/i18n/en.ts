@@ -1347,6 +1347,8 @@ export const en: Dictionary = {
   'run.pressureForceReadout': 'CNORMF ({fx}, {fy}) {unit}',
   'run.pressureNoForce':
     'No CNORMF direction at this node, so no arrow is drawn; the measured pressure remains on the graph.',
+  'run.pressureSelectValues':
+    'Select a point on the graph to read its values. Tick Pressure arrows to see its node on the door as well.',
   'run.pressureSelectStation':
     'Select a point on the graph to identify the same node on the door and read its values.',
   'run.pressureAmbiguous':
@@ -1506,6 +1508,10 @@ export const en: Dictionary = {
   'viewport.zoomIn': 'Zoom in',
   'viewport.zoomOut': 'Zoom out',
   'viewport.fit': 'Fit and reset view',
+  'viewport.annotations': 'Lines, angles and labels',
+  'viewport.annotationsShort': 'Labels',
+  'viewport.annotationsHide': 'Hide the lines, angles and labels',
+  'viewport.annotationsShow': 'Show the lines, angles and labels',
   'viewport.xySection': 'XY section',
   'viewport.segment3d': '3D segment',
   'viewport.denseEdges': 'Zoom in to see the mesh edges',

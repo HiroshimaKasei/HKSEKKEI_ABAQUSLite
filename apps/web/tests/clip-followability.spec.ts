@@ -143,4 +143,19 @@ test('clip followability: lay clips out at a pitch and bind them to panel holes'
     await expect(page.getByTestId('clip-hole-' + id)).toContainText(`Bound to hole ${hole} (4.00 × 2.00 mm)`)
     await expect(page.getByTestId('clip-row-' + id)).toContainText('travel 7.30 mm')
   }
+
+  // Three path lines and the hole discs can be hidden; they return for the clip tools.
+  const host = page.locator('.seal-vtk-host')
+  await expect(host).toHaveAttribute('data-guides', '4')
+  await page.getByTestId('annotations-toggle').click()
+  await expect(host).toHaveAttribute('data-guides', '0')
+  await page.getByTestId('clip-add-pick').click()
+  await expect(host).toHaveAttribute('data-guides', '4')
+  await page.getByTestId('clip-add-pick').click()
+  await expect(host).toHaveAttribute('data-guides', '0')
+  // A tool that is still on ends with its tab.
+  await page.getByTestId('clip-add-pick').click()
+  await expect(host).toHaveAttribute('data-guides', '4')
+  await openSetupTab(page, 'step')
+  await expect(host).toHaveAttribute('data-guides', '0')
 })

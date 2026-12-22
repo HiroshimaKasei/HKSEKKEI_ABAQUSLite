@@ -121,7 +121,9 @@ Then give every clip its hole:
 - **Set every hole straight ahead** uses the first panel point in front of each clip. Use it when the panel
   has no holes.
 
-An orange line runs from each clip to its target, and the row shows the travel. **Distance from the start**
+An orange line runs from each clip to its target, and the row shows the travel. **Labels**, the eye button in the
+picture, hides the lines and the orange discs; they come back while you pick a hole or add a clip on the seal
+([1.5](01-getting-started.md#labels)). **Distance from the start**
 and **Offset across the face** move one clip. The list scrolls by itself when there are many clips.
 
 Practice panel: use a pitch of **50 mm**. Three clips fit, at 25, 75 and 125 mm. Then click **Bind every clip to

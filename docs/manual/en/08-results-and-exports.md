@@ -22,8 +22,9 @@ has its own colour, and the same tag is shown while the run is in progress.
 | **Colour range** | **Fixed default** (0–5 mm for displacement, 0–0.50 MPa for stress), **Auto** (run-wide maximum) or **Manual** limits. The legend marks clipped values; probes and exports are never clipped. |
 | **Mesh edges**, **Node markers**, **Deformed**, deformation scale | Display options. The scale only exaggerates the drawing. On a 3D result, mesh edges that would hide the colours are left out until you zoom in. |
 | **Mirrored half** | Only for 3D Welt and 3D OTR, which solve half of the seal: draws the other half as a mirror image. See [5.4](05-welt-followability.md#read) and [6.4](06-otr-followability.md#read). |
+| **Labels** (eye button in the picture) | Hides the guide line, the angle, arrows, axes, scale bar and texts over the parts, and shows them again. The colours and the legend stay. See [1.5](01-getting-started.md#labels). |
 | **Material outlines** | Draws each material's boundary and the interfaces between materials. |
-| **Pressure arrows** | Door contact pressure as arrows. **Automatic (screen size)** or **Manual (model mm)** with a calibration such as *10 kPa = 5 mm*. |
+| **Pressure arrows** | Door contact pressure as arrows. **Automatic (screen size)** or **Manual (model mm)** with a calibration such as *10 kPa = 5 mm*. The arrows are hidden together with **Labels**; ticking this shows both again. |
 
 Missing data is never shown as zero: a quantity that was not requested or could not be extracted is
 listed under **Unavailable outputs**.

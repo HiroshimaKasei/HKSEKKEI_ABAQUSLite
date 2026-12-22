@@ -123,7 +123,7 @@ On desktop, the page does not scroll. Every step of every simulation shows its f
 | Workflow steps | One row under the quick-action bar, each step with its configuration state |
 | Assembly tree | Left column: parts, regions and edges, with **Undo**, **Redo** and **History** under them on every step |
 | Setup panel | Beside the tree: the fields of the selected step or CAD entity, with **Manual** and **Next** at the top |
-| Drawing field | White geometry, mesh and result viewport with zoom / fit tools on the right |
+| Drawing field | White geometry, mesh and result viewport with zoom / fit tools and the **Labels** switch on the right |
 | Analysis actions | At the top of the Results properties. Includes **Prepare input deck**, **Save model and run…** (or **Submit Abaqus analysis** once the model is saved), deck status, inspection and download, run name, CPU count, launcher status and the active-run link |
 | Footer | Save state, validation message, worker phase |
 
@@ -739,6 +739,14 @@ Select a measured frame, enable **Deformed geometry**, set the deformation scale
   the node or element it is a copy of. Results of early versions without the symmetry condition start with
   it off; when you switch it on, a note says that the halves may not join. The view is fitted again when you
   switch, unless you have turned, moved or zoomed it. The STL export has its own option.
+- **Labels**, the eye button at the right of every picture, hides what is drawn over the parts: guide and path
+  lines, the bend angle, arrows, contact and clearance marks, hole markers, axes, scale bar, the name of the
+  view and the text at the pointer. The parts, the mesh, the colours and the colour legend stay. Labels are
+  shown by default. The choice applies to the setup, results and the live picture, and is remembered on this
+  PC; it never changes a model, a result or an export. What a tool needs stays while you use it: the line of a
+  cut or wall, fixed nodes being selected, and the lines and holes of the clip tools. The outline of the
+  selected part, edge or node stays until you press **Esc** in the picture.
+  Ticking **Pressure arrows** shows hidden labels again.
 - **Mesh edges** are on by default in Results and remain an independent toggle. On a 3D result they are
   left out while they would hide the colours; the legend then says **Zoom in to see the mesh edges**.
   **Material outlines**

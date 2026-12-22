@@ -71,7 +71,8 @@ def test_pictures_and_links_of_a_chapter_exist(client, language, chapter):
         target = (MANUAL / language / name).resolve() if name else MANUAL / language / f"{chapter}.md"
         assert target.exists(), address
         if section and target.suffix == ".md":
-            assert f'<a id="{section}"></a>' in target.read_text(encoding="utf-8"), address
+            # The reader opens an anchor at the heading below it.
+            assert f'<a id="{section}"></a>\n#' in target.read_text(encoding="utf-8"), address
         if target.suffix == ".jpg":
             assert target.parent.name == language, address
             assert client.get(f"/api/manual/images/{language}/{target.name}").headers["content-type"] == "image/jpeg"

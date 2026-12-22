@@ -1,6 +1,6 @@
 # Current agent handoff
 
-Updated 22 December 2026 for the mirrored half of the 3D bends, the bend direction, updates that were found but not installed, the insertion-force simulation, the setup layout and the manual inside the application (see below). Earlier documentation baseline: commit 193b653. At entry the only untracked path was .codex/; preserve this local configuration and do not commit it by default.
+Updated 22 December 2026 for the switch that hides lines, angles and labels, the mirrored half of the 3D bends, the bend direction, updates that were found but not installed, the insertion-force simulation, the setup layout and the manual inside the application (see below). Earlier documentation baseline: commit 193b653. At entry the only untracked path was .codex/; preserve this local configuration and do not commit it by default.
 
 ## Start here
 
@@ -43,6 +43,15 @@ If the task is meshing development, start with the outstanding candidate control
 
 - **A client always updates with its old updater.** Never add a tracked file at a path that older versions ignored or created: the old updater refuses it. That is why the practice drawings are in `examples/practice`.
 - **Open.** The reported PC itself was not seen. If it still does not update, its `.local\update.json` and newest `.local\logs\server-*.log` give the reason.
+
+## Switch for lines, angles and labels (22 December 2026)
+
+- **Request.** Show and hide the lines, angles and any annotation in the pictures, above all in the bending simulations.
+- **Behaviour.** The eye button **Labels** in the tool column of every viewport, shown by default, remembered in the browser profile (`abaqus-qol.annotations`). [Viewport.tsx](apps/web/src/Viewport.tsx) passes overlays to the renderer only while they are shown; scene lines carry `annotation: true` and are made invisible, so camera and bounds stay.
+- **Rule for new overlays.** Anything new that is drawn over the parts must follow the switch, unless a tool draws with it. Give a new scene line `annotation: true`; gate a new canvas overlay in `Viewport.tsx`.
+- **Outstanding.** The internal Word/PDF pair does not mention the button. Update both together on a PC with Word.
+
+Evidence: Python 858 passed, 33 skipped. Browser 279 passed, 34 skipped, 5 failed under load (the five pass alone). 1,939 texts in both languages, release `94a77a0d7df2`. Tests: [annotations.spec.ts](apps/web/tests/annotations.spec.ts). No solver run.
 
 ## Mirrored half of the 3D bends (22 December 2026)
 

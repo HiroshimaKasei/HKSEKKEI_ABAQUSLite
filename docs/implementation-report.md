@@ -1,5 +1,21 @@
 # Implementation report
 
+## Hide the lines, angles and labels of a picture · 22 December 2026
+
+The user asked for an option to show and hide the lines, the angles and any annotation in the pictures, above all for the bending simulations.
+
+**Switch.** The eye button **Labels** stands under the zoom buttons of every picture: setup, result, live picture and STEP page ([Viewport.tsx](../apps/web/src/Viewport.tsx)). Labels are shown by default. The choice is kept in the browser profile of this PC ([viewportAnnotations.ts](../apps/web/src/viewportAnnotations.ts)) and applies to all pictures at once.
+
+| Hidden | Stays |
+|---|---|
+| Guide and path lines, bend angle, pressure and motion arrows, contact and clearance marks, clip lines and hole discs, fixed nodes, axes, scale bar, name of the view, text at the pointer | Parts, mesh, colours and colour legend; mesh edges, node markers and material outlines, which have their own switches |
+
+**Tools keep what they need.** The line of a cut or wall, the selection box and the outline of a pick are always drawn. Fixed nodes return while the fixed-node box mode is on, clip lines and hole discs while a clip tool is on. **Pressure arrows** is shown unticked while labels are hidden, and ticking it shows them again.
+
+**Display only.** The guide lines of a 3D scene are made invisible, not removed ([viewportRenderer.ts](../apps/web/src/viewportRenderer.ts)), so neither the camera nor the size of the drawing changes; a hidden line cannot be picked. Nothing is saved to the model, and results and exports are unchanged.
+
+**Evidence.** All 1,939 texts exist in both languages; type check, encoding check and build passed (release `94a77a0d7df2`). Python: 858 passed, 33 skipped. Browser: 279 passed, 34 skipped, 5 failed in the full run on a loaded computer. The five (dropped connections of the test server in three, an ambiguous button name, a box drawn before the picture had settled) pass when run alone; the box test also passed eight repeats in a row. [annotations.spec.ts](../apps/web/tests/annotations.spec.ts) covers the setup, a bent result with its mirrored half, the cut tool, two windows, a PC without WebGL and the Japanese name; [clip-followability.spec.ts](../apps/web/tests/clip-followability.spec.ts) covers the clip tools. The switch was also looked at on the solved bend up of 22 December, in both languages. No solver was run for this change. A review found ten points, all corrected before the commit; the most important was a blank page on a PC without WebGL.
+
 ## Both halves of a 3D bend in the picture · 22 December 2026
 
 The user asked to see a bending result as one whole unit, also for simulations that are already finished, with the mirrored part shown by default, and to check the mirror plane first.

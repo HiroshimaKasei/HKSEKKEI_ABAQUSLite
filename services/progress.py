@@ -82,6 +82,8 @@ def plan_from_setup(setup):
         if setup.get("formulation") == "welt_followability":
             return normalise_plan([{"name": "Followability", "duration_s": 1.0}])
         motion = setup.get("motion") or {}
+        if (setup.get("analysis") or {}).get("mode") == "insertion_force":
+            return normalise_plan([{"name": "Insertion", "role": "door", "duration_s": motion.get("duration")}])
         if (setup.get("analysis") or {}).get("mode") == "holding_force":
             return normalise_plan([
                 {"name": "Insertion", "role": "door", "duration_s": motion.get("duration")},

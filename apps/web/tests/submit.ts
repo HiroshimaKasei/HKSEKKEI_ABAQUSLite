@@ -6,8 +6,10 @@ import type { Page } from './fixtures'
 
 /** Stub the operating-system selection while exercising the real file save. */
 export async function selectSavePath(page: Page, path: string, sha256?: string) {
+  // Kept, not { times: 1 }: removing the route while the page already sends the
+  // save request makes Playwright lose that request now and then.
   await page.route('**/api/files/pick?mode=save&**', (route) =>
-    route.fulfill({ json: { path, sha256 } }), { times: 1 })
+    route.fulfill({ json: { path, sha256 } }))
 }
 
 export async function prepareRunSave(page: Page) {

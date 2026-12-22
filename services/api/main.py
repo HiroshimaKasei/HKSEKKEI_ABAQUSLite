@@ -1105,8 +1105,8 @@ def create(body: NewProject):
             setup.extrusion.length = 150
             setup.extrusion.axial_size = 2.0
             setup.analysis.outputs = ["U", "RF", "S", "LE", "CSTRESS"]
-    elif body.simulation == "holding_force":
-        setup.analysis.mode = "holding_force"
+    elif body.simulation in ("holding_force", "insertion_force"):
+        setup.analysis.mode = body.simulation
         setup.motion.angle = 0
         setup.motion.stroke = 12
         setup.motion.duration = 1
@@ -1359,6 +1359,28 @@ def imported(jid: UUID):
             (job["project"], str(jid)),
         ).fetchone()
     return revision_payload(store.revision(row["id"]))
+
+
+@app.get("/api/manual/{path:path}")
+def manual_file(path: str):
+    """A page, a picture or a practice drawing of the manual that opens in the app."""
+    page = re.fullmatch(r"((?:images/)?(?:en|ja)/[\w-]+\.(?:md|jpg))", path)
+    drawing = re.fullmatch(r"examples/([\w-]+\.(?:dxf|step))", path)
+    if page:
+        file = ROOT / "docs" / "manual" / page[1]
+    elif drawing:
+        file = ROOT / "examples" / "manual" / drawing[1]
+    else:
+        raise KeyError("Manual page not found")
+    if not file.is_file():
+        raise KeyError("Manual page not found")
+    # An update replaces these files, so the browser asks again each time.
+    return FileResponse(
+        file,
+        filename=drawing[1] if drawing else None,
+        media_type="text/markdown; charset=utf-8" if file.suffix == ".md" else None,
+        headers={"Cache-Control": "no-cache"},
+    )
 
 
 @app.get("/api/revisions/{rid}/drawing")

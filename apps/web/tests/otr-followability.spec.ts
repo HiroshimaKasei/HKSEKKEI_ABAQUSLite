@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures'
 import { currentSetupId, saveRevision } from './save'
 import { settleViewport } from './viewport-ready'
+import { openSetupTab } from './setup-panel'
 
 test('OTR dimensions preview while typing, keep the camera and persist on commit', async ({ page, request }) => {
   await page.goto('/')
@@ -25,14 +26,18 @@ test('OTR dimensions preview while typing, keep the camera and persist on commit
   await expect(viewport).toHaveAttribute('data-dimension', '3D')
   await settleViewport(page)
   const defaults = [
-    ['Inside wall angle', '110'], ['Wall length', '20'], ['Wall toe offset', '10'],
-    ['Base tilt', '10'], ['Floor width', '30'], ['Supported baseline length', '80'],
-    ['Baseline bend radius', '30'], ['Baseline tangent angle', '40'],
+    ['path', 'Supported baseline length', '80'], ['path', 'Baseline bend radius', '30'], ['path', 'Baseline tangent angle', '40'],
+    ['wall', 'Inside wall angle', '110'], ['wall', 'Wall length', '20'], ['wall', 'Wall toe offset', '10'],
+    ['wall', 'Base tilt', '10'], ['wall', 'Floor width', '30'],
   ]
-  for (const [label, value] of defaults)
+  for (const [tab, label, value] of defaults) {
+    await openSetupTab(page, tab)
     await expect(page.getByRole('spinbutton', { name: new RegExp(label) })).toHaveValue(value)
-  for (const view of ['panel', 'baseline', 'seating', 'bond'])
+  }
+  for (const [tab, view] of [['seat', 'seating'], ['bond', 'bond'], ['path', 'baseline'], ['wall', 'panel']]) {
+    await openSetupTab(page, tab)
     await expect(page.getByTestId('otr-guide-' + view).getByRole('img')).toHaveAccessibleName(/.+/)
+  }
   const initialBounds = (await viewport.getAttribute('data-display-bounds'))!
   const box = (await host.boundingBox())!
   const x = box.x + box.width / 2, y = box.y + box.height / 2
@@ -58,22 +63,27 @@ test('OTR dimensions preview while typing, keep the camera and persist on commit
   await expect(viewport).toHaveAttribute('data-display-bounds', initialBounds)
   await expect(host).toHaveAttribute('data-camera', camera)
   const edits = [
-    ['Inside wall angle', '96'], ['Wall length', '18'], ['Wall toe offset', '9'],
-    ['Baseline bend radius', '25'], ['Baseline tangent angle', '49'],
-    ['Wall starting angle', '30'], ['Initial wall travel distance', '2'],
+    ['wall', 'Inside wall angle', '96'], ['wall', 'Wall length', '18'], ['wall', 'Wall toe offset', '9'],
+    ['path', 'Baseline bend radius', '25'], ['path', 'Baseline tangent angle', '49'],
+    ['seat', 'Wall starting angle', '30'], ['seat', 'Initial wall travel distance', '2'],
   ]
+  await openSetupTab(page, 'mesh')
   const resample = page.getByRole('checkbox', { name: 'Resample section boundaries' })
   await expect(resample).not.toBeChecked()
   await resample.check()
+  await openSetupTab(page, 'seat')
   await page.getByRole('combobox', { name: 'Wall starting distance', exact: true }).selectOption('manual')
-  for (const [label, value] of edits) {
+  for (const [tab, label, value] of edits) {
+    await openSetupTab(page, tab)
     const input = page.getByRole('spinbutton', { name: new RegExp(label) })
     await input.fill(value)
     await input.press('Tab')
   }
   await saveRevision(page)
   await expect(viewport).not.toHaveAttribute('data-display-bounds', initialBounds)
+  await openSetupTab(page, 'path')
   await expect(page.getByTestId('otr-guide-baseline')).toContainText('α 49°')
+  await openSetupTab(page, 'seat')
   await expect(page.getByTestId('otr-guide-seating')).toContainText('D 2 mm')
   await expect(page.getByRole('button', { name: 'Update preview' })).toHaveCount(0)
   await expect(host).toHaveAttribute('data-camera', camera)
@@ -93,8 +103,10 @@ test('OTR dimensions preview while typing, keep the camera and persist on commit
   } })
   await page.reload()
   await page.locator('[data-stage="mesh"]').click()
+  await openSetupTab(page, 'mesh')
   await expect(resample).toBeChecked()
-  for (const [label, value] of edits) {
+  for (const [tab, label, value] of edits) {
+    await openSetupTab(page, tab)
     await expect(page.getByRole('spinbutton', { name: new RegExp(label) })).toHaveValue(value)
   }
 })

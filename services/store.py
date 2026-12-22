@@ -880,7 +880,7 @@ def simulation_kind(formulation, analysis_mode):
     """The simulation type a run belongs to, as Settings and the guides name it."""
     if formulation in ("welt_followability", "otr_followability", "clip_followability", "extrusion_preview"):
         return formulation
-    return "holding_force" if analysis_mode == "holding_force" else "compression"
+    return analysis_mode if analysis_mode in ("holding_force", "insertion_force") else "compression"
 
 
 def public(row):

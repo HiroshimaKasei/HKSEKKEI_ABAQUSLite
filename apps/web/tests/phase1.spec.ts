@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './fixtures'
 import { saveRevision } from './save'
 import type { Revision } from '../src/api'
+import { showDetails } from './setup-panel'
 
 async function create(request: import('@playwright/test').APIRequestContext, name: string) {
   return (await (
@@ -82,6 +83,7 @@ test('mesh review shows structured component rows and hides the mesh digest', as
   await expect(door).toHaveAttribute('data-status', 'included')
   await expect(door).toContainText('R2D2')
 
+  await showDetails(page)
   const total = await page.getByTestId('included-total').innerText()
   expect(total).toMatch(/Included components: [\d,]+ of [\d,]+ mesh elements/)
 

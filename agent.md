@@ -1,6 +1,6 @@
 # Current agent handoff
 
-Updated 15 December 2026 for the client installer and desktop window (see below; commit 29eca73). Earlier documentation baseline: commit 193b653. At entry the only untracked path was .codex/; preserve this local configuration and do not commit it by default.
+Updated 22 December 2026 for the insertion-force simulation, the setup layout and the manual inside the application (see below). Earlier documentation baseline: commit 193b653. At entry the only untracked path was .codex/; preserve this local configuration and do not commit it by default.
 
 ## Start here
 
@@ -13,12 +13,13 @@ Updated 15 December 2026 for the client installer and desktop window (see below;
 | Workflow | Current behavior | Main implementation |
 |---|---|---|
 | 2D compression | Single/multiple seals, shared panel motions, Closing or Body seating then Closing; plane-stress implicit dynamics | [deck.py](integrations/abaqus/deck.py), [multiple.py](integrations/abaqus/multiple.py) |
+| 2D insertion force | One Insertion step, `analysis.mode = "insertion_force"`; fixture held for the whole run, 0–2 fixed walls; shares geometry, mesh identity and deck code with holding force | [holding geometry](packages/engineering/holding.py), [holding deck](integrations/abaqus/holding.py) |
 | 2D holding force | Insertion then Withdrawal, two fixed retaining walls, insertion-only fixture, free/guided transverse panel motion | [holding geometry](packages/engineering/holding.py), [holding deck](integrations/abaqus/holding.py) |
 | 3D Welt followability | Partitioned solid sweep, prescribed base guide, nonlinear static step | [Welt geometry](packages/engineering/welt.py), [Welt deck](integrations/abaqus/welt.py) |
 | 3D OTR followability | Bonded footprint, fixed floor, wall seating then followability, free overhang | [OTR geometry](packages/engineering/otr.py), [OTR deck](integrations/abaqus/otr.py) |
 | 3D clip followability | Straight extrusion, steel clip plates tied to a clip face, rigid STL/STEP panel, one implicit dynamic step driving each clip to its hole | [clip geometry](packages/engineering/clip.py), [clip deck](integrations/abaqus/clip.py), [panel store](services/panels.py), [setup UI](apps/web/src/features/clip/ClipSetup.tsx) |
 
-The Materials → Material region selector is shared by all four workflows. It lists enclosed unfilled faces as well as assigned regions. Assigning a card fills an enclosed insert; clearing it restores a void. Conforming interfaces share nodes, including at each longitudinal station in 3D. Geometry cannot determine actual rubber grades or whether an enclosed outline is metal or a cavity.
+The Materials → Material region selector is shared by all workflows. It lists enclosed unfilled faces as well as assigned regions. Assigning a card fills an enclosed insert; clearing it restores a void. Conforming interfaces share nodes, including at each longitudinal station in 3D. Geometry cannot determine actual rubber grades or whether an enclosed outline is metal or a cavity.
 
 Holding decks cap each step's maximum increment at duration/1000. The angle-quality report is diagnostic; the existing bounded geometric meshing recovery is implemented. Thin-feature/contact-aware candidate generation, licensed datacheck orchestration and automatic solver retries remain proposals in [holding-mesh-strategy.md](docs/holding-mesh-strategy.md).
 
@@ -35,6 +36,15 @@ Holding decks cap each step's maximum increment at duration/1000. The angle-qual
 For the supplied holding model, obtain the actual sponge and solid-rubber library grades and confirm the physical retaining walls, insertion direction, transverse freedom and temporary fixture. Inspect the intended saved revision and drawing digest before editing; the Downloads drawing and saved import previously differed. Apply the approved setup to a new editable revision, review the mesh and fixture, save and prepare the deck. Run licensed verification only within the current user's authorized scope, then assess force, travel, energy and mesh/time sensitivity separately. Keep proprietary and native artifacts local.
 
 If the task is meshing development, start with the outstanding candidate controller in the holding design. Do not reimplement the November boundary-distance fix or existing six-attempt recovery from the old meshing assessment.
+
+## Insertion force, setup layout and manual in the application (22 December 2026)
+
+- **Insertion force.** The user asked to "add only insertion force"; it was read as: push the panel in, report the peak insertion force, stop, no withdrawal. **Motion → Motion to simulate** switches a model between the two modes and keeps mesh, fixed nodes and materials.
+- **Layout rule.** No setup step may need scrolling at 1424 × 860, in Japanese or English. [setup-fits.spec.ts](apps/web/tests/setup-fits.spec.ts) fails when a control of any of the six simulations falls below the panel edge. A new field must fit its step, go into a tab (OTR, clip) or into the folded **Help and details**. The panel is [SetupPanel.tsx](apps/web/src/features/workspace/SetupPanel.tsx) with [setupPanel.css](apps/web/src/features/workspace/setupPanel.css).
+- **Manual.** The chapters in [docs/manual](docs/manual/README.md) are the single source: `GET /api/manual/{path}` serves them, and [features/manual](apps/web/src/features/manual) shows them at `#manual/<chapter>` and beside the setup. A chapter of a simulation needs the anchors listed in [docs/manual/README.md](docs/manual/README.md); [test_manual.py](tests/test_manual.py) checks them, the pictures and the equal outline of both languages. Retake the pictures with [manual-screens.spec.ts](apps/web/tests/manual-screens.spec.ts) after a change of the setup screens.
+- **Not done.** No licensed Abaqus run was made for insertion force: the deck, the step count, the result reading and the partial result were checked without the solver. The next slice is one licensed insertion run on the practice drawing, compared with the Insertion step of a holding-force run of the same model; the two must agree up to the end of insertion.
+
+Evidence: full Python suite 830 passed / 33 skipped (one finding, the missing reason for the manual route in `check_tools.py`, corrected and its file rerun); translation parity (1,909 keys), encoding, typecheck and build passed; full browser suite in six parallel parts 261 passed / 34 skipped / 3 failed. The three passed when rerun: a dropped test connection, the playback cadence limit under load, and a chart error when the results page is left while Plotly still draws, corrected in [Plot.tsx](apps/web/src/Plot.tsx) (30 of 30 repeats pass afterwards). The suite was not repeated as a whole after that correction; all chart, save and submit specs were. Known flake, older than this work: `pressure-identity.spec.ts` loses the hover in about 1 of 20 runs.
 
 ## Where a failed run stopped (18 December 2026)
 

@@ -1,14 +1,14 @@
 # Abaqus QOL user guide
 
-New to the software? Start with the step-by-step [simulation manual](manual/en/README.md). This guide is the complete operating reference.
+New to the software? Start with the step-by-step [simulation manual](manual/en/README.md). It also opens inside the application: **Manual** in the sidebar, or the **Manual** button on any setup step. This guide is the complete operating reference.
 
 ## Choosing a workflow
 
-Updated 14 December 2026. [Documentation index](README.md) · [日本語](user-guide-ja.md)
+Updated 22 December 2026. [Documentation index](README.md) · [日本語](user-guide-ja.md)
 
-Choose the model type before importing: **2D compression** for closing load, **2D holding force** for insertion/withdrawal resistance, **3D Welt W/S followability** for a prescribed base guide, **3D OTR W/S followability** for a bonded footprint with floor/wall contact, or **3D clip-mounted seal followability** for a straight seal pulled onto an STL/STEP panel by clips. The illustrated manual's OTR.dwg example is a 2D compression case, not the 3D OTR model.
+Choose the model type before importing: **2D compression** for closing load, **2D insertion force** for the force that pushes a panel in, **2D holding force** for insertion and then withdrawal resistance, **3D Welt W/S followability** for a prescribed base guide, **3D OTR W/S followability** for a bonded footprint with floor/wall contact, or **3D clip-mounted seal followability** for a straight seal pulled onto an STL/STEP panel by clips. The illustrated manual's OTR.dwg example is a 2D compression case, not the 3D OTR model.
 
-All four use **Materials → Material region**. Select each sponge, solid-rubber or metal region and assign its actual library card. Enclosed outlines may initially appear as unfilled cavities: assign a card only when the outline represents an insert. Leave real cavities empty. After changing filled regions, regenerate the mesh and review the fixture; do not reuse node labels from the previous mesh.
+All simulation types use **Materials → Material region**. Select each sponge, solid-rubber or metal region and assign its actual library card. Enclosed outlines may initially appear as unfilled cavities: assign a card only when the outline represents an insert. Leave real cavities empty. After changing filled regions, regenerate the mesh and review the fixture; do not reuse node labels from the previous mesh.
 
 The latest holding convergence correction caps new step increments; it does not guarantee a successful or accurate force prediction. Mesh-quality warnings need review. Keep solver completion, extraction success and engineering sensitivity/correlation separate. Historical sample grades, wall coordinates and force values are specific to their examples.
 
@@ -111,15 +111,16 @@ The prescribed path has the same developed length as the extrusion. Straight ele
 
 ## 1. Layout
 
-On desktop, the drawing field stays fixed while the workspace side panes scroll. Select **Results** in the workflow to find preparation and submission at the top of its properties.
+On desktop, the page does not scroll. Every step of every simulation shows its fields and buttons in the setup panel without scrolling, from a window of 1424 × 860 px. Longer explanations are folded under **Help and details** at the end of a step, and the 3D setups are divided into tabs. Only the list of single clips in the clip setup scrolls, inside its own box. On a smaller window the setup panel scrolls on its own. Select **Results** in the workflow to find preparation and submission at the top of its properties.
 
 | Area | Contents |
 |---|---|
-| Sidebar | Product logo and name with the Hiroshima Kasei · Design tag; **Dashboard → Workspace → Materials**, then **Settings**; at the bottom **Welcome guide**, language selector, session indicator and **Collapse sidebar**. The Workspace and result views, and windows narrower than 1200 px, start with icons only until you choose otherwise; your choice is remembered. On a phone-width window it becomes a compact top bar. |
+| Sidebar | Product logo and name with the Hiroshima Kasei · Design tag; **Dashboard → Workspace → Materials → STEP to mesh → Manual**, then **Settings**; at the bottom **Welcome guide**, language selector, session indicator and **Collapse sidebar**. The Workspace and result views, and windows narrower than 1200 px, start with icons only until you choose otherwise; your choice is remembered. On a phone-width window it becomes a compact top bar. |
 | Model header | Model name, revision, dimension, unit system, readiness notice; automatic save state and **Duplicate setup** |
 | Quick-action bar | Under the model header on every stage: the next-action guidance with **Open this step**, then **Generate mesh → Prepare deck → Run Abaqus** (keyboard **Alt+Shift+M / D / R**). The next step is highlighted, finished steps show a check, and a disabled step names what is missing in its tooltip. They run exactly the same actions and checks as the Mesh and Results panes; regenerating a mesh whose fixed nodes were reviewed still asks first in the Mesh pane. While an analysis runs, the last button opens it. |
-| Left work area | Two-column workflow (with per-step configuration state) and the assembly tree |
-| Property editor | Editor for the selected workflow stage or CAD entity; scrolls on its own |
+| Workflow steps | One row under the quick-action bar, each step with its configuration state |
+| Assembly tree | Left column: parts, regions and edges, with **Undo**, **Redo** and **History** under them on every step |
+| Setup panel | Beside the tree: the fields of the selected step or CAD entity, with **Manual** and **Next** at the top |
 | Drawing field | White geometry, mesh and result viewport with zoom / fit tools on the right |
 | Analysis actions | At the top of the Results properties. Includes **Prepare input deck**, **Save model and run…** (or **Submit Abaqus analysis** once the model is saved), deck status, inspection and download, run name, CPU count, launcher status and the active-run link |
 | Footer | Save state, validation message, worker phase |
@@ -452,7 +453,7 @@ out of the simulation without deleting it. It stays in the model in grey with it
 settings, but is not meshed, not checked and not written to the Abaqus input. Click again to use it. The
 mesh must match the parts in use; when you enable the part again, the earlier mesh fits again.
 
-**Undo, redo and history.** In Components, **History** lists the saved changes: partitions, deleted or
+**Undo, redo and history.** **History**, under the assembly tree, lists the saved changes: partitions, deleted or
 disabled parts, and settings. **Undo** and **Redo** (Ctrl+Z, Ctrl+Y) move one step, and a click on a line
 goes straight to it. While you draw partition guides the same keys work on the guides. The history is kept
 on this PC for the 20 most recent models, up to 60 steps each.
@@ -651,7 +652,7 @@ Select a measured frame, enable **Deformed geometry**, set the deformation scale
 - **Variable** is U (displacement). **Component** selects the magnitude or |U1| / |U2| / |U3|. Component
   contours use the absolute value; the probe field reports the signed value.
 - **Simulation type.** A coloured tag above the run name, on the results and the
-  diagnostics page, names the simulation: 2D compression, 2D holding force with
+  diagnostics page, names the simulation: 2D compression, 2D insertion force, 2D holding force with
   its steps Insertion → Withdrawal, 3D Welt, 3D OTR or 3D clip installation, each
   in its own colour.
 - **Partial results after a failed or cancelled analysis.** When the solver
@@ -892,6 +893,27 @@ output for design decisions or material-model validation.
 Data is stored in `%LOCALAPPDATA%\SimplifyAbaqus`. The directory keeps its original name on purpose so
 existing projects stay visible. See [migration-and-recovery.md](migration-and-recovery.md) for backup
 and restore.
+
+## Insertion force
+
+Choose **2D insertion force** to measure only the force that pushes the panel into the seal. The simulation has one step, **Insertion**. It stops at the installed position, and the panel is not pulled out. Import, roles, materials, mesh and contact work as described under Holding force below. The differences are:
+
+- The nodes selected in **Mounting** hold the seal for the whole run.
+- Retaining walls are optional. Draw one or two only when the real part has faces that support the seal.
+- **Motion** has the insertion stroke, direction, duration and the transverse motion. New models start with 12 mm in 1 s; review them for the actual drawing.
+- The result reports the **Peak insertion force** with the insertion travel where it occurred. Resistance to the push is positive.
+
+**Motion → Motion to simulate** changes the model between **Insertion only** and **Insertion → withdrawal**. The mesh, fixed nodes and materials are kept. The deck must be prepared again. See [manual chapter 14](manual/en/14-insertion-force.md).
+
+## Manual inside the application
+
+Each simulation has its own manual: what it answers, what you need, every step with its fields and limits, a check before the run, how to read the result, and messages with their remedies.
+
+- **Manual** in the setup panel opens the text at the step you are on. It covers only the drawing field, so you can fill in the fields while you read.
+- **How to read this**, on the results page, opens the part about reading the results of that simulation.
+- **Manual** in the sidebar opens the whole manual as a page, with its list of chapters.
+
+The manual follows the language of the application and works without a network connection.
 
 ## Holding force
 

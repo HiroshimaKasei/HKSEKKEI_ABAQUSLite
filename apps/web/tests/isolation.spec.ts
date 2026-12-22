@@ -1,4 +1,5 @@
 import { currentSetupId } from './save'
+import { showDetails } from './setup-panel'
 import { registerTestMaterials } from './libraryFixture'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -203,6 +204,7 @@ test('old workspace links open the replacement drawing and its predecessor stays
     .getByRole('navigation', { name: 'Workflow' })
     .getByRole('button', { name: 'Import' })
     .click()
+  await showDetails(page)
   const download = await page
     .getByRole('link', { name: 'Download source drawing' })
     .getAttribute('href')

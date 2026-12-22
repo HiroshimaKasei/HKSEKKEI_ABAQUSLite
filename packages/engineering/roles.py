@@ -9,6 +9,8 @@ UNASSIGNED = "unassigned"
 
 BODY_THEN_DOOR = "body_then_door"
 DOOR_ONLY = "door_only"
+# Insertion with and without the withdrawal that measures the holding force.
+HOLDING_MODES = ("holding_force", "insertion_force")
 
 
 def _value(item, name, default=None):
@@ -31,7 +33,7 @@ def component_instances(project):
     curves = {edge.component for edge in project.edges}
     mapping = {}
     for role, prefix in ((SEAL, "WS"), (DOOR, "PANEL"), (BODY, "BODY")):
-        if role == BODY and project.analysis.mode not in (BODY_THEN_DOOR, "holding_force"):
+        if role == BODY and project.analysis.mode not in (BODY_THEN_DOOR, *HOLDING_MODES):
             continue
         ids = solids if role == SEAL else curves
         participants = [c for c in project.components if c.role == role and c.id in ids]

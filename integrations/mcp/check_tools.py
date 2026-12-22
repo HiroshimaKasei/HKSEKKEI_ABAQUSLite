@@ -31,6 +31,7 @@ APP_PYTHON = os.environ.get("SEAL_TEST_PYTHON") or str(ROOT / ".venv" / "Scripts
 NOT_OFFERED = {
     "GET /api/files/pick": "opens a file dialog; the assistant passes a path",
     "POST /api/display": "used inside other tools",
+    "GET /api/manual/{path}": "the manual people read in the app; simulation_guide gives an assistant the steps",
     "GET /api/panels/{digest}": "used inside import_panel",
     "GET /api/panels/{digest}/holes": "list_panel_holes gives them with their placement",
     "GET /api/stepmesh/{part}/surface": "view_picture shows it",
@@ -165,7 +166,7 @@ class Tools(unittest.TestCase):
             words = set(re.findall(r"\b[a-z]+(?:_[a-z]+)+\b", texts))
             parameters = {p for t in tools.values() for p in t.inputSchema.get("properties", {})}
             data = {"history_csv", "input_deck", "section_dwg", "parts_zip", "otr_mesh_dxf", "linear_elastic", "neo_hookean",
-                    "hyperfoam_test", "test_data", "moving_panel", "vehicle_body", "holding_force", "welt_followability",
+                    "hyperfoam_test", "test_data", "moving_panel", "vehicle_body", "holding_force", "insertion_force", "welt_followability",
                     "otr_followability", "clip_followability", "step_cad", "step_mesh", "first_contact_fraction", "quality_low", "ask_the_user",
                     "straight_ahead", "part_gaps", "sign_in", "no_git", "local_changes", "door_stroke", "mesh_size", "model_name", "seal_length", "bend_radius", "end_angle"}
             self.assertEqual(set(), words - tools.keys() - parameters - data)
@@ -304,6 +305,18 @@ class Tools(unittest.TestCase):
             self.assertGreater(len(await call("model_history", project=held["project"])), 5)
             settings = await call("change_app_settings", cpus=2)
             self.assertEqual(2, settings["settings"]["solver"]["cpus"])
+
+        self.session(steps)
+
+    def test_insertion_force_needs_no_walls(self):
+        path = self.drawing("insertion.dxf", "m.add_lwpolyline([(0,0),(10,0),(10,10),(0,10)], close=True)\nm.add_line((-8,5),(-2,5),dxfattribs={'layer':'PANEL'})")
+
+        async def steps(client, call):
+            made = await call("import_drawing", path=path, simulation="insertion_force")
+            self.assertEqual(made["simulation"], "insertion_force")
+            settings = (await call("inspect_model", revision_id=made["revision"]))["settings"]
+            self.assertIn("insertion_stroke", settings)
+            self.assertNotIn("withdrawal_stroke", settings)
 
         self.session(steps)
 

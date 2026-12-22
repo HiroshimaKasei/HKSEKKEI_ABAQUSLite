@@ -51,6 +51,9 @@ export function Plot({
   hover.current = onHover
   const ready = useRef(false)
   const bound = useRef(false)
+  const mounted = useRef(false)
+  /** The drawing in progress. Removing the plot under it makes Plotly fail. */
+  const drawing = useRef<Promise<unknown>>(Promise.resolve())
   // Previous series, used to tell a sign mirror from an ordinary frame change.
   const previous = useRef<{ x: number[]; y: number[] } | null>(null)
   const cursor = active !== undefined && seriesX[active] !== undefined ? active : -1
@@ -60,6 +63,7 @@ export function Plot({
   useEffect(() => {
     const el = ref.current!
     let alive = true
+    mounted.current = true
     const resize = new ResizeObserver(() => {
       if (!alive || !ready.current || !el.isConnected) return
       try {
@@ -71,10 +75,12 @@ export function Plot({
     resize.observe(el)
     return () => {
       alive = false
+      mounted.current = false
       ready.current = false
       bound.current = false
       resize.disconnect()
-      Plotly.purge(el)
+      const remove = () => { if (!mounted.current) Plotly.purge(el) }
+      drawing.current.then(remove, remove)
     }
   }, [])
 
@@ -90,7 +96,7 @@ export function Plot({
     const yRange = nextAxisRange(previous.current?.y, seriesY, layout?.yaxis)
     previous.current = { x: seriesX, y: seriesY }
     const colors = plotColors()
-    void Plotly.react(
+    drawing.current = Plotly.react(
       el,
       [
         {
@@ -134,6 +140,7 @@ export function Plot({
       },
       { displayModeBar: false, responsive: true },
     ).then(() => {
+      if (!mounted.current) return
       ready.current = true
       if (!bound.current) {
         bound.current = true

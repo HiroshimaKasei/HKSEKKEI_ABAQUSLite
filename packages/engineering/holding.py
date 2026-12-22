@@ -1,8 +1,13 @@
-"""Holding-force setup and editable rigid retaining walls."""
+"""Insertion and holding-force setup, with editable rigid retaining walls."""
 import math
 from .model import Component, Edge, Project, Vertex
 
 WALL_IDS = ("holding-wall-1", "holding-wall-2")
+
+
+def invalid_code(project):
+    """The general finding for a setup that does not fit the chosen insertion test."""
+    return "holding.invalid" if project.withdraws else "holding.insertion_invalid"
 
 
 class HoldingSetupError(ValueError):
@@ -22,8 +27,8 @@ def wall_path_issues(project, curves=None):
              if roles[e.component] == "vehicle_body"]
     panel = [e for e in project.edges if roles[e.component] == "moving_panel"]
     direction = unit_vector(project.motion.angle)
-    limits = (min(0, project.motion.stroke - project.analysis.holding.withdrawal_stroke),
-              project.motion.stroke)
+    end = project.motion.stroke - project.analysis.holding.withdrawal_stroke if project.withdraws else 0
+    limits = (min(0, end), project.motion.stroke)
     for edge in panel:
         points = curves[edge.id]
         for a, b in zip(points, points[1:]):
@@ -37,10 +42,17 @@ def wall_path_issues(project, curves=None):
 
 def validate_setup(project):
     if not project.is_holding or project.dimension != "2D" or project.schema_version < 4:
-        raise ValueError("Choose the 2D holding-force workflow.")
+        raise ValueError("Choose the 2D insertion-force or holding-force workflow.")
     roles = [c.role for c in project.components]
-    if roles.count("seal") != 1 or roles.count("moving_panel") != 1 or roles.count("vehicle_body") != 2 or len(roles) != 4:
-        raise ValueError("Holding force requires one weatherstrip, one moving panel and two retaining walls.")
+    count = roles.count("vehicle_body")
+    if roles.count("seal") != 1 or roles.count("moving_panel") != 1 or len(roles) != 2 + count or (
+        count != 2 if project.withdraws else count > 2
+    ):
+        # Without withdrawal the fixed nodes hold the seal; walls are optional.
+        raise HoldingSetupError(
+            invalid_code(project),
+            "Holding force requires one weatherstrip, one moving panel and two retaining walls." if project.withdraws
+            else "Insertion force requires one weatherstrip and one moving panel, with at most two fixed walls.")
     for c in project.components:
         if c.role == "vehicle_body":
             edges = [e for e in project.edges if e.component == c.id]
@@ -59,14 +71,14 @@ def validate_setup(project):
              if next(c.role for c in project.components if c.id == e.component) == "vehicle_body"]
     panels = [LineString([p[:2] for p in curves[e.id]]) for e in rigid
               if next(c.role for c in project.components if c.id == e.component) == "moving_panel"]
-    if any(w.length <= 1e-6 for w in walls) or walls[0].intersects(walls[1]) or any(
-        w.intersects(p) for w in walls for p in panels
+    if any(w.length <= 1e-6 for w in walls) or any(
+        a.intersects(b) for i, a in enumerate(walls) for b in walls[i + 1:] + panels
     ):
         raise HoldingSetupError("holding.wall_collision", "Retaining walls must be distinct, nonzero segments and must not intersect each other or the insertion panel.")
     if project.motion.stroke <= 0 or project.motion.offset != 0 or project.motion.body.offset != 0:
         raise ValueError("Use positive insertion travel and draw the panel and walls in their initial positions.")
 
-    if any(issue["severity"] == "blocker" for issue in wall_path_issues(project, curves)):
+    if walls and any(issue["severity"] == "blocker" for issue in wall_path_issues(project, curves)):
         raise HoldingSetupError("holding.wall_path", "The guided insertion or withdrawal path touches or crosses a retaining wall. Move the wall or revise the intended stroke.", "motion")
 
 

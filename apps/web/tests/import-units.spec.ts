@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { expect, test, type Page } from './fixtures'
 import type { Revision } from '../src/api'
+import { showDetails } from './setup-panel'
 
 const MM = resolve('tests/fixtures/units/millimetres.dxf')
 const UNITLESS = resolve('tests/fixtures/units/unitless.dxf')
@@ -27,6 +28,7 @@ test('Import is immediate, records the unit basis and survives failures', async 
   await openImport(page, revision.id)
 
   // The checkbox and its confirmation gate are gone; the policy is explained.
+  await showDetails(page)
   await expect(page.getByTestId('import-unit-policy')).toBeVisible()
   await expect(page.getByLabel('Drawing coordinates are in mm')).toHaveCount(0)
   const button = page

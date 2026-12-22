@@ -1,16 +1,18 @@
-"""Write the fictional practice drawings used by the simulation manual.
+"""Write the fictional practice drawings and the practice panel of the manual.
 
 The sections are invented for teaching; they are not client parts and carry no
 measured dimensions. Run from the repository root:
 
     .venv\\Scripts\\python.exe scripts\\manual_examples.py
 
-Output: ``examples/manual/*.dxf`` (millimetres, XY plane, Z = 0).
+Output: ``examples/manual/*.dxf`` (millimetres, XY plane, Z = 0) and
+``curved-panel-holes.step`` (millimetres).
 """
 
 from pathlib import Path
 
 import ezdxf
+import gmsh
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "examples" / "manual"
@@ -84,10 +86,36 @@ def holding():
     doc.saveas(OUT / "clip-channel-holding.dxf")
 
 
+def panel():
+    """Gently curved 1 mm sheet with three 12 x 6 mm clip holes.
+
+    It already lies in front of a 150 mm seal: the sheet is 10 mm below the
+    origin at Z = 75 and falls away towards both ends (radius 600 mm), with the
+    holes at Z = 25, 75 and 125.
+    """
+    gmsh.initialize([], readConfigFiles=False, interruptible=False)
+    try:
+        occ = gmsh.model.occ
+        gmsh.option.setNumber("General.Terminal", 0)
+        radius, middle = 600.0, 75.0
+        outer = occ.addCylinder(-20, -10 - radius, middle, 40, 0, 0, radius)
+        inner = occ.addCylinder(-20, -10 - radius, middle, 40, 0, 0, radius - 1)
+        sheet, _ = occ.cut([(3, outer)], [(3, inner)])
+        keep = occ.addBox(-20, -60, middle - 85, 40, 60, 170)
+        sheet, _ = occ.intersect(sheet, [(3, keep)])
+        holes = [(3, occ.addBox(-3, -40, z - 6, 6, 40, 12)) for z in (25.0, 75.0, 125.0)]
+        occ.cut(sheet, holes)
+        occ.synchronize()
+        gmsh.write(str(OUT / "curved-panel-holes.step"))
+    finally:
+        gmsh.finalize()
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     compression()
     section()
     holding()
-    for path in sorted(OUT.glob("*.dxf")):
+    panel()
+    for path in sorted([*OUT.glob("*.dxf"), *OUT.glob("*.step")]):
         print(path.relative_to(ROOT))

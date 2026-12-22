@@ -72,8 +72,9 @@ export function AssemblyTree({
         const edges = project.edges.filter((e) => e.component === component.id)
         const open = expanded.includes(component.id)
         const label = componentLabel(component)
-        const roleKey = project.analysis.mode === 'holding_force' && component.role === 'moving_panel'
-          ? 'holding.panel' : project.analysis.mode === 'holding_force' && component.role === 'vehicle_body'
+        const inserts = project.analysis.mode === 'holding_force' || project.analysis.mode === 'insertion_force'
+        const roleKey = inserts && component.role === 'moving_panel'
+          ? 'holding.panel' : inserts && component.role === 'vehicle_body'
             ? 'holding.wall' : ROLE_KEYS[component.role] ?? 'role.unassigned'
         // Something must be left to simulate.
         const last = enabled.length === 1 && enabled[0].id === component.id

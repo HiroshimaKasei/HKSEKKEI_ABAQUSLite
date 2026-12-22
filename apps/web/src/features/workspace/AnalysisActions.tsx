@@ -70,11 +70,6 @@ export function AnalysisActions({
       data-testid="action-group"
       aria-label={t('actions.title')}
     >
-      <div className="panel-title action-title">
-        <FileText />
-        {t('actions.title')}
-        {readinessLoading && <LoaderCircle className="spin" aria-label={t('actions.checking')} />}
-      </div>
       {readinessError && (
         <p className="action-error" role="alert" data-testid="readiness-error">
           {t('actions.readinessUnavailable')}{' '}
@@ -145,7 +140,7 @@ export function AnalysisActions({
                   {t('mesh.deckFailedStage', { stage: deckIssue.phase })}
                 </small>
               )}
-              <small data-testid="deck-hint">
+              <small data-testid="deck-hint" className={(deckIssue?.code ?? 'mesh.deckMissing') === 'mesh.deckMissing' ? 'sr-only' : undefined}>
                 {t(
                   (deckIssue?.code === 'mesh.deckStaleFixture'
                     ? 'mesh.deckStaleFixtureHint'
@@ -176,10 +171,11 @@ export function AnalysisActions({
               title={cap.abaqus === 'Configured' ? t('actions.licenseReady') : cap.abaqus || t('actions.checking')}
               aria-label={cap.abaqus === 'Configured' ? t('actions.licenseReady') : cap.abaqus || t('actions.checking')}
             >
-              <ShieldCheck />
+              {readinessLoading ? <LoaderCircle className="spin" aria-label={t('actions.checking')} /> : <ShieldCheck />}
             </span>
           </div>
-          <p className="action-reason" data-testid="submit-reason" aria-live="polite">
+          {/* The same blocker is written once, under the first button it blocks. */}
+          <p className={'action-reason' + (submitReason && submitReason === prepareReason ? ' sr-only' : '')} data-testid="submit-reason" aria-live="polite">
             {submitting ? t('actions.submitting') : submitReason || t('actions.readySubmit')}
           </p>
           {activeRun && (
@@ -226,17 +222,14 @@ export function AnalysisActions({
           <label className="action-field action-output">
             {t('file.resultFolder')}
             <input
+              title={resultFolder || t('file.resultFolderSaveFirst')}
               data-testid="output-dir"
               value={resultFolder}
               readOnly
               aria-readonly="true"
               placeholder={t('file.resultFolderAfterSave')}
             />
-            <small>
-              {modelPath
-                ? t('file.resultFolderDerived')
-                : t('file.resultFolderSaveFirst')}
-            </small>
+            {!modelPath && <small className="sr-only">{t('file.resultFolderSaveFirst')}</small>}
           </label>
           <button
             type="button"

@@ -107,31 +107,38 @@ export function CompressionExplainer({ door, body, reportingWidth, perMm, fixedC
   )
 }
 
+/** Panel insertion, with the withdrawal that measures the holding force or without it (`withdrawal` null). */
 export function HoldingExplainer({ insertion, withdrawal, transverse, wallCount, restraintCount }: {
-  insertion: Move; withdrawal: { stroke: number; duration: number }
+  insertion: Move; withdrawal: { stroke: number; duration: number } | null
   transverse: 'free' | 'guided'; wallCount: number; restraintCount: number
 }) {
   const { t, formatNumber } = useI18n()
   return (
-    <SetupExplainer testId="holding-explainer" title={t('explain.holding.title')}
-      summary={t('explain.holding.summary')}
+    <SetupExplainer testId="holding-explainer" title={t(withdrawal ? 'explain.holding.title' : 'explain.insertion.title')}
+      summary={t(withdrawal ? 'explain.holding.summary' : 'explain.insertion.summary')}
       viewBox={holdingFrame(insertion.angle).viewBox} figureLabel={t('explain.holding.figure')}
       items={[
-        { part: 'stroke', symbol: 'S₁', label: t('holding.insertionStroke'), value: `${formatNumber(insertion.stroke)} mm`, help: t('explain.holding.insertHelp') },
+        { part: 'stroke', symbol: withdrawal ? 'S₁' : 'S', label: t('holding.insertionStroke'), value: `${formatNumber(insertion.stroke)} mm`, help: t('explain.holding.insertHelp') },
         { part: 'angle', symbol: 'θ', label: t('holding.angle'), value: `${formatNumber(insertion.angle)}°`, help: t('explain.angleHelp') },
-        { part: 'time', symbol: 't₁', label: t('motion.duration'), value: `${formatNumber(insertion.duration)} s`, help: t('explain.timeHelp') },
-        { part: 'withdraw', symbol: 'S₂', label: t('holding.withdrawalStroke'), value: `${formatNumber(withdrawal.stroke)} mm`, help: t('explain.holding.withdrawHelp') },
-        { part: 'withdrawTime', symbol: 't₂', label: t('holding.withdrawalDuration'), value: `${formatNumber(withdrawal.duration)} s`, help: t('explain.timeHelp') },
+        { part: 'time', symbol: withdrawal ? 't₁' : 't', label: t('motion.duration'), value: `${formatNumber(insertion.duration)} s`, help: t('explain.timeHelp') },
+        ...(withdrawal ? [
+          { part: 'withdraw', symbol: 'S₂', label: t('holding.withdrawalStroke'), value: `${formatNumber(withdrawal.stroke)} mm`, help: t('explain.holding.withdrawHelp') },
+          { part: 'withdrawTime', symbol: 't₂', label: t('holding.withdrawalDuration'), value: `${formatNumber(withdrawal.duration)} s`, help: t('explain.timeHelp') },
+        ] : []),
         { part: 'transverse', symbol: '↔', label: t('holding.transverse'),
           value: t(transverse === 'free' ? 'explain.holding.free' : 'explain.holding.guided'), help: t('explain.holding.transverseHelp') },
-        { part: 'walls', symbol: '‖', label: t('holding.walls'), value: `${wallCount} / 2`, help: t('explain.holding.wallsHelp') },
-        { part: 'restraint', symbol: '▲', label: t('holding.fixture'), value: String(restraintCount), help: t('explain.holding.restraintHelp') },
+        ...(withdrawal || wallCount ? [
+          { part: 'walls', symbol: '‖', label: t('holding.walls'), value: withdrawal ? `${wallCount} / 2` : String(wallCount),
+            help: t(withdrawal ? 'explain.holding.wallsHelp' : 'insertion.wallHelp') },
+        ] : []),
+        { part: 'restraint', symbol: '▲', label: t(withdrawal ? 'holding.fixture' : 'insertion.fixture'), value: String(restraintCount),
+          help: t(withdrawal ? 'explain.holding.restraintHelp' : 'explain.insertion.restraintHelp') },
       ]}
       notes={<>
-        <p>{t('explain.holding.final', { value: formatNumber(insertion.stroke - withdrawal.stroke) })}</p>
+        {withdrawal && <p>{t('explain.holding.final', { value: formatNumber(insertion.stroke - withdrawal.stroke) })}</p>}
         <p>{t('explain.schematic')}</p>
       </>}>
-      <HoldingFigure insertion={insertion} withdrawal={withdrawal} transverse={transverse} />
+      <HoldingFigure insertion={insertion} withdrawal={withdrawal} transverse={transverse} walls={!!withdrawal || wallCount > 0} />
     </SetupExplainer>
   )
 }
@@ -165,14 +172,14 @@ function holdingFrame(angle: number) {
     add(far, g.n, 40), add(far, g.n, -40), add(g.lane, g.n, 22), add(g.lane, g.n, -22)], 1)
 }
 
-function HoldingFigure({ insertion, withdrawal, transverse }: {
-  insertion: Move; withdrawal: { stroke: number }; transverse: 'free' | 'guided'
+function HoldingFigure({ insertion, withdrawal, transverse, walls }: {
+  insertion: Move; withdrawal: { stroke: number } | null; transverse: 'free' | 'guided'; walls: boolean
 }) {
   const { t } = useI18n()
   const cls = usePart()
   const g = holdingGeometry(insertion.angle)
   const { v, n } = g
-  const ratio = insertion.stroke > 0 ? Math.min(1.5, Math.max(0.2, withdrawal.stroke / insertion.stroke)) : 1
+  const ratio = withdrawal && insertion.stroke > 0 ? Math.min(1.5, Math.max(0.2, withdrawal.stroke / insertion.stroke)) : 1
   // Both arrows stay outside the walls, beside the panel's starting position:
   // S₁ toward the seal, S₂ back out (drawn to the ratio of the two strokes).
   const near = add(g.tip, v, -4)
@@ -191,27 +198,27 @@ function HoldingFigure({ insertion, withdrawal, transverse }: {
           panel's path, so they hold the seal back during withdrawal. */}
       <path className="rubber" d="M -28 -18 V 36 H 28 V -18 H 18 V 26 H -18 V -18 Z M -18 -18 L -7 -10 L -18 -7 Z M 18 -18 L 7 -10 L 18 -7 Z" />
       <path className="core" d="M -23 -14 V 31 H 23 V -14" />
-      <g className={cls('walls')}>
+      {walls && <g className={cls('walls')}>
         <path className="wall" d="M -48 -25 H -11 M 11 -25 H 48" />
-      </g>
+      </g>}
       <g className={cls('restraint')}>
         {[-14, 0, 14].map(x => <path key={x} className="fixed" d={`M ${x - 4.5} 44 L ${x} 36.5 L ${x + 4.5} 44 Z`} />)}
       </g>
     </g>
     <text className={cls('restraint', 'note')} x={tag[0]} y={tag[1] + (anchor === 'middle' ? (outward[1] > 0 ? 8 : -2) : 4)}
-      textAnchor={anchor}>{t('explain.holding.restraintTag')}</text>
+      textAnchor={anchor}>{t(withdrawal ? 'explain.holding.restraintTag' : 'explain.insertion.restraintTag')}</text>
     <path className="panel" d={`M ${pt(g.tip)} L ${pt(g.back)}`} />
     <g className={cls('stroke')}>
       <path className="panel after" d={`M ${pt(g.inserted)} L ${pt(add(g.inserted, v, -50))}`} />
       <path className="motion" d={`M ${pt(a1)} L ${pt(b1)}`} />
       <path className="motion" d={arrowHead(b1, v)} />
-      <text className="symbol" x={l1[0]} y={l1[1] + 5} textAnchor="middle">S₁</text>
+      <text className="symbol" x={l1[0]} y={l1[1] + 5} textAnchor="middle">{withdrawal ? 'S₁' : 'S'}</text>
     </g>
-    <g className={cls('withdraw')}>
+    {withdrawal && <g className={cls('withdraw')}>
       <path className="motion second" d={`M ${pt(a2)} L ${pt(b2)}`} />
       <path className="motion second" d={arrowHead(b2, [-v[0], -v[1]])} />
       <text className="symbol" x={l2[0]} y={l2[1] + 5} textAnchor="middle">S₂</text>
-    </g>
+    </g>}
     <g className={cls('transverse')}>
       {transverse === 'free' ? <>
         <path className="motion second" d={`M ${pt(add(q, n, -18))} L ${pt(add(q, n, 18))}`} />

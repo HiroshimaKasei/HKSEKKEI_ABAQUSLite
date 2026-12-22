@@ -536,13 +536,13 @@ def evaluate(rid):
             code = "clip.setup_invalid" if setup.is_clip else "otr.path_invalid" if setup.is_otr else "welt.path_invalid"
             findings.append(finding(code, "mesh", BLOCKER, {"detail": str(exc)}))
     if setup.is_holding:
-        from packages.engineering.holding import validate_setup, wall_path_issues
+        from packages.engineering.holding import invalid_code, validate_setup, wall_path_issues
         try:
             validate_setup(setup)
             for issue in wall_path_issues(setup):
                 findings.append(finding(issue["code"], issue["stage"], issue["severity"]))
         except ValueError as exc:
-            findings.append(finding(getattr(exc, "code", "holding.invalid"), getattr(exc, "stage", "components"), BLOCKER, {"detail": str(exc)}))
+            findings.append(finding(getattr(exc, "code", invalid_code(setup)), getattr(exc, "stage", "components"), BLOCKER, {"detail": str(exc)}))
     for entry in role_issues:
         code = entry["code"]
         severity = BLOCKER
@@ -1010,7 +1010,8 @@ def _document(revision, setup, findings, counts, latest_run, head_id, assembly=N
     else:
         steps = step_plan(setup.components, setup.edges, setup.faces)
         if setup.is_holding:
-            steps.update(mode="holding_force", steps=[{"id": n.lower(), "name": n, "role": "door"} for n in ("Insertion", "Withdrawal")])
+            names = ("Insertion", "Withdrawal") if setup.withdraws else ("Insertion",)
+            steps.update(mode=setup.analysis.mode, steps=[{"id": n.lower(), "name": n, "role": "door"} for n in names])
     geometry_ready = (
         bool(setup.faces)
         and bool(roles)

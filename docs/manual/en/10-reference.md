@@ -32,7 +32,8 @@
 | Simulation | Analysis | Elements |
 |---|---|---|
 | 2D compression | Abaqus/Standard implicit dynamics, NLGEOM, plane stress | CPS4R (polymer), CPS4 (metal), CPS3 (triangles), R2D2 (rigid door/body) |
-| 2D holding force | Same, two steps: Insertion, Withdrawal | Same, rigid walls fixed |
+| 2D insertion force | Same, one step: Insertion | Same, plus up to two fixed rigid walls (optional) |
+| 2D holding force | Same, two steps: Insertion, Withdrawal | Same, two rigid walls fixed |
 | 3D Welt | Static, NLGEOM, prescribed guide, frictionless self-contact | C3D8RH (rubber), C3D8 (metal), C3D6H (triangle fillers) |
 | 3D OTR | Static, NLGEOM, two steps: Seating, Followability | As Welt, plus rigid floor and wall |
 
@@ -48,7 +49,7 @@ nodes (no slip). Interior partition seams are excluded from contact.
 | Body stroke | 0 mm (held) |
 | Friction coefficients | 0.7 each (range 0–5) |
 | Reporting width W / solver thickness t | 100 mm / 1 mm |
-| Holding insertion and withdrawal | 12 mm each, 1 s per step, transverse **Free** |
+| Insertion stroke (insertion and holding force) and withdrawal stroke | 12 mm each, direction 0° (+X), 1 s per step, transverse **Free** |
 | Welt segment / radius / tangent | 100 mm / 50 mm / 40° |
 | OTR seal / guide / radius / tangent | 100 mm / 80 mm / 30 mm / 40° |
 | OTR floor width / tilt | 30 mm / 10° |
@@ -78,7 +79,7 @@ Settings → **New-model defaults** can change the simulation type and mesh size
 | **Cavity** | An enclosed outline left empty (air). |
 | **Partition** | A cut that splits one region into bonded regions with different materials. |
 | **Role** | What a component is: weatherstrip seal, door panel, body panel, insertion panel, retaining wall. |
-| **Fixed nodes (mounting)** | Mesh nodes held in place for the whole analysis (insertion only, for holding). |
+| **Fixed nodes (mounting)** | Mesh nodes held in place for the whole analysis (during insertion only, for holding force). |
 | **Stroke** | Prescribed travel of a rigid panel along its direction. |
 | **Reporting width W** | Seal length the displayed force represents; does not change the model. |
 | **Input deck (.inp)** | The Abaqus input file written by Prepare. |
@@ -88,5 +89,6 @@ Settings → **New-model defaults** can change the simulation type and mesh size
 | **Station** | A position along the length of a 3D seal where the section is measured. |
 | **Bonded mounting edge** | OTR: the edge that represents the tape and is driven along the baseline. |
 | **Followability** | How well the seal keeps its shape and contact when installed along a curve. |
+| **Insertion force** | Peak reaction while the panel is pushed in. |
 | **Holding force** | Peak reaction while the panel is withdrawn. |
 | **DEMO** | Old synthetic results; never for engineering decisions. |

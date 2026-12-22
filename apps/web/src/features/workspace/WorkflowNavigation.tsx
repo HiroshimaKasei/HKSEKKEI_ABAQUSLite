@@ -2,7 +2,6 @@ import {
   Activity,
   Boxes,
   CheckCircle2,
-  ChevronRight,
   Circle,
   FileInput,
   Grid2X2,
@@ -42,11 +41,10 @@ export const STAGE_LABELS: Record<StageId, TranslationKey> = {
   results: 'workspace.step.results',
 }
 
-export const WORKFLOW_STEPS = STAGE_ORDER.map((id) => ({
-  id,
-  nameKey: STAGE_LABELS[id],
-  icon: STAGE_ICONS[id],
-}))
+/** The steps of one simulation; the 3D types set their path and conditions in the mesh step. */
+export function stagesFor(followability: boolean): StageId[] {
+  return STAGE_ORDER.filter((id) => !followability || !['motion', 'contact', 'mounting'].includes(id))
+}
 
 export function WorkflowNavigation({
   stage,
@@ -62,7 +60,9 @@ export function WorkflowNavigation({
   const t = useTranslate()
   return (
     <nav className="steps" aria-label={t('workspace.workflow')}>
-      {WORKFLOW_STEPS.filter(s => !welt || !['motion','contact','mounting'].includes(s.id)).map(({ id, nameKey, icon: Icon }) => {
+      {stagesFor(welt).map((id) => {
+        const Icon = STAGE_ICONS[id]
+        const nameKey = STAGE_LABELS[id]
         const status = states[id] ?? { state: 'incomplete' as const }
         const state = status.state
         const label = t(nameKey)
@@ -102,7 +102,6 @@ export function WorkflowNavigation({
             </span>
             {/* Text, not colour, carries the status for assistive technology. */}
             <span className="sr-only"> — {t(('state.step.' + state) as TranslationKey)}</span>
-            {current && <ChevronRight />}
           </button>
         )
       })}

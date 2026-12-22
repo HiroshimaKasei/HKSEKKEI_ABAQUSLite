@@ -7,11 +7,13 @@
 | Model | Setup and result |
 |---|---|
 | 2D compression | Single or multiple W/S, shared panel motions, signed closing load and optional door pressure |
+| 2D insertion force | Panel pushed into the seal, one Insertion step; maximum recorded insertion reaction |
 | 2D holding force | Insertion and Withdrawal between two fixed retaining walls; maximum recorded signed withdrawal reaction |
 | 3D Welt W/S followability | Swept partitioned section on a prescribed base guide; deformation and change in peak section height |
 | 3D OTR W/S followability | Bonded footprint, fixed floor and moving seating wall; installed shape and change in peak height |
+| 3D clip-mounted seal followability | Straight seal pulled onto an STL/STEP panel by its clips; final shape and clip travel |
 
-All four reuse the material-region selector. Assign sponge, solid rubber and metal independently; leave genuine cavities unassigned. A filled enclosed insert shares interface nodes with its neighbors. Review actual grades and physical constraints before running. [English workflows](docs/user-guide-en.md) · [日本語の操作手順](docs/user-guide-ja.md)
+All reuse the material-region selector. Assign sponge, solid rubber and metal independently; leave genuine cavities unassigned. A filled enclosed insert shares interface nodes with its neighbors. Review actual grades and physical constraints before running. [English workflows](docs/user-guide-en.md) · [日本語の操作手順](docs/user-guide-ja.md) Every simulation has a detailed manual that opens inside the application (**Manual**), also readable [here](docs/manual/README.md).
 
 The illustrated OTR drawing example is 2D compression; it is distinct from 3D OTR followability. Historical extrusion previews remain preview-only. See the dated validation record for the cases actually exercised with Abaqus/Standard 2024 and 2026.
 

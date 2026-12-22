@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   ArrowDownToLine,
+  BookOpen,
   Axis3D,
   Box,
   Boxes,
@@ -27,7 +28,6 @@ import {
   Scan,
   ScanLine,
   SlidersHorizontal,
-  Waypoints,
 } from 'lucide-react'
 import Viewport from './Viewport'
 import RejectedDrawing, { type ImportPreview } from './features/workspace/RejectedDrawing'
@@ -69,7 +69,11 @@ import { AssemblyTree } from './features/workspace/AssemblyTree'
 import { AssemblyDiagnostics } from './features/workspace/AssemblyDiagnostics'
 import { sectionPlaneMessage, type ImportFailure } from './features/workspace/importDiagnostic'
 import { componentLabel } from './features/workspace/componentLabel'
-import { STAGE_LABELS, WorkflowNavigation } from './features/workspace/WorkflowNavigation'
+import { STAGE_LABELS, stagesFor, WorkflowNavigation } from './features/workspace/WorkflowNavigation'
+import { More, SetupHead, SetupTabs } from './features/workspace/SetupPanel'
+import { SimulationTag } from './features/workspace/SimulationTag'
+import { simulationOf } from './features/workspace/simulation'
+import { openManual, SIMULATION_CHAPTER } from './features/manual/chapters'
 import { workflowStates } from './features/workspace/workflowStates'
 import {
   findingKey,
@@ -94,7 +98,7 @@ import { freshCard, materialIssues } from './features/materials/MaterialEditor'
 import { meshQuality, type MeshFile } from './features/mesh/meshQuality'
 import { WeltPathDiagram } from './features/workspace/WeltPathDiagram'
 import { OtrDimensionGuide } from './features/workspace/OtrDimensionGuide'
-import { ClipSetup, applyClipPick, clipView, holeNear, type ClipTool } from './features/clip/ClipSetup'
+import { ClipSetup, applyClipPick, clipView, holeNear, type ClipTab, type ClipTool } from './features/clip/ClipSetup'
 import { ExplainField } from './features/explainers/SetupExplainer'
 import { CompressionExplainer, HoldingExplainer } from './features/explainers/MotionExplainers'
 import { MeshReview } from './features/mesh/MeshReview'
@@ -274,12 +278,15 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
       ? { kind: 'component', id: p.components[0].id, component: p.components[0].id }
       : null
   })
-  const holding = p.analysis.mode === 'holding_force'
+  const withdraws = p.analysis.mode === 'holding_force'
+  // The insertion workflow; `withdraws` adds the pull-out that gives the holding force.
+  const holding = withdraws || p.analysis.mode === 'insertion_force'
   const otr = p.formulation === 'otr_followability'
   const clipMode = p.formulation === 'clip_followability'
   const followability = otr || clipMode || p.formulation === 'welt_followability'
   // The 3D preview follows every typed placement, so it is redrawn like OTR.
   const liveDisplay = otr || clipMode
+  const [setupTab, setSetupTab] = useState<string>(clipMode ? 'panel' : 'path')
   const [clipTool, setClipTool] = useState<ClipTool | null>(null)
   const [clipStandoff, setClipStandoff] = useState(10)
   const [profileMeshView, setProfileMeshView] = useState(false)
@@ -1172,6 +1179,8 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
     const panels = new Set(used.components.filter((c) => c.role === 'moving_panel').map((c) => c.id))
     return used.edges.filter((edge) => panels.has(edge.component))
   }, [used])
+  /** Fixed walls drawn or assigned; an insertion without withdrawal may have none. */
+  const participatingWalls = plan.counts.vehicle_body
   const bodyNames = useMemo(
     () => used.components.filter((c) => c.role === 'vehicle_body').map(componentLabel),
     [used.components],
@@ -2061,6 +2070,72 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
     reason: submitReason,
     onRun: runSubmit,
   }
+  // The long 3D setups are tabs inside the mesh step, so every group fits the panel.
+  const setupTabs = stage !== 'mesh' ? [] : clipMode
+    ? (['panel', 'seal', 'clips', 'step', 'mesh'] as const).map((id) => ({ id: id as string, name: t(('clip.tab.' + id) as TranslationKey) }))
+    : otr
+      ? (['path', 'wall', 'seat', 'bond', 'mesh'] as const).map((id) => ({ id: id as string, name: t(('otr.tab.' + id) as TranslationKey) }))
+      : []
+  const inTab = (id: string) => !setupTabs.length || setupTab === id
+  function openSetupTab(id: string) {
+    // The same rule as leaving a step: an invalid number is corrected first.
+    if (invalidField || hasInvalidField()) notify(t('validation.invalidDraft'))
+    else setSetupTab(id)
+  }
+  const lengthField = <ExplainField part="length"><NumberInput
+    label={t('extrusion.length')}
+    unit="mm"
+    min={1e-9}
+    value={p.extrusion.length}
+    onPreview={previewNumber('length')}
+    onChange={(v) =>
+      edit((n) => {
+        n.extrusion.length = v
+      })
+    }
+  /></ExplainField>
+  const subdivisionsField = <NumberInput
+    label={t('extrusion.subdivisions')}
+    step="1"
+    min={1}
+    max={100}
+    value={p.extrusion.subdivisions}
+    onPreview={previewNumber('subdivisions')}
+    onChange={(v) =>
+      edit((n) => {
+        n.extrusion.subdivisions = v
+      })
+    }
+  />
+  /** The position check says its result in its title, and opens when the path misses the seal. */
+  const positionCheck = (() => {
+    const measured = readiness?.revision === rev.id && !dirty ? readiness.assembly : null
+    const paths = [measured?.door, measured?.body].flatMap((motion) => motion?.path ?? [])
+    const path = paths[0]
+    return {
+      title: t('motion.checkTitle') + (path ? ' · ' + t((path === 'hold' ? 'assembly.hold' : 'assembly.path.' + path) as TranslationKey) : ''),
+      attention: !!measured?.issues?.length || paths.some((item) => ['approaching', 'away', 'tangential'].includes(item)),
+    }
+  })()
+  const stages = stagesFor(followability)
+  const nextStage = stages[stages.indexOf(stage) + 1] ?? null
+  // A drawing can have dozens of repaired ends, so the list is folded.
+  const drawingRepairs = !!p.source.repairs?.length && (
+    <More testId="drawing-repairs" title={t('import.repairsCount', { count: p.source.repairs.length })}>
+      <p>{t('import.repairs')}</p>
+      <ul>
+        {p.source.repairs.map((repair) => (
+          <li key={repair.kind + ':' + repair.handle}>
+            {t(repair.kind === 'line_overrun' ? 'import.repairOverrun' : 'import.repairArc', {
+              handle: repair.handle,
+              related: repair.related_handles.join(', '),
+              distance: String(Number(repair.displacement_mm.toFixed(5))),
+            })}
+          </li>
+        ))}
+      </ul>
+    </More>
+  )
   // Only one step is the highlighted next action: the first that is not done.
   if (quickMesh.state === 'next') {
     if (quickDeck.state === 'next') quickDeck.state = 'ready'
@@ -2068,23 +2143,23 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
   } else if (quickDeck.state === 'next' && quickRun.state === 'next') quickRun.state = 'ready'
   return (
     <main className="workspace page" data-setup-id={rev.id} data-save-number={rev.number}>
-      <div className="crumb">
-        <span>{t('workspace.workbench')}</span>
-        <ChevronRight />
-        <button onClick={() => go('dashboard')}>{t('workspace.projects')}</button>
-        {rev.group_name && (
-          <>
-            <ChevronRight />
-            <span className="crumb-group">{rev.group_name}</span>
-          </>
-        )}
-        <ChevronRight />
-        <span className="crumb-model">{modelDisplayName}</span>
-      </div>
       <div className="page-heading">
-        <div>
-          <h1>{modelDisplayName}</h1>
+        <div className="model-heading">
+          <div className="model-title">
+            <h1 className="crumb-model" title={modelDisplayName}>{modelDisplayName}</h1>
+            <SimulationTag kind={simulationOf(p)} compact />
+          </div>
           <div className="subtitle">
+            <span className="crumb">
+              <button onClick={() => go('dashboard')}>{t('workspace.projects')}</button>
+              {rev.group_name && (
+                <>
+                  <ChevronRight />
+                  <span className="crumb-group">{rev.group_name}</span>
+                </>
+              )}
+            </span>
+            <i />
             <span className="dimension">
               <Axis3D />
               {p.dimension}
@@ -2264,6 +2339,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
           }
         />
       )}
+      <WorkflowNavigation welt={followability} stage={stage} states={states} onSelect={changeStage} />
       <button
         type="button"
         className="pane-toggle"
@@ -2282,11 +2358,6 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
       >
         <aside className="left card">
           <div className="panel-title">
-            <Waypoints />
-            {t('workspace.workflow')}
-          </div>
-          <WorkflowNavigation welt={followability} stage={stage} states={states} onSelect={changeStage} />
-          <div className="panel-title tree-title">
             <Boxes />
             {t('workspace.assemblyTree')}
           </div>
@@ -2319,7 +2390,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
               // Components owns region selection. Choosing a face no longer
               // routes to Materials automatically; the explicit "Assign
               // material" action does that.
-              if (followability && kind === 'edge') setProfileMeshView(true)
+              if (followability && kind === 'edge') { setProfileMeshView(true); setSetupTab('mesh') }
               setStage(kind === 'edge' ? 'mesh' : 'components')
               if (kind === 'component') selectComponents([componentId], multi ? 'toggle' : 'replace')
               else select({ kind, id, entity: id, component: componentId })
@@ -2331,6 +2402,10 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
               : (id) => void execute(() => deleteComponent(id))}
             deleting={busy}
           />
+          {!locked && !archivedModel && (
+            <HistoryPanel history={modelHistory} disabled={!canStep || cutArmed || wallEditing}
+              go={(index) => void execute(() => goToStep(index))} />
+          )}
         </aside>
         <section className="canvas-card card">
           <div className="panel-title">
@@ -2586,32 +2661,43 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
           </div>
         </section>
         <aside className="right card" ref={rightPane}>
-          <div className="panel-title">
-            <SlidersHorizontal />
-            {t('workspace.properties')}
-          </div>
           <div className="property-body">
-            {(stage === 'import' || stage === 'components') && !!p.source.repairs?.length && (
-              <div className="notice" data-testid="drawing-repairs">
-                <strong>{t('import.repairs')}</strong>
-                <ul>
-                  {p.source.repairs.map((repair) => (
-                    <li key={repair.kind + ':' + repair.handle}>
-                      {t(repair.kind === 'line_overrun' ? 'import.repairOverrun' : 'import.repairArc', {
-                        handle: repair.handle,
-                        related: repair.related_handles.join(', '),
-                        distance: String(Number(repair.displacement_mm.toFixed(5))),
-                      })}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <div className="eyebrow">{t(STAGE_LABELS[stage])}</div>
+            <SetupHead title={t(STAGE_LABELS[stage])}
+              manual={
+                <button type="button" className="setup-manual" data-testid="step-manual" title={t('manual.step')}
+                  onClick={() => openManual(SIMULATION_CHAPTER[simulationOf(p)], setupTabs.length ? 'mesh-' + setupTab : stage)}>
+                  <BookOpen aria-hidden="true" />{t('manual.open')}
+                </button>
+              }
+              next={nextStage ? t(STAGE_LABELS[nextStage]) : null}
+              onNext={() => nextStage && changeStage(nextStage)} />
             <fieldset disabled={!!locked || busy}>
               {stage === 'import' && (
                 <>
-                  <h2>{t('import.title')}</h2>
+                  <input
+                    ref={file}
+                    hidden
+                    type="file"
+                    accept=".dxf,.dwg"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0]
+                      if (f) void execute(() => importFile(f))
+                      e.target.value = ''
+                    }}
+                  />
+                  <button className={'wide' + (p.source.kind === 'empty' ? ' primary' : '')} onClick={() => file.current?.click()}>
+                    <FileInput />
+                    {t('import.action')}
+                  </button>
+                  {rejectedDrawing && <p className="error-text" role="alert">
+                    {t('import.crossing', { first: rejectedDrawing.handles[0], second: rejectedDrawing.handles[1] })}
+                  </p>}
+                  {typeof failure !== 'string' && <p className="error-text" role="alert">{issue}</p>}
+                  {p.source.kind === 'empty' && (
+                    <p className="notice" data-testid="no-drawing">
+                      {t('import.noDrawing')}
+                    </p>
+                  )}
                   <label>
                     {t('import.projectName')}
                     <input
@@ -2624,6 +2710,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       }
                     />
                   </label>
+                  <h2>{t('import.title')}</h2>
                   <Facts
                     rows={[
                       [
@@ -2647,68 +2734,40 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       )}
                     </p>
                   )}
-                  {p.source.kind === 'empty' && (
-                    <p className="notice" data-testid="no-drawing">
-                      {t('import.noDrawing')}
-                    </p>
-                  )}
-                  {rev.source_id && (
-                    <a className="asset" href={'/api/revisions/' + rev.id + '/drawing'} download>
-                      <ArrowDownToLine />
-                      {t('import.download')}
-                    </a>
-                  )}
-                  <p>{t('import.help')}</p>
-                  {rejectedDrawing && <p className="error-text" role="alert">
-                    {t('import.crossing', { first: rejectedDrawing.handles[0], second: rejectedDrawing.handles[1] })}
-                  </p>}
-                  {typeof failure !== 'string' && <p className="error-text" role="alert">{issue}</p>}
-                  <p className="quality-note subtle" data-testid="import-unit-policy">
-                    {t('import.unitPolicy')}
-                  </p>
-                  <input
-                    ref={file}
-                    hidden
-                    type="file"
-                    accept=".dxf,.dwg"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0]
-                      if (f) void execute(() => importFile(f))
-                      e.target.value = ''
-                    }}
-                  />
-                  <button onClick={() => file.current?.click()}>
-                    <FileInput />
-                    {t('import.action')}
-                  </button>
-                  <small>
-                    {cap.dwg === 'Configured' ? t('import.odaConfigured') : cap.dwg}
-                  </small>
+                  {drawingRepairs}
+                  <More>
+                    {rev.source_id && (
+                      <a className="asset" href={'/api/revisions/' + rev.id + '/drawing'} download>
+                        <ArrowDownToLine />
+                        {t('import.download')}
+                      </a>
+                    )}
+                    <p>{t('import.help')}</p>
+                    <p data-testid="import-unit-policy">{t('import.unitPolicy')}</p>
+                    <small>
+                      {cap.dwg === 'Configured' ? t('import.odaConfigured') : cap.dwg}
+                    </small>
+                  </More>
                 </>
               )}
               {stage === 'components' && (
                 <>
-                  {holding && <HoldingWalls strokes={wallStrokes} setStrokes={s => { setWallStrokes(s); setWallEditing(true) }} active={wallActive} editing={wallEditing} hasStart={!!wallStart} undo={undoWallPoint}
-                    disabled={!!locked || busy || cutBusy} start={() => { resetCut(); setWallStrokes([]); setWallStart(null); setWallHover(null); setWallEditing(true); setWallActive(true) }}
-                    cancel={cancelWalls} apply={() => execute(applyWalls)} />}
-                  <h2>
-                    {bulk ? t('components.selectedCount', { count: selectedParts.length }) : face
-                      ? face.name
-                      : component
-                        ? componentLabel(component)
-                        : t('components.select')}
-                  </h2>
-                  {component && !bulk && (
-                    <span className="role-tag" data-testid="component-role">
-                      {t(holding && component.role === 'moving_panel' ? 'holding.panel' : holding && component.role === 'vehicle_body' ? 'holding.wall' : ('role.' + component.role) as TranslationKey)}
-                    </span>
-                  )}
-                  {component && (
-                    <>
-                      <span className="kind-tag">
-                        <Box />
-                        {t('components.kind')}
+                  <div className="setup-row">
+                    <h2>
+                      {bulk ? t('components.selectedCount', { count: selectedParts.length }) : face
+                        ? face.name
+                        : component
+                          ? componentLabel(component)
+                          : t('components.select')}
+                    </h2>
+                    {component && !bulk && (
+                      <span className="role-tag" data-testid="component-role">
+                        {t(holding && component.role === 'moving_panel' ? 'holding.panel' : holding && component.role === 'vehicle_body' ? 'holding.wall' : ('role.' + component.role) as TranslationKey)}
                       </span>
+                    )}
+                  </div>
+                  {component && (
+                    <div className="field-grid">
                       {!bulk && (
                         <label>
                           {t('components.displayName')}
@@ -2752,23 +2811,13 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                           ))}
                         </select>
                       </label>
-                      {!bulk && <Facts
-                        rows={[
-                          [
-                            t('components.regions'),
-                            p.faces.filter((f) => f.component === component.id).length,
-                          ],
-                          [
-                            t('components.boundaryEdges'),
-                            p.edges.filter((e) => e.component === component.id).length,
-                          ],
-                        ]}
-                      />}
-                    </>
+                    </div>
                   )}
+                  {holding && <HoldingWalls optional={!withdraws} strokes={wallStrokes} setStrokes={s => { setWallStrokes(s); setWallEditing(true) }} active={wallActive} editing={wallEditing} hasStart={!!wallStart} undo={undoWallPoint}
+                    disabled={!!locked || busy || cutBusy} start={() => { resetCut(); setWallStrokes([]); setWallStart(null); setWallHover(null); setWallEditing(true); setWallActive(true) }}
+                    cancel={cancelWalls} apply={() => execute(applyWalls)} />}
                   {!bulk && <>
                   <h3>{t('components.sectionRegions')}</h3>
-                  <p className="quality-note subtle">{t('components.selectRegionHint')}</p>
                   <div className="region-list">
                     {p.faces
                       .filter((f) => !component || f.component === component.id)
@@ -2792,25 +2841,49 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                   </div>
                   {activeCutFace ? (
                     <section className="partition-block" data-testid="partition-editor">
-                      <h3>{t('partition.title')}</h3>
-                      <p className="partition-target" data-testid="partition-target">
-                        {t('partition.target', { name: activeCutFace.name })}
-                      </p>
-                      <p>{t('partition.help')}</p>
-                      {!cutArmed ? (
+                      <div className="setup-row">
+                        <h3>{t('partition.title')}</h3>
+                        <span className="partition-target" data-testid="partition-target"
+                          title={t('partition.target', { name: activeCutFace.name })}>
+                          {t('partition.target', { name: activeCutFace.name })}
+                        </span>
                         <button
                           type="button"
-                          className="primary wide"
-                          data-testid="cut-region"
-                          disabled={busy || !!locked || viewDimension === '3D'}
-                          title={viewDimension === '3D' ? t('workspace.extrusionPreview') : undefined}
-                          onClick={startCut}
+                          className="link-button"
+                          aria-expanded={cutPrecision}
+                          onClick={() => {
+                            if (!cutArmed) startCut()
+                            setCutPrecision((open) => !open)
+                          }}
                         >
-                          <ScanLine />
-                          {t('partition.cutRegion')}
+                          {t('partition.precisionEntry')}
                         </button>
+                      </div>
+                      {!cutArmed ? (
+                        <div className="setup-actions">
+                          <button
+                            type="button"
+                            data-testid="cut-region"
+                            disabled={busy || !!locked || viewDimension === '3D'}
+                            title={viewDimension === '3D' ? t('workspace.extrusionPreview') : t('partition.help')}
+                            onClick={startCut}
+                          >
+                            <ScanLine />
+                            {t('partition.cutRegion')}
+                          </button>
+                          <button
+                            type="button"
+                            className="primary"
+                            data-testid="assign-material"
+                            onClick={() => changeStage('materials', face ?? activeCutFace)}
+                          >
+                            <Layers3 />
+                            {t('components.assignMaterial')}
+                          </button>
+                        </div>
                       ) : (
                         <>
+                          <p>{t('partition.help')}</p>
                           <p
                             className={cutError ? 'error-text' : 'cut-status'}
                             role={cutError ? 'alert' : 'status'}
@@ -2903,17 +2976,6 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                           </div>
                         </>
                       )}
-                      <button
-                        type="button"
-                        className="link-button"
-                        aria-expanded={cutPrecision}
-                        onClick={() => {
-                          if (!cutArmed) startCut()
-                          setCutPrecision((open) => !open)
-                        }}
-                      >
-                        {t('partition.precisionEntry')}
-                      </button>
                       {cutPrecision && (
                         <div className="cut-points">
                           <NumberInput
@@ -2995,27 +3057,29 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       {t('partition.chooseTarget')}
                     </p>
                   )}
-                  {!locked && !archivedModel && (
-                    <HistoryPanel history={modelHistory} disabled={!canStep || cutArmed || wallEditing}
-                      go={(index) => void execute(() => goToStep(index))} />
-                  )}
-                  {activeCutFace && (
-                    <button
-                      type="button"
-                      className="wide"
-                      data-testid="assign-material"
-                      onClick={() => changeStage('materials', face ?? activeCutFace)}
-                    >
-                      <Layers3 />
-                      {t('components.assignMaterial')}
-                    </button>
-                  )}
                   </>}
                   {bulk && materialFaces.length > 0 && (
                     <button type="button" className="wide" onClick={() => changeStage('materials')}>
                       <Layers3 />{t('materials.assignSelection')}
                     </button>
                   )}
+                  {drawingRepairs}
+                  <More>
+                    {component && !bulk && <Facts
+                      rows={[
+                        [
+                          t('components.regions'),
+                          p.faces.filter((f) => f.component === component.id).length,
+                        ],
+                        [
+                          t('components.boundaryEdges'),
+                          p.edges.filter((e) => e.component === component.id).length,
+                        ],
+                      ]}
+                    />}
+                    <p>{t('components.selectRegionHint')}</p>
+                    <p>{t('partition.help')}</p>
+                  </More>
                 </>
               )}
               {stage === 'materials' && (
@@ -3041,7 +3105,6 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       ))}
                     </select>
                   </label>
-                  <p className="hint">{t('materials.partitionHelp')}</p>
                   {materialFaces.some(f => f.cavity) && (
                     <p className="hint" data-testid="material-enclosed-help">{t('materials.enclosedHelp')}</p>
                   )}
@@ -3049,10 +3112,6 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                     : firstMaterialFace?.name ?? t('materials.select')}</h2>
                   {firstMaterialFace && (
                     <>
-                      <span className="kind-tag">
-                        <Layers3 />
-                        {t('materials.kind')}
-                      </span>
                       <label>
                         {t('materials.assignFromLibrary')}
                         <select
@@ -3188,12 +3247,12 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       </button>
                     </>
                   )}
+                  <More><p>{t('materials.partitionHelp')}</p></More>
                 </>
               )}
               {stage === 'mounting' && !dimension && (
                 <>
-                  <h2>{holding ? t('holding.fixture') : compatibleMesh ? t('mesh.fixedNodes') : t('mounting.title')}</h2>
-                  {holding && <p>{t('holding.fixtureHelp')}</p>}
+                  <h2>{holding ? t(withdraws ? 'holding.fixture' : 'insertion.fixture') : compatibleMesh ? t('mesh.fixedNodes') : t('mounting.title')}</h2>
                   {!compatibleMesh && !locked && (
                     <button className="primary wide" onClick={() => changeStage('mesh')}>
                       <Grid2X2 />{t('mounting.generateFirst')}
@@ -3201,9 +3260,6 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                   )}
                   {compatibleMesh && !locked && (
                     <>
-                      <button className="wide" disabled={!shownFixture.length} onClick={() => void selectFixture([])}>
-                        {t('mesh.clear')}
-                      </button>
                       <label className="check">
                         <input
                           type="checkbox"
@@ -3216,19 +3272,24 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                         />
                         {t('mesh.fixedNodesCheck')}
                       </label>
-                      <label>
-                        {t('mesh.rectangleOperation')}
-                        <select
-                          value={boxOperation}
-                          onChange={(e) =>
-                            setBoxOperation(e.target.value as 'replace' | 'add' | 'subtract')
-                          }
-                        >
-                          <option value="replace">{t('mesh.op.replace')}</option>
-                          <option value="add">{t('mesh.op.add')}</option>
-                          <option value="subtract">{t('mesh.op.subtract')}</option>
-                        </select>
-                      </label>
+                      <div className="field-grid">
+                        <label>
+                          {t('mesh.rectangleOperation')}
+                          <select
+                            value={boxOperation}
+                            onChange={(e) =>
+                              setBoxOperation(e.target.value as 'replace' | 'add' | 'subtract')
+                            }
+                          >
+                            <option value="replace">{t('mesh.op.replace')}</option>
+                            <option value="add">{t('mesh.op.add')}</option>
+                            <option value="subtract">{t('mesh.op.subtract')}</option>
+                          </select>
+                        </label>
+                        <button disabled={!shownFixture.length} onClick={() => void selectFixture([])}>
+                          {t('mesh.clear')}
+                        </button>
+                      </div>
                       {!fixture && !archivedFixture && (mount?.entities.length ?? 0) > 0 && (
                         <button
                           className="wide"
@@ -3250,15 +3311,17 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                   <p aria-live="polite" data-testid="fixture-status" data-saving={fixturePending && !fixtureError}>
                     {fixtureError ? t('status.saveFailed') : fixturePending ? t('hint.fixturePending') : t('mounting.saved', { count: shownFixture.length })}
                   </p>
-                  <small data-testid="fixture-count">{shownFixture.length}</small>
+                  {/* The number alone, for tools and screen readers that read the count. */}
+                  <span className="sr-only" data-testid="fixture-count">{shownFixture.length}</span>
                   {sealInstances.length > 1 && <Facts rows={p.components.flatMap(c => {
                     const instance = meshFile?.component_instances?.[c.id]
                     if (!instance || c.role !== 'seal') return []
                     return [[componentLabel(c) + ' · ' + instance,
                       t('mesh.fixedCount', { count: fixtureByInstance.get(instance) ?? 0 })] as [string, string]]
                   })} />}
-                  {fixture && !locked && <small>{t('mesh.sourceNodes')}</small>}
+                  {holding && <p>{t(withdraws ? 'holding.fixtureHelp' : 'insertion.fixtureHelp')}</p>}
                   <p>{t('mounting.help')}</p>
+                  {fixture && !locked && <small>{t('mesh.sourceNodes')}</small>}
                   <small>{t('mesh.regenerateClears')}</small>
                 </>
               )}
@@ -3270,7 +3333,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       {t('contact.legacyScalar', { value: String(p.contact.friction) })}
                     </p>
                   ) : (
-                    <>
+                    <div className="field-grid">
                       <NumberInput
                         label={t('contact.doorSeal')}
                         value={p.contact.door_seal}
@@ -3283,7 +3346,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                           })
                         }
                       />
-                      {(twoStep || holding) && (
+                      {(twoStep || (holding && participatingWalls > 0)) && (
                         <NumberInput
                           label={t(holding ? 'holding.wallFriction' : 'contact.bodySeal')}
                           value={p.contact.body_seal}
@@ -3309,8 +3372,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                           })
                         }
                       />
-                      <small>{t(multiComponent ? 'contact.multiPairs' : 'contact.pairHelp')}</small>
-                    </>
+                    </div>
                   )}
                   {!twoStep && !holding && bodyNames.length > 0 && (
                     <p className="notice" data-testid="body-excluded">
@@ -3328,39 +3390,64 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       [t('contact.excluded'), (!twoStep && !holding && bodyNames.join(', ')) || t('contact.none')],
                     ]}
                   />
-                  <small>{t('contact.autoSaved')}</small>
-                  <small>{t('contact.noFixtureAction')}</small>
+                  <More>
+                    <p>{t(multiComponent ? 'contact.multiPairs' : 'contact.pairHelp')}</p>
+                    <p>{t('contact.autoSaved')}</p>
+                    <p>{t('contact.noFixtureAction')}</p>
+                  </More>
                 </>
               )}
               {stage === 'motion' && !dimension && (
                 <>
-                  <h2>{t('motion.title')}</h2>
-                  <div className="motion-previews">
-                    {twoStep && (
-                      <button type="button" data-testid="preview-body"
-                        disabled={!(p.motion.body.stroke > 0)} onClick={() => previewMotion('body')}>
+                  <div className="setup-row">
+                    <h2>{t('motion.title')}</h2>
+                    <div className="motion-previews">
+                      {twoStep && (
+                        <button type="button" data-testid="preview-body"
+                          disabled={!(p.motion.body.stroke > 0)} onClick={() => previewMotion('body')}>
+                          <Play />
+                          {preview?.role === 'body' ? t('motion.stopPreview') : t('motion.previewBody')}
+                        </button>
+                      )}
+                      <button type="button" data-testid="preview-door"
+                        disabled={!(p.motion.stroke > 0)} onClick={() => previewMotion('door')}>
                         <Play />
-                        {preview?.role === 'body' ? t('motion.stopPreview') : t('motion.previewBody')}
+                        {preview?.role === 'door' ? t('motion.stopPreview') : t(holding ? 'insertion.preview' : 'motion.previewDoor')}
                       </button>
-                    )}
-                    <button type="button" data-testid="preview-door"
-                      disabled={!(p.motion.stroke > 0)} onClick={() => previewMotion('door')}>
-                      <Play />
-                      {preview?.role === 'door' ? t('motion.stopPreview') : t('motion.previewDoor')}
-                    </button>
+                    </div>
                   </div>
-                  {holding ? (
-                    <HoldingExplainer insertion={p.motion}
-                      withdrawal={{ stroke: p.analysis.holding.withdrawal_stroke, duration: p.analysis.holding.withdrawal_duration }}
-                      transverse={p.analysis.holding.transverse} wallCount={wallStrokes.length} restraintCount={shownFixture.length} />
-                  ) : (
-                    <CompressionExplainer door={p.motion} body={twoStep ? p.motion.body : undefined}
-                      reportingWidth={p.analysis.reporting_width} perMm={p.analysis.force_normalization === 'per_mm'}
-                      fixedCount={shownFixture.length} />
+                  {motionFinding && readiness?.revision === rev.id && (
+                    <p className="error-text" role="alert" data-testid="motion-error">
+                      {t(
+                        findingKey(motionFinding.code),
+                        findingVars(motionFinding, t),
+                      )}
+                    </p>
+                  )}
+                  {plan.findings.map((item) => (
+                    <p
+                      key={item.code}
+                      className="error-text"
+                      data-testid={'step-plan-' + item.code}
+                    >
+                      {t(('readiness.' + item.code) as TranslationKey, { count: item.count })}
+                    </p>
+                  ))}
+                  {holding && (
+                    <div className="segment setup-choice" role="group" aria-label={t('insertion.choice')} data-testid="insertion-steps">
+                      {([false, true] as const).map((pull) => (
+                        <button key={String(pull)} type="button" className={withdraws === pull ? 'active' : ''}
+                          aria-pressed={withdraws === pull} data-withdrawal={pull}
+                          onClick={() => edit((n) => { n.analysis.mode = pull ? 'holding_force' : 'insertion_force' })}>
+                          {t(pull ? 'insertion.both' : 'insertion.only')}
+                        </button>
+                      ))}
+                    </div>
                   )}
                   {twoStep && (
                     <>
                       <h3>{t('motion.step1Body')}</h3>
+                      <div className="field-grid three">
                       <ExplainField part="bodyStroke"><NumberInput
                         label={t('motion.bodyStroke')}
                         unit="mm"
@@ -3398,9 +3485,11 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                           })
                         }
                       /></ExplainField>
+                      </div>
                       <h3>{t('motion.step2Door')}</h3>
                     </>
                   )}
+                  <div className="field-grid three">
                   <ExplainField part="stroke"><NumberInput
                     label={t(holding ? 'holding.insertionStroke' : 'motion.doorStroke')}
                     unit="mm"
@@ -3428,7 +3517,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                     }
                   /></ExplainField>
                   <ExplainField part="time"><NumberInput
-                    label={t('motion.duration')}
+                    label={t(holding ? 'insertion.duration' : 'motion.duration')}
                     unit="s"
                     min={1e-9}
                     value={p.motion.duration}
@@ -3438,21 +3527,22 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       })
                     }
                   /></ExplainField>
-                  {holding && <>
+                  {withdraws && <>
                     <ExplainField part="withdraw"><NumberInput label={t('holding.withdrawalStroke')} unit="mm" min={1e-6} max={10000}
                       value={p.analysis.holding.withdrawal_stroke} onChange={v => edit(n => { n.analysis.holding.withdrawal_stroke = v })} /></ExplainField>
                     <ExplainField part="withdrawTime"><NumberInput label={t('holding.withdrawalDuration')} unit="s" min={1e-9}
                       value={p.analysis.holding.withdrawal_duration} onChange={v => edit(n => { n.analysis.holding.withdrawal_duration = v })} /></ExplainField>
-                    <ExplainField part="transverse"><label>{t('holding.transverse')}<select value={p.analysis.holding.transverse}
+                  </>}
+                  {holding && <ExplainField part="transverse"><label className={withdraws ? undefined : 'wide'}>{t('holding.transverse')}<select value={p.analysis.holding.transverse}
                       onChange={e => edit(n => { n.analysis.holding.transverse = e.target.value as 'free' | 'guided' })}>
                       <option value="free">{t('holding.free')}</option><option value="guided">{t('holding.guided')}</option>
-                    </select></label></ExplainField><p>{t('holding.sequence')}</p>
-                  </>}
+                    </select></label></ExplainField>}
+                  </div>
                   {/* Analysis settings live with Motion; the viewport is not
                       touched. Solver thickness stays read-only so a navigation
                       change can never rewrite a revision's physical meaning. */}
                   <div className="analysis-settings" data-testid="analysis-settings">
-                    <h3>{t('motion.analysisSettings')}</h3>
+                    <div className="field-grid">
                     <ExplainField part="width"><NumberInput
                       label={t('review.reportingWidth')}
                       unit="mm"
@@ -3465,9 +3555,6 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                         })
                       }
                     /></ExplainField>
-                    <small data-testid="reporting-width-help">
-                      {t('review.reportingWidthHelp')}
-                    </small>
                     <label>
                       {t('review.forceReporting')}
                       <select
@@ -3482,6 +3569,7 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                         <option value="per_mm">{t('review.perMm')}</option>
                       </select>
                     </label>
+                    </div>
                     <label className="check">
                       <input
                         type="checkbox"
@@ -3495,20 +3583,6 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       />
                       {t('motion.doorPressureOutput')}
                     </label>
-                    <small data-testid="door-pressure-output-help">
-                      {t(multiComponent ? 'motion.panelPressureHelp' : 'motion.doorPressureOutputHelp')}
-                    </small>
-                    <Facts
-                      rows={[
-                        [
-                          t('motion.solverThickness'),
-                          t('motion.solverThicknessValue', {
-                            value: String(p.analysis.thickness),
-                          }),
-                        ],
-                      ]}
-                    />
-                    <small>{t('motion.solverThicknessHelp')}</small>
                     {p.analysis.reporting_width_basis === 'legacy_thickness' && (
                       <p className="notice" data-testid="legacy-force-basis">
                         {t('review.legacyForceBasis', {
@@ -3517,18 +3591,6 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       </p>
                     )}
                   </div>
-                  {twoStep && (<p className="motion-vector" data-testid="motion-body-vector">
-                        {t('motion.vectorSummary', {
-                          dx: motionDelta(p.motion.body.stroke, p.motion.body.angle)[0].toFixed(3),
-                          dy: motionDelta(p.motion.body.stroke, p.motion.body.angle)[1].toFixed(3),
-                        })}
-                      </p>)}
-                  <p className="motion-vector" data-testid="motion-vector">
-                    {t('motion.vectorSummary', {
-                      dx: motionDelta(p.motion.stroke, p.motion.angle)[0].toFixed(3),
-                      dy: motionDelta(p.motion.stroke, p.motion.angle)[1].toFixed(3),
-                    })}
-                  </p>
                   {twoStep && p.motion.body.offset !== 0 && (
                         <p className="notice" data-testid="retained-body-offset">
                           {t('motion.retainedOffset', {
@@ -3545,74 +3607,19 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       })}
                     </p>
                   )}
-                  <div className="step-plan" data-testid="step-plan">
-                    <strong>
-                      {holding ? t('holding.name') : twoStep ? t('motion.planTwoStep') : t('motion.planOneStep')}
-                    </strong>
-                    <ol>
-                      {plan.steps.map((step) => (
-                        <li key={step.id}>
-                          {holding ? t(step.id === 'insertion' ? 'holding.insertion' : 'holding.withdrawal') : step.role === 'body'
-                            ? t('motion.step1Body')
-                            : twoStep
-                              ? t('motion.step2Door')
-                              : t('motion.stepDoorOnly')}
-                        </li>
-                      ))}
-                    </ol>
-                    {plan.findings.map((item) => (
-                      <p
-                        key={item.code}
-                        className="error-text"
-                        data-testid={'step-plan-' + item.code}
-                      >
-                        {t(('readiness.' + item.code) as TranslationKey, { count: item.count })}
-                      </p>
-                    ))}
-                  </div>
-                  <Facts
-                    rows={[
-                      [
-                        t('review.stepSequence'),
-                        holding ? t('holding.sequence') : plan.mode === 'door_only'
-                          ? p.motion.stroke === 0
-                            ? t('review.stepDoorHold')
-                            : t('review.stepDoorOnly')
-                          : p.motion.body.stroke === 0 && p.motion.stroke === 0
-                            ? t('review.stepHoldOnly')
-                            : p.motion.stroke === 0
-                              ? t('review.stepBodyThenHold')
-                              : t('review.stepBodyThenDoor'),
-                      ],
-                      ...(plan.mode === 'body_then_door'
-                        ? [
-                            [
-                              t('review.bodyTravel'),
-                              t('review.bodyMotionSummaryV2', {
-                                stroke: String(p.motion.body.stroke),
-                                angle: String(p.motion.body.angle),
-                                duration: String(p.motion.body.duration),
-                              }),
-                            ] as [string, string],
-                          ]
-                        : []),
-                    ]}
-                  />
-                  <p>{t('motion.help')}</p>
-                  <p className="quality-note subtle" data-testid="motion-zero-hold">
-                    {t('motion.zeroHolds')}
-                  </p>
-                  {motionFinding && readiness?.revision === rev.id && (
-                    <p className="error-text" role="alert" data-testid="motion-error">
-                      {t(
-                        findingKey(motionFinding.code),
-                        findingVars(motionFinding, t),
-                      )}
-                    </p>
+                  {holding ? (
+                    <HoldingExplainer insertion={p.motion}
+                      withdrawal={withdraws ? { stroke: p.analysis.holding.withdrawal_stroke, duration: p.analysis.holding.withdrawal_duration } : null}
+                      transverse={p.analysis.holding.transverse} wallCount={wallStrokes.length} restraintCount={shownFixture.length} />
+                  ) : (
+                    <CompressionExplainer door={p.motion} body={twoStep ? p.motion.body : undefined}
+                      reportingWidth={p.analysis.reporting_width} perMm={p.analysis.force_normalization === 'per_mm'}
+                      fixedCount={shownFixture.length} />
                   )}
                   {/* The assessment describes the committed revision only. A
                       pending autosave, a draft or an in-flight readiness read
                       must mark it stale rather than present it as current. */}
+                  <More title={positionCheck.title} open={positionCheck.attention} testId="assembly-check">
                   <AssemblyDiagnostics
                     assessment={readiness?.assembly ?? null}
                     dirty={
@@ -3624,25 +3631,222 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       savePhase === 'saving'
                     }
                   />
+                  </More>
+                  <More>
+                    {twoStep && (<p className="motion-vector" data-testid="motion-body-vector">
+                          {t('motion.vectorSummary', {
+                            dx: motionDelta(p.motion.body.stroke, p.motion.body.angle)[0].toFixed(3),
+                            dy: motionDelta(p.motion.body.stroke, p.motion.body.angle)[1].toFixed(3),
+                          })}
+                        </p>)}
+                    <p className="motion-vector" data-testid="motion-vector">
+                      {t('motion.vectorSummary', {
+                        dx: motionDelta(p.motion.stroke, p.motion.angle)[0].toFixed(3),
+                        dy: motionDelta(p.motion.stroke, p.motion.angle)[1].toFixed(3),
+                      })}
+                    </p>
+                    <div className="step-plan" data-testid="step-plan">
+                      <strong>
+                        {holding ? t(withdraws ? 'holding.name' : 'insertion.name') : twoStep ? t('motion.planTwoStep') : t('motion.planOneStep')}
+                      </strong>
+                      <ol>
+                        {plan.steps.map((step) => (
+                          <li key={step.id}>
+                            {holding ? t(step.id === 'insertion' ? 'holding.insertion' : 'holding.withdrawal') : step.role === 'body'
+                              ? t('motion.step1Body')
+                              : twoStep
+                                ? t('motion.step2Door')
+                                : t('motion.stepDoorOnly')}
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                    <Facts
+                      rows={[
+                        [
+                          t('review.stepSequence'),
+                          holding ? t(withdraws ? 'holding.sequence' : 'insertion.sequence') : plan.mode === 'door_only'
+                            ? p.motion.stroke === 0
+                              ? t('review.stepDoorHold')
+                              : t('review.stepDoorOnly')
+                            : p.motion.body.stroke === 0 && p.motion.stroke === 0
+                              ? t('review.stepHoldOnly')
+                              : p.motion.stroke === 0
+                                ? t('review.stepBodyThenHold')
+                                : t('review.stepBodyThenDoor'),
+                        ],
+                        ...(plan.mode === 'body_then_door'
+                          ? [
+                              [
+                                t('review.bodyTravel'),
+                                t('review.bodyMotionSummaryV2', {
+                                  stroke: String(p.motion.body.stroke),
+                                  angle: String(p.motion.body.angle),
+                                  duration: String(p.motion.body.duration),
+                                }),
+                              ] as [string, string],
+                            ]
+                          : []),
+                        [
+                          t('motion.solverThickness'),
+                          t('motion.solverThicknessValue', {
+                            value: String(p.analysis.thickness),
+                          }),
+                        ],
+                      ]}
+                    />
+                    <small data-testid="reporting-width-help">
+                      {t('review.reportingWidthHelp')}
+                    </small>
+                    <small>{t('motion.solverThicknessHelp')}</small>
+                    <small data-testid="door-pressure-output-help">
+                      {t(multiComponent ? 'motion.panelPressureHelp' : 'motion.doorPressureOutputHelp')}
+                    </small>
+                    <p>{t('motion.help')}</p>
+                    <p data-testid="motion-zero-hold">
+                      {t('motion.zeroHolds')}
+                    </p>
+                  </More>
                 </>
               )}
-              {dimension && (followability ? stage === 'mesh' || stage === 'import' : stage !== 'results') && (
+              {stage === 'mesh' && (!dimension || followability) && failedMesh && (
+                <div className="notice" role="alert" data-testid="mesh-failure">
+                  <strong>{t('mesh.generationFailed')}</strong>
+                  {failedMesh.diagnostic?.startsWith('mesh.triangle_review_required:') && (
+                    <p>{t('mesh.triangleReview')}</p>
+                  )}
+                  {invalidElementShape && <p>{t('mesh.invalidElementRecovery')}</p>}
+                  {failedMesh.diagnostic && <small>{failedMesh.diagnostic}</small>}
+                </div>
+              )}
+              {setupTabs.length > 0 && (
+                <SetupTabs label={t(clipMode ? 'clip.setup' : 'otr.setup')} tabs={setupTabs} value={setupTab}
+                  onChange={openSetupTab} />
+              )}
+              {dimension && !followability && stage !== 'results' && (
                 <>
-                  <h3>{t(clipMode ? 'clip.setup' : otr ? 'otr.setup' : 'extrusion.title')}</h3>
+                  <h3>{t('extrusion.title')}</h3>
+                  <div className="field-grid">
+                  {lengthField}
+                  {subdivisionsField}
+                  </div>
+                  <small>{t('extrusion.previewOnly')}</small>
+                </>
+              )}
+              {followability && !clipMode && stage === 'mesh' && inTab('path') && (
+                <>
+                  {!otr && <h2>{t('welt.guideShape')}</h2>}
+                  <div className={'field-grid' + (otr ? '' : ' three')}>
+                    {lengthField}
+                    <ExplainField part="radius"><NumberInput label={t(otr ? 'otr.radius' : 'welt.radius')} unit="mm" min={0.001} value={p.extrusion.radius}
+                      onPreview={previewNumber('radius')}
+                      onChange={v => edit(n => { n.extrusion.radius = v })} /></ExplainField>
+                    <ExplainField part="angle"><NumberInput label={t(otr ? 'otr.angle' : 'welt.angle')} unit="°" min={0} max={180} value={p.extrusion.tangent_angle}
+                      onPreview={previewNumber('tangent_angle')}
+                      onChange={v => edit(n => { n.extrusion.tangent_angle = v })} /></ExplainField>
+                    {otr && p.extrusion.otr && <ExplainField part="supported"><NumberInput label={t('otr.guideLength')} unit="mm" min={0.001} max={100000}
+                      value={p.extrusion.otr.guide_length} onPreview={previewNumber('guide_length')}
+                      onChange={v => edit(n => { n.extrusion.otr!.guide_length = v })} /></ExplainField>}
+                  </div>
                   {otr && <OtrDimensionGuide view="baseline" spec={previewExtrusion} />}
-                  {followability && !otr && !clipMode && <WeltPathDiagram spec={previewExtrusion} />}
-                  <ExplainField part="length"><NumberInput
-                    label={t('extrusion.length')}
+                </>
+              )}
+              {otr && p.extrusion.otr && stage === 'mesh' && inTab('wall') && (
+                <>
+                  <div className="field-grid">
+                  {([
+                    ['base_tilt', 'otr.baseTilt', '°', -84.99, 84.99, 'tilt'],
+                    ['wall_offset', 'otr.wallOffset', 'mm', -10000, 10000, 'offset'],
+                    ['wall_angle', 'otr.wallAngle', '°', 0.01, 179.99, 'wallAngle'],
+                    ['wall_height', 'otr.wallLength', 'mm', 0.001, 100000, 'height'],
+                    ['floor_width', 'otr.floorWidth', 'mm', 0.001, 100000, 'width'],
+                  ] as const).map(([key, label, unit, min, max, part]) =>
+                    <ExplainField key={key} part={part}><NumberInput label={t(label)} unit={unit} min={min} max={max}
+                      onPreview={previewNumber(key)}
+                      value={p.extrusion.otr![key]} onChange={v => edit(n => { n.extrusion.otr![key] = v })} /></ExplainField>
+                  )}
+                  </div>
+                  <OtrDimensionGuide view="panel" spec={previewExtrusion} />
+                </>
+              )}
+              {otr && p.extrusion.otr && stage === 'mesh' && inTab('seat') && (
+                <>
+                  <div className="field-grid">
+                  <ExplainField part="distance"><label>{t('otr.wallStartMode')}
+                    <select value={p.extrusion.otr.wall_start_distance == null ? 'auto' : 'manual'}
+                      onChange={e => {
+                        const distance = e.target.value === 'auto' ? null : 5
+                        edit(n => { n.extrusion.otr!.wall_start_distance = distance })
+                      }}>
+                      <option value="auto">{t('otr.autoDistance')}</option>
+                      <option value="manual">{t('otr.enterDistance')}</option>
+                    </select>
+                  </label></ExplainField>
+                  {p.extrusion.otr.wall_start_distance != null &&
+                    <ExplainField part="distance"><NumberInput label={t('otr.startDistance')} value={p.extrusion.otr.wall_start_distance}
+                      onPreview={previewNumber('wall_start_distance')}
+                      unit="mm" min={0} max={10000}
+                      onChange={v => edit(n => { n.extrusion.otr!.wall_start_distance = v })} /></ExplainField>}
+                  <ExplainField part="startAngle"><NumberInput label={t('otr.startAngle')} value={p.extrusion.otr.wall_start_angle}
+                    onPreview={previewNumber('wall_start_angle')}
+                    unit="°" min={-90} max={90}
+                    onChange={v => edit(n => { n.extrusion.otr!.wall_start_angle = v })} /></ExplainField>
+                  {showOtrPoses && p.components.length > 0 &&
+                    <label>{t('otr.wallPreview')}
+                      <select value={showWallStart ? 'start' : 'seated'}
+                        onChange={e => setShowWallStart(e.target.value === 'start')}>
+                        <option value="start">{t('otr.retracted')}</option>
+                        <option value="seated">{t('otr.seated')}</option>
+                      </select>
+                    </label>}
+                  </div>
+                  <OtrDimensionGuide view="seating" spec={previewExtrusion} calculated={display?.wall_start_distance} />
+                  <More><p>{t('otr.seatingHelp')}</p></More>
+                </>
+              )}
+              {otr && p.extrusion.otr && stage === 'mesh' && inTab('bond') && (
+                <>
+                  <ExplainField part="bond"><label>{t('otr.bond')}
+                    <select value={p.extrusion.otr.bond_edges[0] ?? ''} onChange={e => {
+                      const edge = e.target.value
+                      edit(n => { n.extrusion.otr!.bond_edges = edge ? [edge] : [] })
+                    }}>
+                      <option value="">{t('otr.autoBond')}</option>
+                      {p.edges.filter(e => e.kind === 'line' && p.faces.some(f => !f.cavity && f.loops[0]?.some(id => id.replace(/^-/, '') === e.id)))
+                        .map(e => <option key={e.id} value={e.id}>{e.name} · {e.id}</option>)}
+                    </select>
+                  </label></ExplainField>
+                  <OtrDimensionGuide view="bond" spec={previewExtrusion}
+                    bondLabel={p.edges.find(e => e.id === p.extrusion.otr?.bond_edges[0])?.name} />
+                  <small>{t('otr.symmetryFace')}</small>
+                </>
+              )}
+              {clipMode && stage === 'mesh' && !inTab('mesh') && (
+                <>
+                  <ClipSetup p={p} length={lengthField} edit={edit} display={display} tab={setupTab as ClipTab}
+                    disabled={!!locked || !!archivedModel}
+                    tool={clipTool} setTool={setClipTool}
+                    standoff={clipStandoff} setStandoff={setClipStandoff}
+                    notify={message} />
+                </>
+              )}
+              {stage === 'mesh' && (!dimension || followability) && inTab('mesh') && (
+                <>
+                  {!setupTabs.length && <h2>{t('mesh.title')}</h2>}
+                  <div className={'field-grid' + (followability ? ' three' : '')}>
+                  <NumberInput
+                    label={t(followability ? 'welt.profileSize' : 'mesh.globalSize')}
                     unit="mm"
-                    min={1e-9}
-                    value={p.extrusion.length}
-                    onPreview={previewNumber('length')}
+                    min={0.01}
+                    max={10000}
+                    rangeHint="0.01 – 10000"
+                    value={p.mesh.size}
                     onChange={(v) =>
                       edit((n) => {
-                        n.extrusion.length = v
+                        n.mesh.size = v
                       })
                     }
-                  /></ExplainField>
+                  />
                   {followability && <label>
                     {t('welt.axialMethod')}
                     <select value={p.extrusion.axial_size == null ? 'count' : 'size'}
@@ -3658,138 +3862,26 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       <option value="count">{t('extrusion.subdivisions')}</option>
                     </select>
                   </label>}
-                  {followability && p.extrusion.axial_size != null ? (
+                  {followability && (p.extrusion.axial_size != null ? (
                     <NumberInput label={t('welt.axialSize')} unit="mm" min={0.01} max={10000}
                       value={p.extrusion.axial_size} onPreview={previewNumber('axial_size')}
                       onChange={v => edit(n => { n.extrusion.axial_size = v })} />
-                  ) : <NumberInput
-                    label={t('extrusion.subdivisions')}
-                    step="1"
-                    min={1}
-                    max={100}
-                    value={p.extrusion.subdivisions}
-                    onPreview={previewNumber('subdivisions')}
-                    onChange={(v) =>
-                      edit((n) => {
-                        n.extrusion.subdivisions = v
-                      })
-                    }
-                  />}
-                  {clipMode ? <ClipSetup p={p} edit={edit} display={display}
-                    disabled={!!locked || !!archivedModel}
-                    tool={clipTool} setTool={setClipTool}
-                    standoff={clipStandoff} setStandoff={setClipStandoff}
-                    notify={message} /> : followability ? <>
-                    <ExplainField part="radius"><NumberInput label={t(otr ? 'otr.radius' : 'welt.radius')} unit="mm" min={0.001} value={p.extrusion.radius}
-                      onPreview={previewNumber('radius')}
-                      onChange={v => edit(n => { n.extrusion.radius = v })} /></ExplainField>
-                    <ExplainField part="angle"><NumberInput label={t(otr ? 'otr.angle' : 'welt.angle')} unit="°" min={0} max={180} value={p.extrusion.tangent_angle}
-                      onPreview={previewNumber('tangent_angle')}
-                      onChange={v => edit(n => { n.extrusion.tangent_angle = v })} /></ExplainField>
-                    {otr && p.extrusion.otr ? <>
-                      <ExplainField part="supported"><NumberInput label={t('otr.guideLength')} unit="mm" min={0.001} max={100000}
-                        value={p.extrusion.otr.guide_length} onPreview={previewNumber('guide_length')}
-                        onChange={v => edit(n => { n.extrusion.otr!.guide_length = v })} /></ExplainField>
-                      <OtrDimensionGuide view="panel" spec={previewExtrusion} />
-                      {([
-                        ['base_tilt', 'otr.baseTilt', '°', -84.99, 84.99, 'tilt'],
-                        ['wall_offset', 'otr.wallOffset', 'mm', -10000, 10000, 'offset'],
-                        ['wall_angle', 'otr.wallAngle', '°', 0.01, 179.99, 'wallAngle'],
-                        ['wall_height', 'otr.wallLength', 'mm', 0.001, 100000, 'height'],
-                        ['floor_width', 'otr.floorWidth', 'mm', 0.001, 100000, 'width'],
-                      ] as const).map(([key, label, unit, min, max, part]) =>
-                        <ExplainField key={key} part={part}><NumberInput label={t(label)} unit={unit} min={min} max={max}
-                          onPreview={previewNumber(key)}
-                          value={p.extrusion.otr![key]} onChange={v => edit(n => { n.extrusion.otr![key] = v })} /></ExplainField>
-                      )}
-                      <OtrDimensionGuide view="seating" spec={previewExtrusion} calculated={display?.wall_start_distance} />
-                      <ExplainField part="distance"><label>{t('otr.wallStartMode')}
-                        <select value={p.extrusion.otr.wall_start_distance == null ? 'auto' : 'manual'}
-                          onChange={e => {
-                            const distance = e.target.value === 'auto' ? null : 5
-                            edit(n => { n.extrusion.otr!.wall_start_distance = distance })
-                          }}>
-                          <option value="auto">{t('otr.autoDistance')}</option>
-                          <option value="manual">{t('otr.enterDistance')}</option>
-                        </select>
-                      </label></ExplainField>
-                      <ExplainField part="startAngle"><NumberInput label={t('otr.startAngle')} value={p.extrusion.otr.wall_start_angle}
-                        onPreview={previewNumber('wall_start_angle')}
-                        unit="°" min={-90} max={90}
-                        onChange={v => edit(n => { n.extrusion.otr!.wall_start_angle = v })} /></ExplainField>
-                      {p.extrusion.otr.wall_start_distance != null &&
-                        <ExplainField part="distance"><NumberInput label={t('otr.startDistance')} value={p.extrusion.otr.wall_start_distance}
-                          onPreview={previewNumber('wall_start_distance')}
-                          unit="mm" min={0} max={10000}
-                          onChange={v => edit(n => { n.extrusion.otr!.wall_start_distance = v })} /></ExplainField>}
-                      <small>{t('otr.seatingHelp')}</small>
-                      <OtrDimensionGuide view="bond" spec={previewExtrusion}
-                        bondLabel={p.edges.find(e => e.id === p.extrusion.otr?.bond_edges[0])?.name} />
-                      <small>{t('otr.symmetryFace')}</small>
-                      <ExplainField part="bond"><label>{t('otr.bond')}
-                        <select value={p.extrusion.otr.bond_edges[0] ?? ''} onChange={e => {
-                          const edge = e.target.value
-                          edit(n => { n.extrusion.otr!.bond_edges = edge ? [edge] : [] })
-                        }}>
-                          <option value="">{t('otr.autoBond')}</option>
-                          {p.edges.filter(e => e.kind === 'line' && p.faces.some(f => !f.cavity && f.loops[0]?.some(id => id.replace(/^-/, '') === e.id)))
-                            .map(e => <option key={e.id} value={e.id}>{e.name} · {e.id}</option>)}
-                        </select>
-                      </label></ExplainField>
-                      {showOtrPoses && p.components.length > 0 && <>
-                        <label>{t('otr.wallPreview')}
-                          <select value={showWallStart ? 'start' : 'seated'}
-                            onChange={e => setShowWallStart(e.target.value === 'start')}>
-                            <option value="start">{t('otr.retracted')}</option>
-                            <option value="seated">{t('otr.seated')}</option>
-                          </select>
-                        </label>
-                      </>}
-                    </> : null}
-                  </> : <small>{t('extrusion.previewOnly')}</small>}
-                </>
-              )}
-              {stage === 'mesh' && (!dimension || followability) && (
-                <>
-                  <h2>{t('mesh.title')}</h2>
-                  <NumberInput
-                    label={t(followability ? 'welt.profileSize' : 'mesh.globalSize')}
-                    unit="mm"
-                    min={0.01}
-                    max={10000}
-                    rangeHint="0.01 – 10000"
-                    value={p.mesh.size}
-                    onChange={(v) =>
-                      edit((n) => {
-                        n.mesh.size = v
-                      })
-                    }
-                  />
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={p.mesh.recombine}
-                      onChange={(e) =>
+                  ) : subdivisionsField)}
+                  {!followability && panelEdges.length > 0 && (
+                    <NumberInput
+                      label={t('mesh.panelSize')}
+                      unit="mm"
+                      min={0.01}
+                      max={10000}
+                      value={p.mesh.local[panelEdges[0].id] ?? p.mesh.size}
+                      onChange={(v) =>
                         edit((n) => {
-                          n.mesh.recombine = e.target.checked
+                          for (const item of panelEdges) n.mesh.local[item.id] = v
                         })
                       }
                     />
-                    {t('mesh.recombine')}
-                  </label>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={p.mesh.resample ?? false}
-                      onChange={(e) =>
-                        edit((n) => {
-                          n.mesh.resample = e.target.checked
-                        })
-                      }
-                    />
-                    {t('mesh.resample')}
-                  </label>
-                  <small>{t('mesh.resampleHint')}</small>
+                  )}
+                  {followability && <i className="grid-break" />}
                   <label>
                     {t('mesh.localEdge')}
                     <select
@@ -3810,29 +3902,6 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       ))}
                     </select>
                   </label>
-                  {!followability && (panelEdges.length > 0 ? (
-                    <>
-                      <NumberInput
-                        label={t('mesh.panelSize')}
-                        unit="mm"
-                        min={0.01}
-                        max={10000}
-                        value={p.mesh.local[panelEdges[0].id] ?? p.mesh.size}
-                        onChange={(v) =>
-                          edit((n) => {
-                            for (const item of panelEdges) n.mesh.local[item.id] = v
-                          })
-                        }
-                      />
-                      <small>{t('mesh.panelSizeHint')}</small>
-                      <small>{t('mesh.panelSizeEffect')}</small>
-                    </>
-                  ) : (
-                    <small>{t('mesh.panelSizeMissing')}</small>
-                  ))}
-                  {!twoStep && !holding && bodyNames.length > 0 && (
-              <small>{t('mesh.bodyPreviewOnly')}</small>
-            )}
                   {edge && (
                     <NumberInput
                       label={t('mesh.edgeSize')}
@@ -3847,28 +3916,36 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       }
                     />
                   )}
-                  {!followability && <fieldset className="enforced-setting" data-testid="reduced-integration-policy">
-                    <legend>{t('mesh.reducedIntegration')}</legend>
-                    <label className="check">
-                      <input type="checkbox" checked disabled readOnly />
-                      {t('mesh.reducedIntegrationLabel')}
-                    </label>
-                    <small>{t('mesh.reducedIntegrationHelp')}</small>
-                  </fieldset>}
-                </>
-              )}
-              {stage === 'mesh' && (!dimension || followability) && (
-                <>
-                  <h3>{t('mesh.meshSection')}</h3>
-                  {failedMesh && (
-                    <div className="notice" role="alert" data-testid="mesh-failure">
-                      <strong>{t('mesh.generationFailed')}</strong>
-                      {failedMesh.diagnostic?.startsWith('mesh.triangle_review_required:') && (
-                        <p>{t('mesh.triangleReview')}</p>
-                      )}
-                      {invalidElementShape && <p>{t('mesh.invalidElementRecovery')}</p>}
-                      {failedMesh.diagnostic && <small>{failedMesh.diagnostic}</small>}
-                    </div>
+                  </div>
+                  <div className="check-row">
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={p.mesh.recombine}
+                      onChange={(e) =>
+                        edit((n) => {
+                          n.mesh.recombine = e.target.checked
+                        })
+                      }
+                    />
+                    {t('mesh.recombine')}
+                  </label>
+                  <label className="check" title={t('mesh.resampleHint')}>
+                    <input
+                      type="checkbox"
+                      checked={p.mesh.resample ?? false}
+                      onChange={(e) =>
+                        edit((n) => {
+                          n.mesh.resample = e.target.checked
+                        })
+                      }
+                    />
+                    {t('mesh.resample')}
+                  </label>
+                  </div>
+                  {!followability && !panelEdges.length && <small>{t('mesh.panelSizeMissing')}</small>}
+                  {!twoStep && !holding && bodyNames.length > 0 && (
+                    <small>{t('mesh.bodyPreviewOnly')}</small>
                   )}
                   {confirmRegenerate && compatibleMesh ? (
                     <div className="notice" role="alertdialog" data-testid="regenerate-confirm">
@@ -3906,11 +3983,6 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       {t('mesh.generate')}
                     </button>
                   )}
-                  {otr && verifiedMesh && previewMesh && !dirty && (
-                    <a className="button" href={'/api/meshes/' + verifiedMesh.id + '/otr-surface.dxf'} download>
-                      {t('otr.meshDxf')}
-                    </a>
-                  )}
                   {meshJob && (
                     <div className="build-info" data-testid="mesh-status">
                       <strong>
@@ -3919,6 +3991,12 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                       {meshJob.diagnostic && <p className="error-text">{meshJob.diagnostic}</p>}
                     </div>
                   )}
+                  {otr && verifiedMesh && previewMesh && !dirty && (
+                    <a className="button" href={'/api/meshes/' + verifiedMesh.id + '/otr-surface.dxf'} download>
+                      {t('otr.meshDxf')}
+                    </a>
+                  )}
+                  {followability && !otr && !clipMode && <WeltPathDiagram spec={previewExtrusion} />}
                   {compatibleMesh && (
                     <>
                       <h3>{t('mesh.identity')}</h3>
@@ -3932,16 +4010,33 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                           ],
                         ]}
                       />
-                      {!followability && <p>{t('review.meshOwnedByMesh')}</p>}
                     </>
                   )}
                   {!followability && quality && meshFile && compatibleMesh && (
-                    <MeshReview
-                      quality={quality}
-                      project={p}
-                      clearance={placement?.initial_vertical_mesh_clearance_mm ?? null}
-                    />
+                    <More title={t('mesh.quality')} open={quality.worstEdgeRatio > 8} testId="mesh-quality">
+                      <MeshReview
+                        quality={quality}
+                        project={p}
+                        clearance={placement?.initial_vertical_mesh_clearance_mm ?? null}
+                      />
+                    </More>
                   )}
+                  <More>
+                    {!followability && panelEdges.length > 0 && <>
+                      <small>{t('mesh.panelSizeHint')}</small>
+                      <small>{t('mesh.panelSizeEffect')}</small>
+                    </>}
+                    <small>{t('mesh.resampleHint')}</small>
+                    {!followability && compatibleMesh && <p>{t('review.meshOwnedByMesh')}</p>}
+                    {!followability && <fieldset className="enforced-setting" data-testid="reduced-integration-policy">
+                      <legend>{t('mesh.reducedIntegration')}</legend>
+                      <label className="check">
+                        <input type="checkbox" checked disabled readOnly />
+                        {t('mesh.reducedIntegrationLabel')}
+                      </label>
+                      <small>{t('mesh.reducedIntegrationHelp')}</small>
+                    </fieldset>}
+                  </More>
                 </>
               )}
               {locked && (
@@ -3970,28 +4065,6 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                     ]}
                   />
                 </>
-              )}
-              {stage === 'results' && p.dimension === '2D' && (
-                <div className="analysis-settings">
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      disabled={archivedModel}
-                      checked={p.analysis.door_pressure || p.analysis.outputs.includes('CSTRESS')}
-                      aria-describedby="contact-pressure-help"
-                      onChange={(event) => {
-                        const enabled = event.target.checked
-                        edit((next) => {
-                          next.analysis.door_pressure = enabled
-                          next.analysis.outputs = next.analysis.outputs.filter((field) => field !== 'CSTRESS')
-                          if (enabled) next.analysis.outputs.push('CSTRESS')
-                        })
-                      }}
-                    />
-                    {t('results.contactPressureOutput')}
-                  </label>
-                  <small id="contact-pressure-help">{t('results.contactPressureHelp')}</small>
-                </div>
               )}
             </fieldset>
             {stage === 'results' && (
@@ -4024,6 +4097,28 @@ export default function Workspace({ initial, locked, startSaveAs, notify }: Prop
                   onPrepare={runPrepare}
                   onSubmit={runSubmit}
                 />
+                {p.dimension === '2D' && (
+                  <div className="analysis-settings">
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        disabled={!!locked || busy || archivedModel}
+                        checked={p.analysis.door_pressure || p.analysis.outputs.includes('CSTRESS')}
+                        aria-describedby="contact-pressure-help"
+                        onChange={(event) => {
+                          const enabled = event.target.checked
+                          edit((next) => {
+                            next.analysis.door_pressure = enabled
+                            next.analysis.outputs = next.analysis.outputs.filter((field) => field !== 'CSTRESS')
+                            if (enabled) next.analysis.outputs.push('CSTRESS')
+                          })
+                        }}
+                      />
+                      {t('results.contactPressureOutput')}
+                    </label>
+                    <small id="contact-pressure-help" className="sr-only">{t('results.contactPressureHelp')}</small>
+                  </div>
+                )}
                 <h2>{t('results.revisionResults')}</h2>
                 {related.length === 0 ? (
                   <p>{t('results.noRuns')}</p>

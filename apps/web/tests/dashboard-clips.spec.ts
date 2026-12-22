@@ -248,6 +248,8 @@ test('wheel scrolling works over both lists and polling leaves the reader in pla
   const row = dashboard.locator('tr[data-run-id]').nth(4)
   await row.locator('td').first().click()
   await page.reload()
+  // The version line arrives late and moves the lists down; measure after it.
+  await expect(dashboard.locator('.version-line')).toBeVisible({ timeout: 15000 })
   await expect(dashboard.locator('tr.focused-row')).toHaveAttribute('data-run-id', fabricated[4].id)
   await expect(row).toBeInViewport()
   const restored = await offset()

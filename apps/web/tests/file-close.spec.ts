@@ -73,7 +73,7 @@ async function holdFirstWrite(page: Page) {
   return release
 }
 
-test('primary navigation is Dashboard → Workspace → Materials → STEP to mesh → Settings in both languages', async ({
+test('primary navigation is Dashboard → Workspace → Materials → STEP to mesh → Manual → Settings in both languages', async ({
   page,
 }) => {
   await page.goto('/')
@@ -81,13 +81,13 @@ test('primary navigation is Dashboard → Workspace → Materials → STEP to me
   await expect(page.getByRole('heading', { name: 'Simulation dashboard' })).toBeVisible()
   const nav = page.getByRole('navigation', { name: 'Main navigation' })
   const buttons = nav.getByRole('button')
-  await expect(buttons).toHaveCount(5)
+  await expect(buttons).toHaveCount(6)
   const order = await buttons.allTextContents()
-  expect(order.map((text) => text.trim())).toEqual(['Dashboard', 'Workspace', 'Materials', 'STEP to mesh', 'Settings'])
+  expect(order.map((text) => text.trim())).toEqual(['Dashboard', 'Workspace', 'Materials', 'STEP to mesh', 'Manual', 'Settings'])
 
   // Visual top-to-bottom order in the desktop sidebar.
   const ys = []
-  for (let index = 0; index < 5; index += 1) {
+  for (let index = 0; index < 6; index += 1) {
     const box = await buttons.nth(index).boundingBox()
     ys.push(box?.y ?? 0)
   }
@@ -95,22 +95,23 @@ test('primary navigation is Dashboard → Workspace → Materials → STEP to me
   expect(ys[1]).toBeLessThan(ys[2])
   expect(ys[2]).toBeLessThan(ys[3])
   expect(ys[3]).toBeLessThan(ys[4])
+  expect(ys[4]).toBeLessThan(ys[5])
 
   // Keyboard order follows the visual order after the brand.
   await page.locator('.brand').focus()
   const focused: string[] = []
-  for (let index = 0; index < 5; index += 1) {
+  for (let index = 0; index < 6; index += 1) {
     await page.keyboard.press('Tab')
     focused.push(
       (await page.evaluate(() => document.activeElement?.textContent?.trim() ?? '')),
     )
   }
-  expect(focused).toEqual(['Dashboard', 'Workspace', 'Materials', 'STEP to mesh', 'Settings'])
+  expect(focused).toEqual(['Dashboard', 'Workspace', 'Materials', 'STEP to mesh', 'Manual', 'Settings'])
 
-  // The same five controls stay reachable and ordered left to right in the narrow top bar.
+  // The same six controls stay reachable and ordered left to right in the narrow top bar.
   await page.setViewportSize({ width: 390, height: 844 })
   const xs = []
-  for (let index = 0; index < 5; index += 1) {
+  for (let index = 0; index < 6; index += 1) {
     await expect(buttons.nth(index)).toBeVisible()
     xs.push((await buttons.nth(index).boundingBox())?.x ?? 0)
   }
@@ -118,11 +119,13 @@ test('primary navigation is Dashboard → Workspace → Materials → STEP to me
   expect(xs[1]).toBeLessThan(xs[2])
   expect(xs[2]).toBeLessThan(xs[3])
   expect(xs[3]).toBeLessThan(xs[4])
+  expect(xs[4]).toBeLessThan(xs[5])
   expect((await buttons.allTextContents()).map((text) => text.trim())).toEqual([
     'Dashboard',
     'Workspace',
     'Materials',
     'STEP to mesh',
+    'Manual',
     'Settings',
   ])
 
@@ -136,6 +139,7 @@ test('primary navigation is Dashboard → Workspace → Materials → STEP to me
     '作業画面',
     '材料ライブラリ',
     'STEP メッシュ変換',
+    'マニュアル',
     '設定',
   ])
   await page.setViewportSize({ width: 390, height: 844 })

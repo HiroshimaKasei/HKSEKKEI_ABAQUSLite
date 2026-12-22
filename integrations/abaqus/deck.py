@@ -18,6 +18,7 @@ from packages.engineering.assembly import (
 from shapely.geometry import Point
 
 from packages.engineering import motion as motion_policy
+from packages.engineering.roles import HOLDING_MODES
 
 ELEMENT_SIZES = {"CPS3": 3, "CPS4": 4, "CPS4R": 4, "R2D2": 2}
 
@@ -365,7 +366,7 @@ def _validated_elements(project, mesh):
             role = roles.get(e["component"])
             if role == "moving_panel":
                 panel.append(e)
-            elif role == "vehicle_body" and project.analysis.mode in ("body_then_door", "holding_force"):
+            elif role == "vehicle_body" and project.analysis.mode in ("body_then_door", *HOLDING_MODES):
                 body.append(e)
             else:
                 raise PreparationError(

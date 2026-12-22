@@ -21,7 +21,7 @@ Name = Annotated[str, Field(min_length=1, max_length=100)]
 
 
 class NewProject(Contract):
-    simulation: Literal["compression", "holding_force", "welt_followability", "otr_followability", "clip_followability"] = "compression"
+    simulation: Literal["compression", "insertion_force", "holding_force", "welt_followability", "otr_followability", "clip_followability"] = "compression"
     name: Name
     dimension: Literal["2D", "3D"] = "2D"
     # Models live in a project group. Omitted (legacy clients) lands in the
@@ -427,7 +427,7 @@ class Job(BaseModel):
     group_name: str | None = None
     name: str
     dimension: str
-    # compression, holding_force, welt_followability, otr_followability,
+    # compression, insertion_force, holding_force, welt_followability, otr_followability,
     # clip_followability or extrusion_preview
     simulation: str = "compression"
     mode: str

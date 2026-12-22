@@ -21,15 +21,8 @@ import { useSettings } from './features/settings/SettingsContext'
 import { DesktopShortcut } from './features/settings/DesktopShortcut'
 import { AppearanceSection } from './features/settings/Appearance'
 import { showGettingStarted } from './features/onboarding/GettingStarted'
+import { SIMULATIONS } from './features/workspace/simulation'
 import './features/settings/settings.css'
-
-export const SIMULATIONS: { id: SimulationKind; label: TranslationKey; hint: TranslationKey }[] = [
-  { id: 'compression', label: 'welt.compression', hint: 'onboarding.flow.compression' },
-  { id: 'holding_force', label: 'holding.name', hint: 'onboarding.flow.holding' },
-  { id: 'welt_followability', label: 'welt.name', hint: 'onboarding.flow.welt' },
-  { id: 'otr_followability', label: 'otr.name', hint: 'onboarding.flow.otr' },
-  { id: 'clip_followability', label: 'clip.name', hint: 'onboarding.flow.clip' },
-]
 
 /** Built-in starting values used when a default is left blank. */
 const BUILT_IN = { mesh2d: 0.5, mesh3d: 1.0, axial3d: 1.0 }

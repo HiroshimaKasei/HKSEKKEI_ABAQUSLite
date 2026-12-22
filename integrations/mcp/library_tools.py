@@ -290,6 +290,13 @@ GUIDES = {
                   "Two materials in one region: partition_region. Then assign_material_by_name.",
                   "change_settings: strokes, directions, friction, thickness, reporting width, mesh size.",
                   "seal_edges and select_mounting_edges for the fixed edges.", *COMMON_END]},
+    "insertion_force": {
+        "answers": "How much force pushes the panel into the clip-shaped seal? The panel stays in; it is not pulled out.",
+        "ask_the_user": ["section drawing with the panel in its start position", "material of each region", "which edges are held during insertion",
+                         "insertion stroke and direction", "friction, if not 0.7"],
+        "steps": ["import_drawing with simulation=insertion_force, then view_picture.", "assign_roles: seal and moving_panel (the inserted panel).",
+                  "assign_material_by_name, change_settings (insertion stroke and direction).",
+                  "select_mounting_edges: these nodes stay fixed for the whole run.", *COMMON_END]},
     "holding_force": {
         "answers": "How much force inserts the panel into the clip-shaped seal, and how much pulls it out?",
         "ask_the_user": ["section drawing with the panel in its start position", "material of each region", "retaining wall positions",
@@ -328,7 +335,7 @@ GUIDES = {
 
 
 @tool(READ)
-def simulation_guide(kind: Literal["compression", "holding_force", "welt_followability", "otr_followability", "clip_followability",
+def simulation_guide(kind: Literal["compression", "insertion_force", "holding_force", "welt_followability", "otr_followability", "clip_followability",
                                    "step_to_mesh"] | None = None) -> dict:
     """The steps for one simulation type, with the tools to use and what to ask the user. Without `kind`: what each type answers."""
     return GUIDES[kind] if kind else {name: guide["answers"] for name, guide in GUIDES.items()}

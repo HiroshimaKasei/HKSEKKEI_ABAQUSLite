@@ -1,5 +1,29 @@
 # Implementation report
 
+## Insertion force, setup without scrolling, manual in the application · 22 December 2026
+
+**2D insertion force.** `analysis.mode = "insertion_force"` is a new simulation type beside holding force. It writes one `Insertion` step: the panel is pushed by the insertion stroke and stops. The selected seal nodes stay fixed for the whole run, and fixed walls are optional (none to two). The result reports the peak insertion force with its travel; resistance to the push is positive. Both modes share geometry checks, mesh identity and deck code ([holding.py](../packages/engineering/holding.py), [deck](../integrations/abaqus/holding.py)), so **Motion → Motion to simulate** changes one into the other without a new mesh. Progress, partial results, the coloured type tag, settings, the welcome guide and the MCP tools know the type.
+
+**Setup without scrolling.** The workflow steps are now one row above the work area, the assembly tree and the setup panel stand side by side, and the panel has a compact two- or three-column field grid. Explanations moved into **Help and details** at the end of a step, OTR and clip setup are divided into tabs, and history stands under the tree on every step. Height of the setup content before the change, with a visible panel of about 500 px at 1396 × 720:
+
+| Step | Content before | Fields and buttons below the edge |
+|---|---|---|
+| Compression, Motion | 2594 px | 6 of 9 |
+| Holding, Components / Motion | 1523 / 3330 px | 9 of 12 / 9 of 12 |
+| Welt, Mesh | 2132 px | 11 |
+| OTR, Mesh | 4545 px | 27 |
+| Clip, Mesh | 4632 px | 44 |
+
+After the change nothing is below the edge in any step of the six simulations at 1424 × 860, in both languages; only the list of single clips scrolls, inside its own box ([setup-fits.spec.ts](../apps/web/tests/setup-fits.spec.ts)). At 1396 × 720 only folded help lines remain lower.
+
+**Manual in the application.** Each simulation has a full chapter in Japanese and English: purpose, preparation, every step with its fields and limits, checks before the run, reading the result, messages. New: [chapter 14](manual/en/14-insertion-force.md) and a fictional practice panel for clip installation, [curved-panel-holes.step](../examples/manual/curved-panel-holes.step), written by [manual_examples.py](../scripts/manual_examples.py). `GET /api/manual/{path}` serves the Markdown files, their pictures and the practice files, and nothing else. [features/manual](../apps/web/src/features/manual) renders them without a new dependency. **Manual** on a step opens the matching section over the drawing field only, so the fields, steps and run buttons stay usable; **How to read this** does the same on the results page.
+
+The practice drawings in `examples/manual` were excluded by `.gitignore` until now, so other PCs did not receive them; they are fictional, written by the script above, and are now in the repository.
+
+Three faults found on the way were fixed: the red **Failed** label had a grey background and was hard to read, the clip setup reported a missing clip face whenever the flat 2D view was shown, and leaving the results page while a chart was still drawing raised an error in the browser log.
+
+Tests: [test_insertion.py](../tests/test_insertion.py), [test_manual.py](../tests/test_manual.py), [insertion-force.spec.ts](../apps/web/tests/insertion-force.spec.ts), [setup-fits.spec.ts](../apps/web/tests/setup-fits.spec.ts), [manual.spec.ts](../apps/web/tests/manual.spec.ts). No licensed Abaqus run was made for insertion force.
+
 ## Simulation type on the run page · 21 December 2026
 
 The results and diagnostics pages did not say which simulation a run was. Each run now carries `simulation` (`compression`, `holding_force`, `welt_followability`, `otr_followability`, `clip_followability`, `extrusion_preview`), derived in [store.py](../services/store.py) `simulation_kind` from the submitted revision's formulation and analysis mode. [RunView.tsx](../apps/web/src/RunView.tsx) shows it as a large tag in its own colour above the run name; holding force also shows its steps 挿入 → 引抜き, and the partial notice uses those step names. Tests: `test_each_run_names_its_simulation_type`, the run check in `test_partial_results.py`, and `partial-results.spec.ts`; checked on screen with a retained failed holding result.

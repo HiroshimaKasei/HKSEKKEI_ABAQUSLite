@@ -272,11 +272,11 @@
   }
 }
 
-/* Eight icons and the brand have to fit a 390 px phone. */
+/* Nine icons and the brand have to fit a 390 px phone. */
 @media (max-width: 430px) {
   .sidebar .sidebar-item,
   .sidebar[data-collapsed='true'] .sidebar-item {
-    width: 38px;
+    width: 35px;
   }
 }
 

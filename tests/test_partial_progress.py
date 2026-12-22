@@ -162,6 +162,7 @@ def test_a_failed_run_whose_motion_finished_reports_its_last_step():
     ("plane_stress", "compression", "compression"),
     ("plane_stress", None, "compression"),
     ("plane_stress", "holding_force", "holding_force"),
+    ("plane_stress", "insertion_force", "insertion_force"),
     ("welt_followability", None, "welt_followability"),
     ("otr_followability", None, "otr_followability"),
     ("clip_followability", None, "clip_followability"),

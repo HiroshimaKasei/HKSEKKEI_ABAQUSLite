@@ -4,6 +4,7 @@ import { submitRun } from './submit'
 import { saveRevision } from './save'
 import { resolve } from 'node:path'
 import type { Revision } from '../src/api'
+import { showDetails } from './setup-panel'
 
 test.beforeAll(async ({ request }) => { await registerTestMaterials(request) })
 
@@ -116,6 +117,7 @@ test('clean DXF upload appears in the workspace and clears assignments', async (
     .getByRole('navigation', { name: 'Workflow' })
     .getByRole('button', { name: 'Import' })
     .click()
+  await showDetails(page)
   await expect(page.getByText('Native DWG reader ready')).toBeVisible()
   await page.locator('input[type=file]').setInputFiles(resolve('../../examples/hollow-section.dxf'))
   await expect(page.locator('.subtitle')).toContainText('hollow-section.dxf')

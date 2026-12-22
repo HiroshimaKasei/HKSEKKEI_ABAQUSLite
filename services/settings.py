@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 FILENAME = "settings.json"
 VERSION = 1
 
-Simulation = Literal["compression", "holding_force", "welt_followability", "otr_followability", "clip_followability"]
+Simulation = Literal["compression", "insertion_force", "holding_force", "welt_followability", "otr_followability", "clip_followability"]
 Size = Annotated[float, Field(ge=0.01, le=10000)]
 
 

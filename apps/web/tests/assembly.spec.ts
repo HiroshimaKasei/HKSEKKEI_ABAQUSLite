@@ -7,6 +7,7 @@ import {
   type ViewportProps,
 } from '../src/viewportModel'
 import type { Revision } from '../src/api'
+import { showDetails } from './setup-panel'
 
 /**
  * The assembled-position scene model. These tests exercise the real
@@ -115,6 +116,9 @@ test('Motion and Review show the measured assembly in both languages', async ({
   await expect(door).toContainText('Moving')
   await expect(door).toContainText('Contact predicted along the prescribed path')
   await expect(door).toContainText('1.800 mm (18 %)')
+  // The folded check already says its result; the full measurement opens on request.
+  await expect(page.getByTestId('assembly-check').locator('summary')).toContainText('Contact predicted along the prescribed path')
+  await showDetails(page)
   // Travel past the gap is reported, never presented as guaranteed contact.
   await expect(page.getByTestId('assembly-contact-caveat')).toBeVisible()
 

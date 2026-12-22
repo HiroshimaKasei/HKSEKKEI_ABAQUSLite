@@ -6,7 +6,7 @@ import math
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .spline import endpoint_points as spline_endpoints
-from .roles import derive_mode
+from .roles import HOLDING_MODES, derive_mode
 from .section_plane import TOLERANCE_MM
 from . import motion as motion_policy
 
@@ -437,6 +437,7 @@ class Analysis(Model):
         "door_only",
         "body_then_door",
         "holding_force",
+        "insertion_force",
         "welt_followability",
         "otr_followability",
         "clip_followability",
@@ -633,6 +634,11 @@ class Project(Model):
 
     @property
     def is_holding(self):
+        """The panel is pushed into the seal, with or without the withdrawal after it."""
+        return self.analysis.mode in HOLDING_MODES
+
+    @property
+    def withdraws(self):
         return self.analysis.mode == "holding_force"
 
     @property

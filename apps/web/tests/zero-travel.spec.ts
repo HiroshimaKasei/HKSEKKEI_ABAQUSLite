@@ -2,6 +2,7 @@ import { expect, test, type Page } from './fixtures'
 import { currentSetupId, saveRevision } from './save'
 import { meshAndDeck } from './pipeline'
 import type { Display, Revision } from '../src/api'
+import { showDetails } from './setup-panel'
 
 /**
  * Gate C: zero travel is a true hold, and a draft validation error never
@@ -50,6 +51,7 @@ test('zero travel holds, drafts keep geometry, and the deck has true zeros', asy
   const body = page.getByLabel('Body panel stroke (mm)')
   await body.fill('0')
   await body.press('Tab')
+  await showDetails(page)
   await expect(page.getByTestId('motion-zero-hold')).toBeVisible()
   await expect(page.getByText('No visible geometry')).toHaveCount(0)
 
@@ -79,6 +81,7 @@ test('zero travel holds, drafts keep geometry, and the deck has true zeros', asy
   // Language switching keeps the geometry and the hold explanation.
   await page.locator('.lang-button').click()
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja')
+  await showDetails(page)
   await expect(page.getByTestId('motion-zero-hold')).toBeVisible()
   await expect.poll(() => actors(page)).toBeGreaterThan(0)
   await page.locator('.lang-button').click()
@@ -110,6 +113,7 @@ test('zero travel holds, drafts keep geometry, and the deck has true zeros', asy
   // readiness before reviewing the measured assembly.
   await page.goto('/#workspace/' + revision.id)
   await page.reload()
+  await showDetails(page)
   await expect(page.getByText('Two hold steps (assembled positions preserved)')).toBeVisible()
   await expect(page.getByTestId('assembly-door')).toContainText('Hold (assembled position)')
   await expect(page.getByTestId('assembly-body')).toContainText('Hold (assembled position)')

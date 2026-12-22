@@ -5,8 +5,9 @@
 Open a result from the Dashboard run list, from **Open result…** (an `.aqresult` file), or from the
 workspace **Results** stage. A result is read-only evidence: nothing you do here changes the solver data.
 
-The coloured tag above the run name says which simulation it is: **2D compression**, **2D holding force**
-(with its steps **Insertion → Withdrawal**), **3D Welt**, **3D OTR** or **3D clip installation**. Each type
+The coloured tag above the run name says which simulation it is: **2D compression**, **2D insertion force**
+(**Insertion only**), **2D holding force** (**Insertion → withdrawal**), **3D Welt**, **3D OTR** or
+**3D clip installation**. Each type
 has its own colour, and the same tag is shown while the run is in progress.
 
 ![Result screen (manufactured test data)](../images/en/c11-results.jpg)
@@ -39,6 +40,8 @@ listed under **Unavailable outputs**.
 - **Step / panel selectors**: in two-step analyses choose **Body seating** or **Closing**
   (or **Insertion** / **Withdrawal** for holding). With several W/S panels, **Panel reaction** shows one
   panel at a time.
+- **Peak insertion force** (insertion and holding) and **Peak measured holding force** (holding): the largest
+  recorded resistance, with the travel where it happened.
 - **Readout under the chart**: the step, panel, reference point, direction d = (dx, dy) and the force
   basis, for example *(RF·d) × W / t, W = 100 mm, t = 1 mm*.
 - **Result multiplier ×**: one factor applied to the displayed force, pressure, CNORMF and stress, for

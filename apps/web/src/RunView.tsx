@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   Archive,
+  BookOpen,
   CheckCircle2,
   ChevronRight,
   Clock,
@@ -34,6 +35,9 @@ import {
 export type { FieldId } from './features/run/fields'
 import { Plot } from './Plot'
 import { progressOf } from './features/run/progress'
+import { SimulationTag } from './features/workspace/SimulationTag'
+import { openManual, SIMULATION_CHAPTER } from './features/manual/chapters'
+import type { AnySimulation } from './features/workspace/simulation'
 import { RunningPreview } from './features/run/RunningPreview'
 import { HeightChangePlot } from './features/run/HeightChangePlot'
 import type { OtrMount } from './features/run/heightChange'
@@ -287,32 +291,6 @@ function ReachedNotice({ progress }: { progress: RunProgress }) {
             </li>
           ))}
         </ol>
-      )}
-    </div>
-  )
-}
-
-/** The simulation type of a run, large and coloured so it is seen at once. */
-const SIMULATION_LABEL: Record<string, TranslationKey> = {
-  compression: 'run.simulation.compression',
-  holding_force: 'holding.name',
-  welt_followability: 'welt.name',
-  otr_followability: 'otr.name',
-  clip_followability: 'clip.name',
-  extrusion_preview: 'workspace.extrusionPreview',
-}
-
-function SimulationTag({ job }: { job: Job }) {
-  const { t } = useI18n()
-  const kind = job.simulation in SIMULATION_LABEL ? job.simulation : 'compression'
-  return (
-    <div className="simulation-tag" data-simulation={kind} data-testid="simulation-type">
-      <span className="simulation-tag-kind">{t('run.simulation.label')}</span>
-      <strong>{t(SIMULATION_LABEL[kind])}</strong>
-      {kind === 'holding_force' && (
-        <span className="simulation-tag-steps">
-          {t('holding.insertion')} → {t('holding.withdrawal')}
-        </span>
       )}
     </div>
   )
@@ -799,9 +777,10 @@ export function RunView({
     }
   }, [resultView, id, hasLog, logFile, notify])
   // Two-step runs open on the door-closing step, not the body-seating step.
-  const holding = index?.analysis_mode === 'holding_force'
+  const withdraws = index?.analysis_mode === 'holding_force'
+  const holding = withdraws || index?.analysis_mode === 'insertion_force'
   const closingStepEntry =
-    (holding ? index?.steps?.find(step => step.id === 'withdrawal') : null) ??
+    (withdraws ? index?.steps?.find(step => step.id === 'withdrawal') : null) ??
     index?.steps?.find((step) => step.role === 'door') ??
     index?.closing?.steps?.find((step) => step.role === 'door') ??
     index?.steps?.[0] ??
@@ -932,7 +911,7 @@ export function RunView({
         return
       }
     }
-    const preferred = (holding ? stepOptions.find(step => step.id === 'withdrawal') : null) ??
+    const preferred = (withdraws ? stepOptions.find(step => step.id === 'withdrawal') : null) ??
       stepOptions.find((step) => step.role === 'door') ?? stepOptions[stepOptions.length - 1]
     setCurveStep(preferred ? (preferred.id ?? preferred.name) : null)
   }, [index, id, stepOptions, indexGeneration, resultGeneration])
@@ -1012,9 +991,10 @@ export function RunView({
   const shortTravelAxis = t('run.displacementAxis')
   const shortForceAxis = t('run.forceAxis', { unit: forceUnit }) + factorTag
   const plotDescription = `${travelAxisLabel} · ${forceAxisLabel}`
-  const holdingPeak = useMemo(() => (index?.history ?? []).filter(row =>
-    (row.step_id === 'withdrawal' || row.step === 'Withdrawal') && row.force != null && Number.isFinite(row.force)
-  ).reduce<HistoryRow | null>((peak, row) => !peak || row.force! > peak.force! ? row : peak, null), [index])
+  const [insertionPeak, holdingPeak] = useMemo(() => ['insertion', 'withdrawal'].map(name =>
+    (index?.history ?? []).filter(row =>
+      (row.step_id === name || row.step?.toLowerCase() === name) && row.force != null && Number.isFinite(row.force)
+    ).reduce<HistoryRow | null>((peak, row) => !peak || row.force! > peak.force! ? row : peak, null)), [index])
   const sourceHistory = chosenPanel ? index?.panel_history?.[chosenPanel.instance] : index?.history
   const historyRows = useMemo(
     () =>
@@ -1885,7 +1865,13 @@ export function RunView({
       </div>
       <div className="page-heading">
         <div>
-          <SimulationTag job={job} />
+          <div className="run-kind">
+            <SimulationTag kind={job.simulation} />
+            {job.simulation && <button type="button" className="setup-manual" data-testid="result-manual" title={t('manual.results')}
+              onClick={() => openManual(SIMULATION_CHAPTER[job.simulation as AnySimulation], 'read')}>
+              <BookOpen aria-hidden="true" />{t('manual.readResults')}
+            </button>}
+          </div>
           <h1>{job.name}</h1>
           <div className="subtitle">
             {job.project_name}
@@ -2494,10 +2480,13 @@ export function RunView({
                 )}
               </div>
               <h2>{t('run.forceDisplacement')}</h2>
-              {holding && <div data-testid="holding-peak"><strong>{holdingPeak ? t('holding.peak', {
+              {holding && <div data-testid="insertion-peak"><strong>{insertionPeak ? t('insertion.peak', {
+                force: formatNumber(insertionPeak.force! * multiplier), unit: forceUnit, travel: formatNumber(insertionPeak.displacement),
+              }) : t('insertion.noPeak')}</strong>{!withdraws && <p>{t('insertion.peakHelp')}</p>}</div>}
+              {withdraws && <div data-testid="holding-peak"><strong>{holdingPeak ? t('holding.peak', {
                 force: formatNumber(holdingPeak.force! * multiplier), unit: forceUnit, travel: formatNumber(holdingPeak.displacement),
               }) : t('holding.noPeak')}</strong><p>{t('holding.peakHelp')}</p></div>}
-              <p>{holding ? t('holding.sequence') : index.closing ? t('run.plotHelp') : t('run.plotHelpLegacy')}</p>
+              <p>{holding ? t(withdraws ? 'holding.sequence' : 'insertion.sequence') : index.closing ? t('run.plotHelp') : t('run.plotHelpLegacy')}</p>
               {stepOptions.length > 1 && (
                 <label>
                   {t('run.curveStep')}

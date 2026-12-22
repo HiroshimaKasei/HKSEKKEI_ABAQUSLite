@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from bench import (READ, REMOVE, ROOT, URL, api, part_gaps, picture, raw, source_file, target_file, tool, upload,
                    wait, write_file)
 
-Simulation = Literal["compression", "holding_force", "welt_followability", "otr_followability", "clip_followability"]
+Simulation = Literal["compression", "insertion_force", "holding_force", "welt_followability", "otr_followability", "clip_followability"]
 Role = Literal["seal", "moving_panel", "vehicle_body", "unassigned"]
 Point = tuple[float, float]
 Stroke = tuple[Point, Point]
@@ -46,6 +46,16 @@ SETTINGS = {
         "panel_sideways": ("analysis.holding.transverse", "", "free or guided: may the panel move sideways"),
         "friction_panel": ("contact.door_seal", "", "Friction between panel and seal"),
         "friction_walls": ("contact.body_seal", "", "Friction between retaining walls and seal"),
+        "friction_self": ("contact.seal_self", "", "Friction of the seal against itself"),
+        **PLANAR,
+    },
+    "insertion_force": {
+        "insertion_direction": ("motion.angle", "deg", "Insertion direction of the panel"),
+        "insertion_stroke": ("motion.stroke", "mm", "Insertion travel"),
+        "insertion_time": ("motion.duration", "s", "Duration of the insertion step"),
+        "panel_sideways": ("analysis.holding.transverse", "", "free or guided: may the panel move sideways"),
+        "friction_panel": ("contact.door_seal", "", "Friction between panel and seal"),
+        "friction_walls": ("contact.body_seal", "", "Friction between fixed walls and seal, when the model has walls"),
         "friction_self": ("contact.seal_self", "", "Friction of the seal against itself"),
         **PLANAR,
     },
@@ -102,7 +112,8 @@ def simulation(setup):
         return setup["formulation"]
     if setup["dimension"] == "3D":
         return "extrusion_preview"
-    return "holding_force" if setup["analysis"]["mode"] == "holding_force" else "compression"
+    mode = setup["analysis"]["mode"]
+    return mode if mode in ("holding_force", "insertion_force") else "compression"
 
 
 def read_path(setup, path):
@@ -416,7 +427,9 @@ def delete_parts(revision_id: UUID, components: list[str]) -> dict:
 
 @tool()
 def set_holding_walls(revision_id: UUID, walls: Annotated[list[Stroke], Field(min_length=2, max_length=2)]) -> dict:
-    """Draw the two fixed retaining walls of a holding-force model, each from one point to another in drawing mm."""
+    """Draw the two fixed retaining walls of a holding-force model, each from one point to another in drawing mm.
+
+    An insertion-force model does not need walls; draw them only when the real part has them."""
     row = revision(revision_id)
     return summary(api("POST", f"projects/{row['project']}/holding-walls", json={"base": row["id"], "strokes": walls}))
 

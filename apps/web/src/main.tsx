@@ -13,6 +13,7 @@ import { CompatibilityBanner, CompatibilityProvider } from './Compat'
 import { Sidebar, type Section } from './shell/Sidebar'
 import { SettingsProvider } from './features/settings/SettingsContext'
 import { GUIDE_EVENT, WelcomeWizard, onboardingDone } from './features/onboarding/WelcomeWizard'
+import { ManualDrawer, ManualPage } from './features/manual/Manual'
 import './theme/tokens.css'
 import './style.css'
 import './theme/shell.css'
@@ -22,7 +23,7 @@ import { applyTheme } from './theme/theme'
 applyTheme()
 
 // Routes that are pages of their own rather than an opened model.
-const PAGES = ['dashboard', 'diagnostics', 'results', 'materials', 'settings', 'step-mesh']
+const PAGES = ['dashboard', 'diagnostics', 'results', 'materials', 'settings', 'step-mesh', 'manual']
 
 function App() {
   const { t } = useI18n()
@@ -59,7 +60,7 @@ function App() {
   const section: Section =
     view === 'dashboard' || view === 'diagnostics' || view === 'results'
       ? 'dashboard'
-      : view === 'materials' || view === 'settings' || view === 'step-mesh'
+      : view === 'materials' || view === 'settings' || view === 'step-mesh' || view === 'manual'
         ? view
         : 'workspace'
   const requestedMultiplier = view === 'results' && option ? Number(option) : 1
@@ -124,6 +125,7 @@ function App() {
         onMaterials={() => go('materials')}
         onSettings={() => go('settings')}
         onStepMesh={() => go('step-mesh')}
+        onManual={() => go('manual')}
         onGuide={() => setGuide(true)}
         dense={section === 'workspace' || view === 'diagnostics' || view === 'results'}
       />
@@ -133,6 +135,8 @@ function App() {
           <SettingsPage notify={notify} onGuide={() => setGuide(true)} />
         ) : view === 'materials' ? (
           <MaterialsPage notify={notify} />
+        ) : view === 'manual' ? (
+          <ManualPage chapter={id} section={option} />
         ) : view === 'step-mesh' ? (
           <StepMeshPage id={id} notify={notify} />
         ) : view === 'dashboard' ? (
@@ -167,6 +171,7 @@ function App() {
           </div>
         )}
       </div>
+      <ManualDrawer />
       {guide && <WelcomeWizard onClose={() => setGuide(false)} />}
     </>
   )

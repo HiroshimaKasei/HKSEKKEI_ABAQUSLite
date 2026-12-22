@@ -24,6 +24,7 @@ async function rows(page: Page) {
   return page.evaluate(() =>
     Array.from(document.querySelectorAll('[data-stage]')).map((element) => ({
       stage: element.getAttribute('data-stage'),
+      x: element.getBoundingClientRect().left,
       y: element.getBoundingClientRect().top,
       order: Number(element.getAttribute('tabindex') ?? 0),
     })),
@@ -38,7 +39,7 @@ async function openResults(page: Page) {
   await expect(page.getByTestId('action-group')).toBeVisible()
 }
 
-test('the eight stage rows keep DOM, visual and keyboard order once per language', async ({
+test('the eight steps keep DOM, visual and keyboard order once per language', async ({
   page,
   request,
 }) => {
@@ -54,9 +55,10 @@ test('the eight stage rows keep DOM, visual and keyboard order once per language
     await expect(page.locator('html')).toHaveAttribute('lang', language)
     const layout = await rows(page)
     expect(layout.map((row) => row.stage)).toEqual(STAGES)
-    // A single column: every row is at least a row-height lower than the last.
+    // One row over the work area: every step is to the right of the one before it.
     for (let index = 1; index < layout.length; index += 1) {
-      expect(layout[index].y).toBeGreaterThan(layout[index - 1].y + 8)
+      expect(layout[index].x).toBeGreaterThan(layout[index - 1].x + 40)
+      expect(layout[index].y).toBe(layout[0].y)
     }
     // The workflow is the first focusable block; tabbing walks the rows in order.
     await page.locator('[data-stage="import"]').focus()
@@ -117,7 +119,7 @@ test('short and zoomed layouts keep every stage and the action group reachable',
     const layout = await rows(page)
     expect(layout.map((row) => row.stage)).toEqual(STAGES)
     for (let index = 1; index < layout.length; index += 1) {
-      expect(layout[index].y).toBeGreaterThan(layout[index - 1].y + 8)
+      expect(layout[index].x).toBeGreaterThan(layout[index - 1].x + 40)
     }
     await page.getByTestId('vtk-viewport').waitFor()
     await openResults(page)

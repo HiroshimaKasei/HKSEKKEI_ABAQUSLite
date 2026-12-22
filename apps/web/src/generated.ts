@@ -1020,6 +1020,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/manual/{path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Manual File
+         * @description A page, a picture or a practice drawing of the manual that opens in the app.
+         */
+        get: operations["manual_file_api_manual__path__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/revisions/{rid}/drawing": {
         parameters: {
             query?: never;
@@ -1949,7 +1969,7 @@ export interface components {
              * @default door_only
              * @enum {string}
              */
-            mode: "door_only" | "body_then_door" | "holding_force" | "welt_followability" | "otr_followability" | "clip_followability";
+            mode: "door_only" | "body_then_door" | "holding_force" | "insertion_force" | "welt_followability" | "otr_followability" | "clip_followability";
             /**
              * Template
              * @default implicit_dynamic_closing
@@ -1994,7 +2014,7 @@ export interface components {
              * @default door_only
              * @enum {string}
              */
-            mode: "door_only" | "body_then_door" | "holding_force" | "welt_followability" | "otr_followability" | "clip_followability";
+            mode: "door_only" | "body_then_door" | "holding_force" | "insertion_force" | "welt_followability" | "otr_followability" | "clip_followability";
             /**
              * Template
              * @default implicit_dynamic_closing
@@ -3781,7 +3801,7 @@ export interface components {
              * @default compression
              * @enum {string}
              */
-            simulation: "compression" | "holding_force" | "welt_followability" | "otr_followability" | "clip_followability";
+            simulation: "compression" | "insertion_force" | "holding_force" | "welt_followability" | "otr_followability" | "clip_followability";
             /** Mesh Size 2D */
             mesh_size_2d?: number | null;
             /** Mesh Size 3D */
@@ -3935,7 +3955,7 @@ export interface components {
              * @default compression
              * @enum {string}
              */
-            simulation: "compression" | "holding_force" | "welt_followability" | "otr_followability" | "clip_followability";
+            simulation: "compression" | "insertion_force" | "holding_force" | "welt_followability" | "otr_followability" | "clip_followability";
             /** Name */
             name: string;
             /**
@@ -6831,6 +6851,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Revision"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    manual_file_api_manual__path__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

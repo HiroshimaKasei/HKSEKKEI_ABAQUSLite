@@ -14,6 +14,7 @@ import {
 import { useDefaulted, useSettings } from '../settings/SettingsContext'
 import { useI18n } from '../../i18n'
 import { useCompatibility } from '../../Compat'
+import { SIMULATIONS } from '../workspace/simulation'
 
 /**
  * The File entry point. A model and a result are portable documents opened from
@@ -259,11 +260,7 @@ export function FileBar({
         {t('file.title')}
         <div className="spacer" />
         <select data-testid="simulation-type" aria-label={t('welt.simulation')} value={simulation} onChange={e => setSimulation(e.target.value)}>
-          <option value="compression">{t('welt.compression')}</option>
-          <option value="welt_followability">{t('welt.name')}</option>
-          <option value="holding_force">{t('holding.name')}</option>
-          <option value="otr_followability">{t('otr.name')}</option>
-          <option value="clip_followability">{t('clip.name')}</option>
+          {SIMULATIONS.map((item) => <option key={item.id} value={item.id}>{t(item.label)}</option>)}
         </select>
         <button
           className="primary"

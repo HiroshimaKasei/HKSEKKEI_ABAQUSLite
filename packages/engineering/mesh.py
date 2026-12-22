@@ -14,7 +14,7 @@ from threading import Lock
 
 import gmsh
 
-from .roles import multi_instances
+from .roles import HOLDING_MODES, multi_instances
 from . import fidelity
 from . import simplify
 from .geometry import face_polygon, sample_edges
@@ -98,7 +98,7 @@ def generate_mesh(project, panel_triangles=None):
         raise ValueError("Assign an open rigid profile to each participating door panel.")
     mode = project.analysis.mode
     body = [c.id for c in project.components if c.role == "vehicle_body"]
-    if mode in ("body_then_door", "holding_force"):
+    if mode in ("body_then_door", "holding_force") or (body and project.is_holding):
         if not body or (project.schema_version < 4 and len(body) != 1):
             raise ValueError("Body seating requires a participating body panel profile.")
         if not any(edge.component in body for edge in project.edges):
@@ -402,7 +402,7 @@ def _build(p, faces_at_edge, excluded=()):
         for edge in p.edges:
             if edge.id in plan.edge_span:
                 continue
-            if roles[edge.component] == "vehicle_body" and mode not in ("body_then_door", "holding_force"):
+            if roles[edge.component] == "vehicle_body" and mode not in ("body_then_door", *HOLDING_MODES):
                 continue  # reviewed but not part of the analysed door-only model
             tags = curves[edge.id]
             collected = set()

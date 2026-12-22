@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import type { Project } from '../../api'
 import { request } from '../../api'
 import { useI18n } from '../../i18n'
 import type { TranslationKey } from '../../i18n'
 import { NumberInput } from '../../shared/components/NumberInput'
+import { More } from '../workspace/SetupPanel'
 import type { Display } from '../../viewportModel'
 import {
   alignment, apply, axisRotation, place, rotateAbout, rotationMatrix, roundVec, turned as turnBy, unplace,
@@ -14,6 +15,7 @@ import './clip.css'
 type ClipSettings = NonNullable<Project['extrusion']['clip']>
 type ClipItem = ClipSettings['clips'][number]
 
+export type ClipTab = 'panel' | 'seal' | 'clips' | 'step'
 export type ClipTool =
   | { kind: 'hole'; clip: string }
   | { kind: 'seal' }
@@ -198,6 +200,10 @@ export function applyClipPick(
 
 interface Props {
   p: Project
+  /** The group of settings to show. */
+  tab: ClipTab
+  /** The seal length field, shown with the seal position. */
+  length: ReactNode
   edit: (fn: (next: Project) => void) => void
   display: Display | null
   disabled: boolean
@@ -228,10 +234,12 @@ function Vector({ label, value, unit, onChange, disabled, testId }: {
   )
 }
 
-export function ClipSetup({ p, edit, display, disabled, tool, setTool, standoff, setStandoff, notify }: Props) {
+export function ClipSetup({ p, tab, length, edit, display, disabled, tool, setTool, standoff, setStandoff, notify }: Props) {
   const { t } = useI18n()
   const spec = p.extrusion.clip
   const view = clipView(display)
+  // The flat section view has no clip frame, so only the edges tell whether a face was found.
+  const noFace = !!view && !view.mount_edges.length
   const file = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
   const [count, setCount] = useState(4)
@@ -333,9 +341,7 @@ export function ClipSetup({ p, edit, display, disabled, tool, setTool, standoff,
 
   return (
     <div className="clip-setup" data-testid="clip-setup">
-      <p className="clip-intro">{t('clip.intro')}</p>
-
-      <section className="clip-section" data-testid="clip-panel">
+      {tab === 'panel' && <section className="clip-section" data-testid="clip-panel">
         <h4>{t('clip.panelTitle')}</h4>
         <input ref={file} type="file" accept=".stl,.step,.stp" hidden data-testid="clip-panel-file"
           onChange={e => { const f = e.target.files?.[0]; if (f) void upload(f) }} />
@@ -363,18 +369,20 @@ export function ClipSetup({ p, edit, display, disabled, tool, setTool, standoff,
             onChange={v => setClip(c => {
               c.panel!.placement = rotateAbout(c.panel!.placement as Placement, v, panelCentre(c))
             })} />
-          <small>{t('clip.panelTurnHelp')}</small>
-          <NumberInput label={t('clip.facetSize')} unit="mm" min={0.01} max={10000} value={spec.facet_size}
-            disabled={disabled} onChange={v => setClip(c => { c.facet_size = v })} />
-          <NumberInput label={t('clip.cropMargin')} unit="mm" min={0} max={10000} value={spec.crop_margin}
-            disabled={disabled} onChange={v => setClip(c => { c.crop_margin = v })} />
+          <div className="clip-grid">
+            <NumberInput label={t('clip.facetSize')} unit="mm" min={0.01} max={10000} value={spec.facet_size}
+              disabled={disabled} onChange={v => setClip(c => { c.facet_size = v })} />
+            <NumberInput label={t('clip.cropMargin')} unit="mm" min={0} max={10000} value={spec.crop_margin}
+              disabled={disabled} onChange={v => setClip(c => { c.crop_margin = v })} />
+          </div>
         </>}
-      </section>
+        <More><p>{t('clip.intro')}</p><p>{t('clip.panelTurnHelp')}</p></More>
+      </section>}
 
-      <section className="clip-section" data-testid="clip-seal">
+      {tab === 'seal' && <section className="clip-section" data-testid="clip-seal">
         <h4>{t('clip.sealTitle')}</h4>
-        <small>{t('clip.sealHelp')}</small>
-        <div className="clip-tool-row">
+        <div className="field-grid three">
+          {length}
           <NumberInput label={t('clip.standoff')} unit="mm" min={0} max={1000} value={standoff}
             onChange={setStandoff} disabled={disabled} />
           <button type="button" className={tool?.kind === 'seal' ? 'armed' : ''}
@@ -388,7 +396,6 @@ export function ClipSetup({ p, edit, display, disabled, tool, setTool, standoff,
         <Vector testId="clip-seal-turn" label={t('clip.sealTurn')} unit="°" disabled={disabled}
           value={spec.seal.rotate}
           onChange={v => setClip(c => { c.seal = rotateAbout(c.seal as Placement, v, sealPivot(p, view)) })} />
-        <small>{t('clip.sealTurnHelp')}</small>
         <div className="clip-spin" data-testid="clip-seal-spin">
           <span>{t('clip.spin')}</span>
           {[-90, -15, 15, 90].map(angle => (
@@ -401,10 +408,10 @@ export function ClipSetup({ p, edit, display, disabled, tool, setTool, standoff,
               })}>{angle > 0 ? '+' : '−'}{Math.abs(angle)}°</button>
           ))}
         </div>
-      </section>
+        <More><p>{t('clip.sealHelp')}</p><p>{t('clip.sealTurnHelp')}</p></More>
+      </section>}
 
-      <section className="clip-section" data-testid="clip-face">
-        <h4>{t('clip.faceTitle')}</h4>
+      {tab === 'clips' && <More title={t('clip.faceTitle')} open={noFace} testId="clip-face">
         <label>{t('clip.face')}
           <select value={spec.mount_edges[0] ?? ''} disabled={disabled}
             onChange={e => { const id = e.target.value; setClip(c => { c.mount_edges = id ? [id] : [] }) }}>
@@ -412,8 +419,8 @@ export function ClipSetup({ p, edit, display, disabled, tool, setTool, standoff,
             {exterior.map(e => <option key={e.id} value={e.id}>{e.name} · {e.id}</option>)}
           </select>
         </label>
-        {view && !view.frame && <p className="clip-issue">{t('clip.faceMissing')}</p>}
-        <div className="clip-grid">
+        {noFace && <p className="clip-issue">{t('clip.faceMissing')}</p>}
+        <div className="field-grid">
           {([
             ['clip_length', 'clip.plateLength', 'mm', 0.01, 1000],
             ['clip_width', 'clip.plateWidth', 'mm', 0.01, 1000],
@@ -426,24 +433,23 @@ export function ClipSetup({ p, edit, display, disabled, tool, setTool, standoff,
               disabled={disabled} onChange={v => setClip(c => { c[key] = v })} />
           ))}
         </div>
-      </section>
+      </More>}
 
-      <section className="clip-section" data-testid="clip-list">
+      {tab === 'clips' && <section className="clip-section" data-testid="clip-list">
         <h4>{t('clip.clipsTitle')}</h4>
-        <small>{t('clip.clipsHelp')}</small>
-        <div className="clip-tool-row">
+        <div className="field-grid three">
           <NumberInput label={t('clip.count')} step="1" min={1} max={64} value={count} onChange={setCount} disabled={disabled} />
           <NumberInput label={t('clip.endMargin')} unit="mm" min={0} max={100000} value={endMargin} onChange={setEndMargin} disabled={disabled} />
           <button type="button" disabled={disabled} onClick={spaceEvenly} data-testid="clip-space">{t('clip.space')}</button>
         </div>
-        <div className="clip-tool-row">
+        <div className="field-grid three">
           <NumberInput label={t('clip.pitch')} unit="mm" min={1} max={100000} value={pitch} onChange={setPitch} disabled={disabled} />
           <button type="button" disabled={disabled} onClick={layOutAtPitch} data-testid="clip-pitch">{t('clip.layOutPitch')}</button>
           <small data-testid="clip-pitch-fit">{t('clip.pitchFits', {
             count: pitchStations(p.extrusion.length, pitch, Math.max(spec.clip_length / 2, endMargin)).length,
           })}</small>
         </div>
-        <div className="clip-tool-row">
+        <div className="field-grid clip-actions">
           <button type="button" className={tool?.kind === 'add' ? 'armed' : ''} disabled={disabled}
             onClick={() => toggle({ kind: 'add' })} data-testid="clip-add-pick">
             {tool?.kind === 'add' ? t('clip.clickSeal') : t('clip.addByClick')}
@@ -510,26 +516,25 @@ export function ClipSetup({ p, edit, display, disabled, tool, setTool, standoff,
             })}
           </ol>
         )}
-      </section>
+        <More><p>{t('clip.clipsHelp')}</p></More>
+      </section>}
 
-      <section className="clip-section" data-testid="clip-contact">
+      {tab === 'step' && <section className="clip-section" data-testid="clip-contact">
         <h4>{t('clip.contactTitle')}</h4>
-        <small>{t('clip.contactHelp')}</small>
         <div className="clip-tool-row">
+          <NumberInput label={t('clip.friction')} min={0} max={5} value={spec.friction} disabled={disabled}
+            onChange={v => setClip(c => { c.friction = v })} />
           {FRICTION_PRESETS.map(value => (
             <button key={value} type="button" disabled={disabled}
               className={spec.friction === value ? 'armed' : ''}
               onClick={() => setClip(c => { c.friction = value })}>μ = {value}</button>
           ))}
         </div>
-        <NumberInput label={t('clip.friction')} min={0} max={5} value={spec.friction} disabled={disabled}
-          onChange={v => setClip(c => { c.friction = v })} />
-      </section>
+      </section>}
 
-      <section className="clip-section" data-testid="clip-step">
+      {tab === 'step' && <section className="clip-section" data-testid="clip-step">
         <h4>{t('clip.stepTitle')}</h4>
-        <small>{t('clip.stepHelp')}</small>
-        <div className="clip-grid">
+        <div className="field-grid">
           {([
             ['duration', 'clip.duration', 's', 1e-9, 1e9, undefined],
             ['initial_increment', 'clip.initialIncrement', 's', 1e-15, 1, undefined],
@@ -541,8 +546,8 @@ export function ClipSetup({ p, edit, display, disabled, tool, setTool, standoff,
               value={spec[key]} disabled={disabled} onChange={v => setClip(c => { c[key] = v })} />
           ))}
         </div>
-        <small>{t('clip.bcHelp')}</small>
-      </section>
+        <More><p>{t('clip.contactHelp')}</p><p>{t('clip.stepHelp')}</p><p>{t('clip.bcHelp')}</p></More>
+      </section>}
     </div>
   )
 }

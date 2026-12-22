@@ -1,0 +1,68 @@
+.simulation-tag {
+  --simulation: #3d6880;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0 0 10px;
+  padding: 7px 16px;
+  border-radius: var(--radius);
+  background: var(--simulation);
+  color: #ffffff;
+  box-shadow: 0 1px 3px #13202a40;
+}
+.simulation-tag strong {
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.simulation-tag-kind {
+  font-size: var(--text-meta);
+  font-weight: 600;
+  opacity: 0.85;
+}
+.simulation-tag-steps {
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: #ffffff2e;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+.simulation-tag[data-simulation='holding_force'] {
+  --simulation: #a6560c;
+}
+.simulation-tag[data-simulation='welt_followability'] {
+  --simulation: #1b6a48;
+}
+.simulation-tag[data-simulation='otr_followability'] {
+  --simulation: #5b4a9e;
+}
+.simulation-tag[data-simulation='clip_followability'] {
+  --simulation: #1f7a80;
+}
+.simulation-tag[data-simulation='extrusion_preview'] {
+  --simulation: #5a6b76;
+}
+.simulation-tag[data-simulation='insertion_force'] {
+  --simulation: #a83a52;
+}
+/* Beside the model name in the workspace. */
+.simulation-tag.compact {
+  flex: none;
+  margin: 0;
+  padding: 2px 11px;
+  align-items: center;
+  box-shadow: none;
+}
+.simulation-tag.compact strong {
+  font-size: 0.95rem;
+}
+.simulation-tag.compact .simulation-tag-steps {
+  font-size: 0.8rem;
+}
+.run-kind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}

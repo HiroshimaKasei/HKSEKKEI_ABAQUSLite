@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures'
 import { settleViewport } from './viewport-ready'
+import { openSetupTab } from './setup-panel'
 
 type Triangle = number[][]
 
@@ -79,6 +80,15 @@ test('clip followability: import a panel, space clips and aim them at the panel'
   await expect(page.getByTestId('clip-panel')).toContainText('panel.stl')
   await expect(page.getByTestId('clip-panel')).toContainText('2 triangles')
 
+  await openSetupTab(page, 'clips')
+  // The clip face is known in the flat view too, so its fold stays closed.
+  const face = page.getByTestId('clip-face')
+  await page.getByRole('button', { name: '2D', exact: true }).click()
+  await expect(page.locator('.canvas-card')).toContainText('XY section')
+  await page.waitForTimeout(500)
+  await expect(face).not.toHaveAttribute('open')
+  await expect(face.locator('.clip-issue')).toHaveCount(0)
+  await page.getByRole('button', { name: '3D', exact: true }).click()
   const list = page.getByTestId('clip-list')
   await list.getByRole('spinbutton', { name: 'Number of clips' }).fill('3')
   await list.getByRole('spinbutton', { name: 'Number of clips' }).press('Tab')
@@ -100,6 +110,7 @@ test('clip followability: import a panel, space clips and aim them at the panel'
   await expect(page.getByText(/clip\(s\) have no hole/)).toHaveCount(0)
 
   // The interaction and step defaults mirror the reference model.
+  await openSetupTab(page, 'step')
   await expect(page.getByTestId('clip-contact').getByRole('spinbutton', { name: /Friction/ })).toHaveValue('0.7')
   await expect(page.getByTestId('clip-step')).toContainText('ENCASTRE')
 })
@@ -112,6 +123,7 @@ test('clip followability: lay clips out at a pitch and bind them to panel holes'
   })
   await expect(page.getByTestId('clip-hole-count')).toHaveText('4 hole(s) found in the panel')
 
+  await openSetupTab(page, 'clips')
   const list = page.getByTestId('clip-list')
   const pitch = list.getByRole('spinbutton', { name: 'Clip pitch' })
   await pitch.fill('50')

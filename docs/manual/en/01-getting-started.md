@@ -57,18 +57,19 @@ only to **run** an analysis.
 
 ## 1.5 The Workspace screen
 
-When you open a model, the Workspace shows:
+When you open a model, the Workspace shows the areas below. The setup needs no scrolling: each step fits in the
+panel, and explanations are folded away under the fields. Click a folded line to open it.
 
 | Area | What it is for |
 |---|---|
-| **Sidebar** (left) | Dashboard, Workspace, Materials, [STEP to mesh](12-step-to-mesh.md) and Settings; language, light/dark switch, welcome guide. It collapses to icons on busy screens; **Collapse sidebar** toggles it. |
-| **Model header** | Model name, dimension (2D/3D), simulation type, unit system, source drawing; save state, **Save**, **Save As…**, **Duplicate setup**. |
+| **Sidebar** (left) | Dashboard, Workspace, Materials, [STEP to mesh](12-step-to-mesh.md), Manual and Settings; language, light/dark switch, welcome guide. It collapses to icons on busy screens; **Collapse sidebar** toggles it. |
+| **Model header** | Model name with a coloured tag for the simulation type, dimension (2D/3D), unit system, source drawing; save state, **Save**, **Save As…**, **Duplicate setup**. |
 | **Quick-action bar** | The next thing to do, with **Open this step**, then **Generate mesh → Prepare deck → Run Abaqus**. The highlighted button is next; a tick means done; hover a grey button to see what is missing. |
-| **Workflow** | The stages. A green tick means the stage is complete; an empty circle means something is missing (hover it); a warning triangle means it is usable but needs review (for example mesh-quality warnings). |
-| **Properties** | The settings for the selected stage or object. |
-| **Explanation card** | On Motion (2D) and on the guide, panel and wall settings (3D): a plain-language summary, a figure that follows your values, and a legend giving each symbol's field, value and meaning. Point at a legend row or click a field to highlight its mark; **Enlarge the figure** opens it full size. |
+| **Workflow** | The steps, in one row over the work area. Work from left to right. A green tick means the stage is complete; an empty circle means something is missing (hover it); a warning triangle means it is usable but needs review (for example mesh-quality warnings). |
+| **Setup panel** | The settings of the selected step. At the top, the book button opens the manual at this step, and **Next** opens the following step. The Mesh step of OTR and clip followability has tabs. |
+| **Figure** | On Motion (2D) and on the guide, panel and wall settings (3D): a figure that follows your values. Click a field to highlight its dimension. **Enlarge the figure** opens it full size, with a summary and the meaning of each symbol. |
 | **Viewport** | The drawing, mesh or result. Wheel zooms, Shift + drag or middle drag pans, **F** or the frame button fits the view. **2D / 3D** switches the view. |
-| **Assembly tree** | Every component with its role. The pencil renames a component (the CAD identity is kept) and the eye hides it. In 2D compression and holding force, the red bin deletes it from the model at once, without asking, and the amber button (**Disable**) leaves it out of the simulation but keeps it in the model. |
+| **Assembly tree** | Every component with its role. The pencil renames a component (the CAD identity is kept) and the eye hides it. In the 2D simulations, the red bin deletes it from the model at once, without asking, and the amber button (**Disable**) leaves it out of the simulation but keeps it in the model. **History** under the tree has **Undo** and **Redo**, in every step. |
 
 ## 1.6 Saving and files
 

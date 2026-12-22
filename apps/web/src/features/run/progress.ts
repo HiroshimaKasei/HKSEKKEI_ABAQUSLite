@@ -60,6 +60,7 @@ function setupSteps(setup: Revision['setup'] | null): StepPlan[] {
     return [{ name: 'Installation', role: null, duration: setup.extrusion.clip?.duration ?? 1 }]
   if (setup.formulation === 'otr_followability') return ['Seating', 'Followability'].map(name => ({ name, role: null, duration: 1 }))
   if (setup.formulation === 'welt_followability') return [{ name: 'Followability', role: null, duration: 1 }]
+  if (setup.analysis?.mode === 'insertion_force') return [{ name: 'Insertion', role: 'door', duration: setup.motion.duration }]
   if (setup.analysis?.mode === 'holding_force') return [
     { name: 'Insertion', role: 'door', duration: setup.motion.duration },
     { name: 'Withdrawal', role: 'door', duration: setup.analysis.holding.withdrawal_duration },

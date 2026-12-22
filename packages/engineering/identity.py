@@ -96,7 +96,9 @@ def mesh_inputs(project: Project):
         # legacy door-only mode so every digest computed before this field
         # existed stays valid and historical meshes remain reusable.
         **(
-            {"analysis_mode": project.analysis.mode}
+            # The withdrawal step does not change the mesh, so a model keeps its
+            # mesh and fixed nodes when only that step is switched on or off.
+            {"analysis_mode": "holding_force" if project.is_holding else project.analysis.mode}
             if not project.is_followability and project.analysis.mode != "door_only"
             else {}
         ),

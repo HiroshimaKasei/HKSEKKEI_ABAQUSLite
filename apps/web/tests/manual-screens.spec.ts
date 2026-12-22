@@ -13,6 +13,7 @@ import type { APIRequestContext, Page } from '@playwright/test'
 import { currentSetupId, saveRevision } from './save'
 import { settleViewport } from './viewport-ready'
 import { selectSavePath } from './submit'
+import { openSetupTab } from './setup-panel'
 import type { Job, LibrarySummary, Revision } from '../src/api'
 import { en } from '../src/i18n/en'
 import { ja, type TranslationKey } from '../src/i18n/ja'
@@ -118,6 +119,17 @@ async function assign(page: Page, region: string, material: string) {
   await saveRevision(page)
 }
 
+/** Sponge bulb on a dense base, for the practice drawings with the bulb section. */
+async function sealMaterials(page: Page, request: APIRequestContext) {
+  await stage(page, 'materials')
+  const rev = await revision(page, request)
+  const { ys } = geometry(rev.setup)
+  const faces = rev.setup.faces.filter((face) => !face.cavity)
+  const bulb = faces.reduce((a, b) => (Math.max(...ys(a)) > Math.max(...ys(b)) ? a : b))
+  await assign(page, bulb.id, 'Sample sponge EPDM')
+  await assign(page, faces.find((face) => face.id !== bulb.id)!.id, 'Sample dense EPDM')
+}
+
 async function waitJob(request: APIRequestContext, id: string) {
   await expect
     .poll(async () => ((await (await request.get('/api/jobs/' + id)).json()) as Job).status, { timeout: 120000 })
@@ -132,7 +144,17 @@ test('getting started: welcome guide, dashboard, settings', async ({ page }) => 
   await page.keyboard.press('Escape')
   await page.goto('/#dashboard')
   await shot(page, 'g02-dashboard')
+  // The picture shows an ordinary installation, not the test launcher and folders of this PC.
+  const launcher = 'C:\\SIMULIA\\Commands\\abq2026.bat'
+  await page.route(/\/api\/(settings|capabilities)$/, async (route) => {
+    const body = await (await route.fetch()).json()
+    if ('abaqusPath' in body) Object.assign(body, { abaqusPath: launcher, abaqusSource: 'auto' })
+    const text = JSON.stringify(body).replace(/"launcher_env(_value)?":"[^"]*"/g, '"launcher_env$1":""')
+    await route.fulfill({ json: JSON.parse(text) })
+  })
   await page.goto('/#settings')
+  await page.reload()
+  await expect(page.locator('.solver-status')).toContainText(launcher)
   await shot(page, 'g03-settings')
 })
 
@@ -250,14 +272,7 @@ test('2D compression walk-through', async ({ page, request }) => {
   await edit(page, request, (rev) => roles(rev.setup))
   await stage(page, 'components')
   await shot(page, 'c03-components-roles')
-  await stage(page, 'materials')
-  const rev = await revision(page, request)
-  const { ys } = geometry(rev.setup)
-  const faces = rev.setup.faces.filter((face) => !face.cavity)
-  const bulb = faces.reduce((a, b) => (Math.max(...ys(a)) > Math.max(...ys(b)) ? a : b))
-  const base = faces.find((face) => face.id !== bulb.id)!
-  await assign(page, bulb.id, 'Sample sponge EPDM')
-  await assign(page, base.id, 'Sample dense EPDM')
+  await sealMaterials(page, request)
   await shot(page, 'c04-materials')
   await stage(page, 'mesh')
   await shot(page, 'c05-mesh-settings')
@@ -314,8 +329,64 @@ test('2D holding force walk-through', async ({ page, request }) => {
   })
   await stage(page, 'motion')
   await shot(page, 'h04-motion')
-  const job = await run(page, request, 'h05', ['diagnostics'])
-  if (await openResult(page, job)) await shot(page, 'h06-results')
+  await run(page, request, 'h05', ['diagnostics'])
+})
+
+test('2D insertion force walk-through', async ({ page, request }) => {
+  await sampleMaterials(request)
+  await newModel(page, 'insertion_force')
+  await importDrawing(page, 'clip-channel-holding.dxf')
+  await edit(page, request, (rev) => {
+    roles(rev.setup)
+    rev.setup.mesh.size = 0.3
+    rev.setup.motion.angle = -90; rev.setup.motion.stroke = 6
+  })
+  await stage(page, 'components')
+  await shot(page, 'i01-components')
+  await stage(page, 'materials')
+  const rev = await revision(page, request)
+  await assign(page, rev.setup.faces.find((face) => !face.cavity)!.id, 'Sample solid rubber')
+  await stage(page, 'mesh')
+  await quickDone(page, 'mesh')
+  await fixNodes(page, [-4.2, -0.3], [4.2, 0.3])
+  await shot(page, 'i02-mounting')
+  await stage(page, 'motion')
+  await shot(page, 'i03-motion')
+})
+
+test('3D clip followability walk-through', async ({ page, request }) => {
+  await sampleMaterials(request)
+  await newModel(page, 'clip_followability')
+  await importDrawing(page, 'bulb-seal-section.dxf')
+  await edit(page, request, (rev) => roles(rev.setup))
+  await sealMaterials(page, request)
+  await stage(page, 'mesh')
+  await openSetupTab(page, 'panel')
+  await page.getByTestId('clip-panel-file').setInputFiles(resolve(examples, 'curved-panel-holes.step'))
+  await expect(page.getByTestId('clip-hole-count')).toContainText('3', { timeout: 90000 })
+  await settleViewport(page)
+  await shot(page, 'k01-panel')
+  await openSetupTab(page, 'seal')
+  await shot(page, 'k02-seal')
+  await openSetupTab(page, 'clips')
+  const pitch = page.getByTestId('clip-list').getByRole('spinbutton', { name: T('clip.pitch') })
+  await pitch.fill('50')
+  await pitch.press('Tab')
+  await page.getByTestId('clip-pitch').click()
+  await expect(page.getByTestId('clip-row-clip3')).toBeVisible()
+  await settleViewport(page)
+  await expect(page.getByTestId('clip-nearest-all')).toBeEnabled()
+  await expect(page.getByTestId('clip-nearest-clip3')).toBeEnabled({ timeout: 30000 })
+  await page.getByTestId('clip-nearest-all').click()
+  await expect(page.getByTestId('clip-hole-clip3')).toContainText('H')
+  await saveRevision(page)
+  await settleViewport(page)
+  await shot(page, 'k03-clips')
+  await openSetupTab(page, 'step')
+  await shot(page, 'k04-step')
+  await openSetupTab(page, 'mesh')
+  await quickDone(page, 'mesh')
+  await shot(page, 'k05-mesh')
 })
 
 for (const [simulation, prefix] of [['welt_followability', 'w'], ['otr_followability', 'o']] as const) {
@@ -325,18 +396,18 @@ for (const [simulation, prefix] of [['welt_followability', 'w'], ['otr_followabi
     await importDrawing(page, 'bulb-seal-section.dxf')
     await shot(page, prefix + '01-imported')
     await edit(page, request, (rev) => { roles(rev.setup); rev.setup.mesh.size = 0.8 })
-    await stage(page, 'materials')
-    const rev = await revision(page, request)
-    const { ys } = geometry(rev.setup)
-    const faces = rev.setup.faces.filter((face) => !face.cavity)
-    const bulb = faces.reduce((a, b) => (Math.max(...ys(a)) > Math.max(...ys(b)) ? a : b))
-    await assign(page, bulb.id, 'Sample sponge EPDM')
-    await assign(page, faces.find((face) => face.id !== bulb.id)!.id, 'Sample dense EPDM')
+    await sealMaterials(page, request)
     await stage(page, 'mesh')
+    if (prefix === 'o') await openSetupTab(page, 'path')
     await shot(page, prefix + '02-path-settings')
+    if (prefix === 'o') {
+      for (const [tab, name] of [['wall', 'o04-wall'], ['seat', 'o05-seat'], ['bond', 'o06-bond']]) {
+        await openSetupTab(page, tab)
+        await shot(page, name)
+      }
+      await openSetupTab(page, 'mesh')
+    }
     await quickDone(page, 'mesh')
     await shot(page, prefix + '03-mesh-3d')
-    const job = await run(page, request, prefix + '04')
-    if (await openResult(page, job)) await shot(page, prefix + '05-results')
   })
 }

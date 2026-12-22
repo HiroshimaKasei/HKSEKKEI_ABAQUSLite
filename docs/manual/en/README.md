@@ -6,6 +6,10 @@ This manual teaches new engineers how to run every simulation in Abaqus-Lite, fr
 result you can report. Each chapter is a hands-on walk-through using a practice drawing from
 [`examples/manual`](../../../examples/manual), followed by what to check and how to read the result.
 
+The whole manual also opens **inside the application**: click **Manual** in the sidebar, or the book button at the
+top of the setup panel. The book button opens the chapter of your simulation at the step you are on, beside
+your model.
+
 You do not need to know Abaqus/CAE. You do need to know your part: which regions are sponge, solid
 rubber or metal, how it is mounted, and how the panel moves.
 
@@ -14,6 +18,7 @@ rubber or metal, how it is mounted, and how the panel moves.
 | Question you want answered | Simulation | Chapter |
 |---|---|---|
 | How much force does it take to close the door onto the seal? What is the contact pressure on the door? | **2D compression** (single or multiple W/S, optional body seating) | [3. 2D compression](03-compression.md) |
+| How much force does it take to push a panel or flange into the seal? | **2D insertion force** (insertion only) | [14. Insertion force](14-insertion-force.md) |
 | How strongly does the seal grip a flange or panel when it is pulled out? | **2D holding force** (insertion, then withdrawal) | [4. Holding force](04-holding-force.md) |
 | Does a Welt seal follow a curved base guide without collapsing? | **3D Welt W/S followability** | [5. Welt followability](05-welt-followability.md) |
 | Does an OTR seal bonded to a floor stay seated against the wall as it follows a curved baseline? | **3D OTR W/S followability** | [6. OTR followability](06-otr-followability.md) |
@@ -47,7 +52,7 @@ The **quick-action bar** under the model header always shows the next step:
 1. [Getting started](01-getting-started.md): launch, the welcome guide, connecting Abaqus, the screen layout and saving files.
 2. [Materials](02-materials.md): building the material library, choosing a model and comparing stress–strain curves.
 3. [2D compression](03-compression.md): door closing load, multiple seals and body seating.
-4. [2D holding force](04-holding-force.md): insertion and withdrawal of a panel.
+4. [2D holding force](04-holding-force.md): insertion and withdrawal of a panel. For the insertion alone, see chapter 14.
 5. [3D Welt followability](05-welt-followability.md): a seal swept along a prescribed base guide.
 6. [3D OTR followability](06-otr-followability.md): a seal bonded to a floor, seated against a wall and laid along a curve.
 7. [Run and monitor an analysis](07-run-and-monitor.md): preparing the input deck, submitting, progress and diagnostics.
@@ -57,6 +62,7 @@ The **quick-action bar** under the model header always shows the next step:
 11. [3D clip followability](11-clip-followability.md): a straight seal pulled onto an imported panel by clips tied to its clip face.
 12. [STEP to Abaqus mesh](12-step-to-mesh.md): mesh a difficult STEP part and save it as an orphan-mesh INP file.
 13. [Work with an AI assistant](13-ai-assistant.md): let Claude set up, run and explain simulations.
+14. [2D insertion force](14-insertion-force.md): push a panel into the seal and read the peak force, without withdrawal.
 
 ## Before you trust a number
 

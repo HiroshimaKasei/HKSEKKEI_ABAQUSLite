@@ -706,7 +706,7 @@ td .mode-label,
   color: var(--color-good);
 }
 .bad {
-  background: var(--color-text-muted);
+  background: var(--color-danger-surface);
 }
 .live {
   background: var(--color-live-surface);
@@ -1795,12 +1795,8 @@ input[type='color'] {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  padding: 11px 1.6vw 10px;
-}
-.workspace .crumb {
-  font-size: 0.875rem;
-  flex: 0 0 auto;
+  gap: 7px;
+  padding: 9px 1.6vw 7px;
 }
 .workspace .page-heading {
   margin: 0;
@@ -1836,14 +1832,14 @@ input[type='color'] {
 .workspace .statusbar {
   flex: 0 0 auto;
   margin: 0;
-  padding: 7px 12px;
+  padding: 4px 12px;
   font-size: 0.875rem;
 }
 .workgrid {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(268px, 300px) minmax(286px, 320px) minmax(0, 1fr);
+  grid-template-columns: clamp(236px, 19%, 290px) clamp(344px, 29.5%, 470px) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   gap: 10px;
   height: auto;
@@ -1870,18 +1866,6 @@ input[type='color'] {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-}
-.left .steps {
-  flex: 0 1 auto;
-  overflow: auto;
-  max-height: 28%;
-}
-.left .tree {
-  flex: 1 1 auto;
-  overflow: auto;
-}
-.left .tree:not(:empty) {
-  min-height: 11rem;
 }
 .canvas-card {
   display: flex;
@@ -2077,9 +2061,6 @@ input,
   .review-actions {
     width: 100%;
     justify-self: stretch;
-  }
-  .left .steps {
-    max-height: none;
   }
 }
 @media (max-width: 740px) {
@@ -2778,38 +2759,6 @@ button.destructive.solid:hover:not(:disabled) {
   width: 100%;
   min-width: 0;
 }
-/* One row per stage, in DOM, visual and keyboard order. The rail scrolls on a
-   short window so every stage and a multi-row assembly tree stay reachable. */
-.left .steps {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  flex: 0 1 auto;
-  max-height: 60%;
-  overflow: auto;
-  padding: 5px 6px;
-}
-.left .steps button {
-  gap: 6px;
-  min-height: 38px;
-  padding: 5px 6px;
-  margin: 0;
-  font-size: 0.9375rem;
-}
-.left .steps button svg:first-child {
-  flex: 0 0 15px;
-  width: 15px;
-  height: 15px;
-}
-.left .steps button.selected svg:last-child {
-  display: none;
-}
-.steps .step-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .action-subhead .action-license {
   margin-left: auto;
   display: inline-flex;
@@ -2932,51 +2881,6 @@ button.destructive.solid:hover:not(:disabled) {
 }
 .partial-notice .error-text {
   flex-basis: 100%;
-}
-.simulation-tag {
-  --simulation: #3d6880;
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  margin: 0 0 10px;
-  padding: 7px 16px;
-  border-radius: var(--radius);
-  background: var(--simulation);
-  color: #ffffff;
-  box-shadow: 0 1px 3px #13202a40;
-}
-.simulation-tag strong {
-  font-size: 1.2rem;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-}
-.simulation-tag-kind {
-  font-size: var(--text-meta);
-  font-weight: 600;
-  opacity: 0.85;
-}
-.simulation-tag-steps {
-  padding: 1px 10px;
-  border-radius: 999px;
-  background: #ffffff2e;
-  font-size: 0.95rem;
-  font-weight: 650;
-}
-.simulation-tag[data-simulation='holding_force'] {
-  --simulation: #a6560c;
-}
-.simulation-tag[data-simulation='welt_followability'] {
-  --simulation: #1b6a48;
-}
-.simulation-tag[data-simulation='otr_followability'] {
-  --simulation: #5b4a9e;
-}
-.simulation-tag[data-simulation='clip_followability'] {
-  --simulation: #1f7a80;
-}
-.simulation-tag[data-simulation='extrusion_preview'] {
-  --simulation: #5a6b76;
 }
 .partial-reached {
   display: flex;

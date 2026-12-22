@@ -1,4 +1,4 @@
-"""Two-stage plane-stress insertion and retention test."""
+"""Plane-stress panel insertion, alone or followed by the retention (withdrawal) test."""
 from collections import defaultdict
 from packages.engineering import motion
 from packages.engineering.roles import component_instances
@@ -33,26 +33,39 @@ def parts_for(project, mesh):
     return nodes, parts
 
 
+def step_rows(project):
+    """Name, direction sign, stroke, duration and final panel travel of each step."""
+    motion_, holding = project.motion, project.analysis.holding
+    rows = [("Insertion", 1, motion_.stroke, motion_.duration, motion_.stroke)]
+    if project.withdraws:
+        rows.append(("Withdrawal", -1, holding.withdrawal_stroke, holding.withdrawal_duration,
+                     motion_.stroke - holding.withdrawal_stroke))
+    return rows
+
+
 def assess(project, mesh):
+    from packages.engineering.holding import invalid_code
+    mode = project.analysis.mode
     try:
         parts_for(project, mesh)
-        return {"mode": "holding_force", "issues": [], "panels": [], "door": None, "body": None,
-                "basis": "holding_force"}
+        return {"mode": mode, "issues": [], "panels": [], "door": None, "body": None, "basis": mode}
     except ValueError as exc:
-        return {"mode": "holding_force", "issues": [{"code": getattr(exc, "code", "holding.invalid"), "stage": getattr(exc, "stage", "components"),
+        return {"mode": mode, "issues": [{"code": getattr(exc, "code", invalid_code(project)), "stage": getattr(exc, "stage", "components"),
                 "message": str(exc), "details": {"detail": str(exc)}}], "panels": []}
 
 
 def write_inp(project, mesh, fixture=None):
     nodes, parts = parts_for(project, mesh)
     fixed = mounted_nodes(project, mesh, fixture)
-    lines = ["*Heading", "Abaqus QOL holding force: insertion then withdrawal"]
+    lines = ["*Heading", "Abaqus QOL holding force: insertion then withdrawal" if project.withdraws
+             else "Abaqus QOL insertion force: insertion only"]
     surfaces = {"seal": [], "door": [], "body": []}
     for part in parts:
         lines += [f"*Part, name={part.name}", "*Node"]
         if part.role == "seal":
             if not fixed[part.instance]:
-                raise ValueError("Select the insertion-only weatherstrip fixture.")
+                raise ValueError("Select the insertion-only weatherstrip fixture." if project.withdraws
+                                 else "Select the weatherstrip nodes to fix.")
             sections, _, _ = deck.solid_sections(project, nodes, part.elements, part.labels)
             lines += sections
             rows = [f"{eid}, S{side}" for eid, side in deck.exterior(part.elements).values()]
@@ -94,18 +107,14 @@ def write_inp(project, mesh, fixture=None):
     for idx, material in enumerate(project.materials, 1):
         if material.id in used:
             lines += deck.material_cards(material, f"MAT_{idx}")
-    lines += deck._contact_properties(project, True, surfaces)
+    lines += deck._contact_properties(project, bool(surfaces["body"]), surfaces)
     lines += ["*Boundary", "WSFIX, 1, 2"]
     for p in rigid:
         lines += [f"{p.rp_set}, 1, 2", f"{p.rp_set}, 6, 6"]
     # Resolve sharp-corner sliding with at least 1000 increments per step.
     # The former unbounded growth failed the measured holding case; keep
     # automatic cutbacks and the submitted physical durations unchanged.
-    holding = project.analysis.holding
-    for name, duration, target in (
-        ("Insertion", project.motion.duration, project.motion.stroke),
-        ("Withdrawal", holding.withdrawal_duration, project.motion.stroke - holding.withdrawal_stroke),
-    ):
+    for name, _, _, duration, target in step_rows(project):
         lines += [f"*Step, name={name}, nlgeom=YES, amplitude=RAMP, inc=100000, unsymm=YES",
                   "*Dynamic", f"{deck.scalar(min(0.0001, duration / 1000))}, {deck.scalar(duration)}, 1e-13, {deck.scalar(duration / 1000)}",
                   "*Boundary, op=NEW"]
@@ -115,7 +124,7 @@ def write_inp(project, mesh, fixture=None):
             if p.role == "body":
                 lines += [f"{p.rp_set}, 1, 2", f"{p.rp_set}, 6, 6"]
         lines += [f"{panel.rp_set}, 1, 1, {deck.scalar(target)}", f"{panel.rp_set}, 6, 6"]
-        if holding.transverse == "guided":
+        if project.analysis.holding.transverse == "guided":
             lines += [f"{panel.rp_set}, 2, 2"]
         lines += deck.output_cards(project, duration, [panel.rp_set])
         # Request global history components explicitly for transformed reference nodes.
@@ -130,10 +139,7 @@ def metadata(project, mesh, fixture=None):
     panel = next(p for p in parts if p.role == "door")
     direction = motion.unit_vector(project.motion.angle)
     steps = []
-    for name, sign, stroke, duration in (
-        ("Insertion", 1, project.motion.stroke, project.motion.duration),
-        ("Withdrawal", -1, project.analysis.holding.withdrawal_stroke, project.analysis.holding.withdrawal_duration),
-    ):
+    for name, sign, stroke, duration, _ in step_rows(project):
         steps.append(dict(name=name, id=name.lower(), role="door", instance=panel.instance,
                           reference_label=panel.reference, direction=[sign * v for v in direction],
                           delta_mm=[sign * stroke * v for v in direction], distance_mm=stroke,
@@ -141,13 +147,13 @@ def metadata(project, mesh, fixture=None):
                           angle_deg=project.motion.angle + (180 if sign < 0 else 0)))
     owners = component_instances(project)
     closing = dict(steps[-1], panel=panel.component, panel_name=panel.alias, steps=steps)
-    return dict(version=1, schema_version=project.schema_version, analysis_mode="holding_force",
+    return dict(version=1, schema_version=project.schema_version, analysis_mode=project.analysis.mode,
                 units=project.units, dimension="2D", thickness=project.analysis.thickness,
                 thickness_mm=project.analysis.thickness, reporting_width_mm=project.analysis.reporting_width,
                 reporting_width_basis=project.analysis.reporting_width_basis, force_basis=_force_basis(project),
                 force_normalization=project.analysis.force_normalization, requested=project.analysis.outputs,
                 contact=project.contact.model_dump(), door_pressure=_door_pressure_metadata(project, panel.elements),
-                placement={}, assembly={"basis": "holding_force"},
+                placement={}, assembly={"basis": project.analysis.mode},
                 fixture={"nodes": fixture, "count": len(fixture) if fixture is not None else None,
                          "source": "mesh-node-selection" if fixture is not None else "cad-edge-selection",
                          "active_steps": ["Insertion"]},

@@ -85,6 +85,7 @@ export function SetupExplainer({ testId, className, title, summary, viewBox, fig
   }, [large])
 
   const active = hovered ?? focused
+  const activeItem = items.find(item => item.part === active)
   const toggle = () => {
     const next = !open
     setOpen(next)
@@ -100,6 +101,20 @@ export function SetupExplainer({ testId, className, title, summary, viewBox, fig
         <ScaledSvg viewBox={viewBox} label={figureLabel}>{children}</ScaledSvg>
       </div>
     </ActivePart.Provider>
+  )
+  // Beside the inputs: one chip per mark, and the words for the active one only.
+  const chips = (
+    <ul className="explainer-chips" aria-label={t('explain.legend')}>
+      {items.map(item => (
+        <li key={item.part} className={active === item.part ? 'is-active' : undefined} tabIndex={0}
+          data-part={item.part} title={plainLabel(item.label)}
+          onMouseEnter={() => setHovered(item.part)} onMouseLeave={() => setHovered(null)}
+          onFocus={() => setHovered(item.part)} onBlur={() => setHovered(null)}>
+          <span className="explainer-symbol">{item.symbol}</span>
+          <span className="explainer-value">{item.value ?? plainLabel(item.label)}</span>
+        </li>
+      ))}
+    </ul>
   )
   const legend = (
     <ul className="explainer-legend" aria-label={t('explain.legend')}>
@@ -121,7 +136,9 @@ export function SetupExplainer({ testId, className, title, summary, viewBox, fig
     </ul>
   )
 
+  // The slot takes the height that the inputs leave, so a figure never pushes a control out of sight.
   return (
+    <div className={'explainer-slot' + (open ? '' : ' is-collapsed')}>
     <section className={'setup-explainer' + (className ? ' ' + className : '')} data-testid={testId} aria-labelledby={titleId}>
       <header>
         <Info aria-hidden="true" />
@@ -130,17 +147,17 @@ export function SetupExplainer({ testId, className, title, summary, viewBox, fig
           aria-label={t('explain.enlarge')} title={t('explain.enlarge')}>
           <Maximize2 aria-hidden="true" />
         </button>
-        <button type="button" className="explainer-icon" onClick={toggle} aria-expanded={open}
+        <button type="button" className="explainer-icon explainer-toggle" onClick={toggle} aria-expanded={open}
           aria-label={t(open ? 'explain.hide' : 'explain.show')} title={t(open ? 'explain.hide' : 'explain.show')}>
           {open ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
         </button>
       </header>
       {open && <>
-        {summary && <p className="explainer-summary">{summary}</p>}
         {figure}
-        {legend}
-        {notes && <div className="explainer-notes">{notes}</div>}
-        <p className="explainer-hint">{t('explain.hint')}</p>
+        {chips}
+        <p className="explainer-hint">
+          {activeItem ? <><strong>{plainLabel(activeItem.label)}</strong>{' '}{activeItem.help}</> : t('explain.hint')}
+        </p>
       </>}
       {large && createPortal(
         <div className="dialog-backdrop" onClick={() => setLarge(false)}>
@@ -162,6 +179,7 @@ export function SetupExplainer({ testId, className, title, summary, viewBox, fig
         document.body,
       )}
     </section>
+    </div>
   )
 }
 
@@ -173,19 +191,19 @@ export function SetupExplainer({ testId, className, title, summary, viewBox, fig
 function ScaledSvg({ viewBox, label, children }: { viewBox: string; label: string; children: ReactNode }) {
   const observer = useRef<ResizeObserver | null>(null)
   const [unit, setUnit] = useState(1)
-  const units = Number(viewBox.split(/\s+/)[2]) || 1
+  const [, , units = 1, tall = 1] = viewBox.split(/\s+/).map(Number)
   const ref = useCallback((node: SVGSVGElement | null) => {
     observer.current?.disconnect()
     observer.current = null
     if (!node) return
     const measure = () => {
-      const width = node.getBoundingClientRect().width
-      if (width > 0) setUnit(Math.max(0.5, Math.min(2.5, units / width)))
+      const { width, height } = node.getBoundingClientRect()
+      if (width > 0 && height > 0) setUnit(Math.max(0.5, Math.min(2.5, Math.max(units / width, tall / height))))
     }
     measure()
     observer.current = new ResizeObserver(measure)
     observer.current.observe(node)
-  }, [units])
+  }, [units, tall])
   return <svg ref={ref} viewBox={viewBox} role="img" aria-label={label}
     style={{ '--u': unit.toFixed(3) } as CSSProperties}>{children}</svg>
 }

@@ -26,6 +26,7 @@ fixtures/private/
 *.dwg
 *.dxf
 !examples/*.dxf
+!examples/manual/*.dxf
 !apps/web/tests/fixtures/*/*.dxf
 test-results/
 playwright-report/

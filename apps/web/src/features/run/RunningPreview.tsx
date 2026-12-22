@@ -19,6 +19,8 @@ interface Snapshot {
   frame: ResultFrame
   maximum: number
   guide?: number[][]
+  /** Solved as one half, with its start section on the symmetry plane Z = 0. */
+  xy_symmetry?: boolean
   otr_mount?: OtrMount
   welt_bend?: BendSpec
   local_time?: number
@@ -36,6 +38,7 @@ export const RunningPreview = memo(function RunningPreview({ id, running }: { id
   const [minutes, setMinutes] = useState('2')
   const [panel, setPanel] = useState('')
   const [picked, select] = useState<Picked | null>(null)
+  const [mirror, setMirror] = useState(true)
   const pending = useRef<AbortController | null>(null)
   const refresh = useCallback(async () => {
     if (pending.current || !running) return
@@ -91,6 +94,12 @@ export const RunningPreview = memo(function RunningPreview({ id, running }: { id
               onChange={e => setMinutes(e.target.value)} />
           </label>
         )}
+        {snapshot?.xy_symmetry && (
+          <label className="check" title={t('run.mirrorHint')}>
+            <input type="checkbox" data-testid="preview-mirror" checked={mirror} onChange={e => setMirror(e.target.checked)} />
+            {t('run.mirrorHalf')}
+          </label>
+        )}
       </div>
       <p role="status">{t(running ? ('preview.' + status) as `preview.${typeof status}` : 'preview.finished')}</p>
       {detail && <small>{detail}</small>}
@@ -106,7 +115,8 @@ export const RunningPreview = memo(function RunningPreview({ id, running }: { id
               <Viewport dimension={snapshot.dimension} display={null} mode="node" selection={picked} onSelect={select}
                 results={{ instances: snapshot.instances, frame: snapshot.frame, guide: snapshot.guide, extent: snapshot.maximum }}
                 deformed deformationScale={1} resultComponent="magnitude" resultUnit="mm"
-                resultRange={snapshot.maximum} resultLabel={t('run.field.Umag')} plain />
+                resultRange={snapshot.maximum} resultLabel={t('run.field.Umag')}
+                mirror={mirror && !!snapshot.xy_symmetry} plain />
             </div>
             {(snapshot.guide || names.length > 0) && (
               <div className="preview-plot">

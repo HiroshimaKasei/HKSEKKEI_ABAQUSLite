@@ -14,6 +14,7 @@ import { currentSetupId, saveRevision } from './save'
 import { settleViewport } from './viewport-ready'
 import { selectSavePath } from './submit'
 import { openSetupTab } from './setup-panel'
+import { openBentResult } from './bent-result'
 import type { Job, LibrarySummary, Revision } from '../src/api'
 import { en } from '../src/i18n/en'
 import { ja, type TranslationKey } from '../src/i18n/ja'
@@ -424,5 +425,13 @@ for (const [simulation, prefix] of [['welt_followability', 'w'], ['otr_followabi
     }
     await quickDone(page, 'mesh')
     await shot(page, prefix + '03-mesh-3d')
+    if (prefix === 'w') {
+      await openBentResult(page, request, 'up')
+      await page.getByTestId('playback').locator('input[type=range]').focus()
+      await page.keyboard.press('End')
+      await expect(page.getByTestId('playback')).toContainText('3 / 3')
+      await expect(page.getByTestId('vtk-viewport')).toHaveAttribute('data-mirrored', 'on')
+      await shot(page, 'w06-result-mirrored')
+    }
   })
 }

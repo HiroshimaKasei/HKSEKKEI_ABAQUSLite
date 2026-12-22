@@ -294,6 +294,8 @@ test('a completed result gives the recovered height to the viewport and response
     // strip keeps the status and a Diagnostics link.
     await expect(page.getByTestId('run-complete')).toBeVisible()
     await expect(page.getByTestId('run-progress')).toHaveCount(0)
+    // Only the 3D bends solve half of the seal.
+    await expect(page.getByTestId('mirror-half')).toHaveCount(0)
     await expect(page.getByTestId('open-diagnostics')).toBeVisible()
 
     const measured = await page.evaluate(() => {
@@ -398,4 +400,28 @@ test('result refresh is manual until a custom interval is enabled and keeps the 
   await preview.getByRole('button', { name: 'Refresh result now' }).click()
   await expect(preview.getByRole('status')).toContainText('most recent readable')
   expect(reads).toBe(3)
+})
+
+test('the live picture of a bend shows the mirrored half until it is switched off', async ({ page }) => {
+  const nodes = [0, -1].flatMap(z => [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, y], i) => [i + 1 - 4 * z, x, y, z]))
+  const reply = (symmetry: boolean) => ({
+    status: 'ready', dimension: '3D', step: 'Followability', step_ordinal: 0, frame_ordinal: 2, increment: 4, xy_symmetry: symmetry,
+    instances: [{ name: 'WS-1', nodes, elements: [{ label: 1, type: 'C3D8RH', connectivity: [5, 6, 7, 8, 1, 2, 3, 4] }] }],
+    maximum: 0.1, frame: { time: 0.2, displacements: { 'WS-1': nodes.map(([id]) => [id, 0, 0.1, 0]) } },
+  })
+  let symmetry = false
+  await page.route('**/api/jobs/' + JOB_ID + '/preview', route => route.fulfill({ json: reply(symmetry) }))
+  await mountLive(page, baseJob({}))
+  const preview = page.getByTestId('running-preview')
+  await preview.getByRole('button', { name: 'Refresh result now' }).click()
+  const view = preview.getByTestId('vtk-viewport')
+  const mirror = preview.getByRole('checkbox', { name: 'Mirrored half' })
+  // A run without the symmetry plane, such as a clip installation, is drawn once.
+  await expect(view).toHaveAttribute('data-mirrored', 'off')
+  await expect(mirror).toHaveCount(0)
+  symmetry = true
+  await preview.getByRole('button', { name: 'Refresh result now' }).click()
+  await expect(view).toHaveAttribute('data-mirrored', 'on')
+  await mirror.uncheck()
+  await expect(view).toHaveAttribute('data-mirrored', 'off')
 })

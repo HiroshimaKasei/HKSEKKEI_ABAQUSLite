@@ -1,5 +1,19 @@
 # Implementation report
 
+## Both halves of a 3D bend in the picture · 22 December 2026
+
+The user asked to see a bending result as one whole unit, also for simulations that are already finished, with the mirrored part shown by default, and to check the mirror plane first.
+
+**Plane.** The Welt and OTR decks hold the whole start section with `XY_SYMM, ZSYMM`, so the plane is the global XY plane, Z = 0. In the six stored results with that condition the start section leaves the plane by at most 6.3 × 10⁻³⁶ mm. Four older results were solved without it, and there the section moved by up to 9.8 mm ([validation record](engineering-validation.md)). They start with the mirrored half off, and a note says that the halves may not join when it is switched on.
+
+**Where.** **Mirrored half** stands beside the field choice of every Welt and OTR result ([RunView.tsx](../apps/web/src/RunView.tsx)): complete or partial, solved here or opened from an `.aqresult` file. The live picture of a running simulation has the same switch ([RunningPreview.tsx](../apps/web/src/features/run/RunningPreview.tsx)); its data now say whether the run has the symmetry condition ([preview_odb.py](../integrations/abaqus/preview_odb.py)). The setup view still shows the half that is meshed, and the STL export keeps its own option.
+
+**Display only.** The renderer draws every surface a second time with the scale (1, 1, −1). Both copies share geometry, colours and material ([viewportRenderer.ts](../apps/web/src/viewportRenderer.ts)). No node, label or value is added. A pick on the copy answers with the node or element of the simulated half and says so ([viewportPicking.ts](../apps/web/src/viewportPicking.ts)). The quantities offered for these two simulations are equal on both sides: von Mises, S11, S22, S33 and S12 do not change under a reflection in Z, and of the displacements only U3 changes its sign, while the contour shows its size. Curves, CSV, exports and stored files are unchanged.
+
+**View.** Twice the length on the same canvas needed three more changes. The first view fits the unit as it is seen, not the sphere around it; switching fits again unless the user has moved the view. Mesh edges on a 3D result are left out while they would cover more than 55% of the surface, and the legend says so; before, the fine mesh of a whole unit was one dark area. Nodes are projected for picking only when a pick needs them, so turning the largest stored result (82,746 elements) takes 2.2 ms per step with both halves and 1.5 ms with one.
+
+**Evidence.** Python: 856 passed, 33 skipped, 2 failed. Browser: 274 passed, 34 skipped, 4 failed. Both suites ran on a fully loaded PC; the six failures pass when run alone. No solver was started. Tests: [welt.spec.ts](../apps/web/tests/welt.spec.ts), [run-layout.spec.ts](../apps/web/tests/run-layout.spec.ts), [scene-model.spec.ts](../apps/web/tests/scene-model.spec.ts), [test_welt.py](../tests/test_welt.py), [test_last_field_frame.py](../tests/test_last_field_frame.py).
+
 ## Bend direction for 3D Welt followability · 22 December 2026
 
 The user asked to choose the bend direction of the "INR bending test": up, down and the other side, with the angle drawn properly. INR was read as the inner W/S, which is the 3D Welt simulation. OTR is unchanged.

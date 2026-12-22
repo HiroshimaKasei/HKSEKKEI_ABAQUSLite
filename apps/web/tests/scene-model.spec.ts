@@ -183,3 +183,41 @@ test('two swept bricks expose ten faces with native element labels and measured 
   expect(Math.max(...faces.points.map(xyz => xyz[2]))).toBe(1.75)
   expect(result.surfaces.find(s => s.key === 'welt-guide')?.points).toEqual(guide)
 })
+
+test('the mirrored half reuses the simulated surfaces and answers with their labels', () => {
+  const nodes = [0, -1].flatMap((z) =>
+    [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, y], i) => [i + 1 - 4 * z, x, y, z]),
+  )
+  const bend = {
+    elementValues: undefined,
+    results: {
+      instances: [{
+        name: 'WS-1', nodes,
+        elements: [{ label: 7, type: 'C3D8RH', connectivity: [5, 6, 7, 8, 1, 2, 3, 4], region: 'seal' }],
+      }],
+      frame: { time: 1, displacements: { 'WS-1': nodes.map(([id, , , z]) => [id, 0, 0, z * 0.5]) } },
+    },
+  }
+  const plain = makeScene(props({ ...bend, dimension: '3D' }))
+  const scene = makeScene(props({ ...bend, dimension: '3D', mirror: true }))
+  expect(plain.mirror).toBe(false)
+  expect(makeScene(props({ mirror: true })).mirror).toBe(false)
+  // A display switch only: surfaces, values and colour range are the same.
+  expect({ ...scene, mirror: false }).toEqual(plain)
+  // Seen along X, so the screen shows Z to the right and Y up.
+  const drawn = scene.surfaces.flatMap((item) => [1, -1].map((side) => ({
+    surface: item,
+    mirrored: side < 0,
+    points: item.points.map(([x, y, z]) => [side * z * 100, y * 100, x] as [number, number, number]),
+  })))
+  const real = pickAt(drawn, 'node', -150, 0)
+  const copy = pickAt(drawn, 'node', 150, 0)
+  expect(real).toMatchObject({ id: 'WS-1:5', label: 5 })
+  expect(real?.mirrored).toBeUndefined()
+  expect(copy).toMatchObject({ id: 'WS-1:5', label: 5, mirrored: true, value: real?.value })
+  // On the plane itself both halves share the node; it counts as simulated.
+  expect(pickAt(drawn, 'node', 0, 0)?.mirrored).toBeUndefined()
+  const element = pickAt(drawn, 'element', 75, 50)
+  expect(element).toMatchObject({ id: 'WS-1:7', mirrored: true })
+  expect(element!.point![2]).toBeCloseTo(0.75, 9)
+})

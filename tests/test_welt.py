@@ -381,6 +381,7 @@ def test_a_bent_solver_file_gives_the_same_height_change_to_every_side(direction
             assert row[9] - top == pytest.approx(-0.1 * entry["time"] * top, abs=1e-6)
     assert all(row[7] == pytest.approx(0, abs=1e-6) for row in welt["measurements"][-1]["rows"])
     live = latest_frame(odb, record)
+    assert live["xy_symmetry"] is True
     assert live["welt_bend"] == {"bend_direction": direction, "length": 60, "radius": 30, "tangent_angle": 30}
     assert [height for _, height in live["heights"]] == pytest.approx([0.9 * top] * len(live["heights"]), abs=1e-6)
 

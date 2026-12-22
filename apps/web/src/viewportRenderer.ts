@@ -61,6 +61,35 @@ function sameTopology(a: Surface, b: Surface) {
   )
 }
 
+/**
+ * How densely mesh lines cover a surface: line length per area in 1/mm, as the
+ * median over a sample of cells. Times the line width it is the part of the
+ * surface the lines would hide.
+ */
+function edgeDensity(surface: Surface) {
+  const step = Math.max(1, Math.floor(surface.cells.length / 400))
+  const values: number[] = []
+  for (let i = 0; i < surface.cells.length; i += step) {
+    const cell = surface.cells[i].map((index) => surface.points[index])
+    let length = 0
+    const twiceArea = [0, 0, 0]
+    cell.forEach((a, k) => {
+      const b = cell[(k + 1) % cell.length]
+      length += Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+      for (let axis = 0; axis < 3; axis++) {
+        const [u, v] = [(axis + 1) % 3, (axis + 2) % 3]
+        twiceArea[axis] += (a[u] - cell[0][u]) * (b[v] - cell[0][v]) - (a[v] - cell[0][v]) * (b[u] - cell[0][u])
+      }
+    })
+    // Two cells share each line, so half of the length belongs to this one.
+    const density = length / Math.hypot(...twiceArea)
+    if (Number.isFinite(density)) values.push(density)
+  }
+  return values.sort((a, b) => a - b)[values.length >> 1] ?? 0
+}
+/** Above this covered part the lines leave no colour to read. */
+const DENSE = 0.55
+
 function makeActor(
   surface: Surface,
   range: number | null,
@@ -118,6 +147,9 @@ function makeActor(
     actor,
     data,
     mapper,
+    /** The copy across Z = 0. It shares the geometry, colours and property. */
+    twin: null as vtkActor | null,
+    density: shade && surface.meshEdges && surface.kind === 'face' ? edgeDensity(surface) : 0,
     update: (next: Surface, range: number | null, minimum = 0) => {
       item.surface = next
       // Same topology: swap coordinates in place and refresh the colours.
@@ -170,6 +202,7 @@ function makeActor(
       actor.modified()
     },
     delete: () => {
+      item.twin?.delete()
       data.getPointData().getScalars()?.delete()
       data.getPoints().delete()
       data.getPolys().delete()
@@ -217,6 +250,8 @@ export class ViewportRenderer {
   /** Results viewport: solid white background, no section grid. */
   plain = false
   private started = false
+  /** Told whether mesh lines were left out because they would hide the colours. */
+  onDenseEdges: (dense: boolean) => void = () => undefined
   constructor(
     private host: HTMLElement,
     private overlay: HTMLCanvasElement
@@ -250,16 +285,25 @@ export class ViewportRenderer {
         // The key is the same but the primitive changed: the old actor cannot
         // carry the new connectivity, so it is disposed exactly once here.
         reusable.delete(surface.key!)
-        this.renderer.removeActor(existing.actor)
-        existing.delete()
+        this.discard(existing)
       }
       const created = makeActor(surface, scene.range, dimension === '3D', scene.min ?? 0)
       this.renderer.addActor(created.actor)
       next.push(created)
     }
-    for (const stale of reusable.values()) {
-      this.renderer.removeActor(stale.actor)
-      stale.delete()
+    for (const stale of reusable.values()) this.discard(stale)
+    for (const item of next) {
+      if (scene.mirror && !item.twin) {
+        item.twin = vtkActor.newInstance()
+        item.twin.setMapper(item.mapper)
+        item.twin.setProperty(item.actor.getProperty())
+        item.twin.setScale(1, 1, -1)
+        this.renderer.addActor(item.twin)
+      } else if (!scene.mirror && item.twin) {
+        this.renderer.removeActor(item.twin)
+        item.twin.delete()
+        item.twin = null
+      }
     }
     this.actors = next
     this.scene = scene
@@ -267,6 +311,7 @@ export class ViewportRenderer {
     // Observable actor count for regression tests: a leaked or collided actor
     // shows up here before it can be seen as a wrong pick.
     this.host.dataset.actors = String(next.length)
+    this.host.dataset.mirroredActors = String(next.filter((item) => item.twin).length)
     // The actual colour the renderer assigns to a sample near half the shared
     // scale. A factor change must move this colour while the reference stays
     // the unscaled run-wide maximum.
@@ -309,6 +354,10 @@ export class ViewportRenderer {
       recorded.every((value) => Number.isFinite(value))
         ? (recorded as Bounds)
         : extent(scene)
+    if (scene.mirror) {
+      const [x0, x1, y0, y1, z0, z1] = this.bounds
+      this.bounds = [x0, x1, y0, y1, Math.min(z0, -z1), Math.max(z1, -z0)]
+    }
     this.hovered = null
     if (fit || !this.started) this.fit()
     else {
@@ -317,11 +366,13 @@ export class ViewportRenderer {
     }
     if (scene.surfaces.length) this.started = true
   }
+  private discard(item: ReturnType<typeof makeActor>) {
+    this.renderer.removeActor(item.actor)
+    if (item.twin) this.renderer.removeActor(item.twin)
+    item.delete()
+  }
   private clear() {
-    for (const item of this.actors) {
-      this.renderer.removeActor(item.actor)
-      item.delete()
-    }
+    for (const item of this.actors) this.discard(item)
     this.actors = []
   }
   fit() {
@@ -347,6 +398,22 @@ export class ViewportRenderer {
             0.001
           )
       )
+    else if (this.scene.mirror) {
+      // Twice the length on the same canvas: fit the box as it is seen instead
+      // of the sphere around it, and leave the legend its place at the side.
+      const up = cam.getViewUp(),
+        out = cam.getDirectionOfProjection()
+      const right = [
+        out[1] * up[2] - out[2] * up[1],
+        out[2] * up[0] - out[0] * up[2],
+        out[0] * up[1] - out[1] * up[0],
+      ]
+      const half = (axis: number[]) =>
+        [0, 1, 2].reduce((sum, k) => sum + (Math.abs(axis[k]) * (b[2 * k + 1] - b[2 * k])) / 2, 0)
+      cam.setParallelScale(
+        1.08 * Math.max(half(up), (half(right) * this.height) / (0.7 * this.width), 0.001)
+      )
+    }
     this.renderer.resetCameraClippingRange(b)
     this.fitWidth = this.width
     this.fitHeight = this.height
@@ -414,6 +481,21 @@ export class ViewportRenderer {
     this.draw()
   }
   private draw() {
+    if (this.plain && this.dimension === '3D') {
+      // On a result the colours come first. A mesh too fine for the zoom would
+      // be one dark area, so its lines wait until there is room for them.
+      const pixels =
+        (this.height * this.ratio) / (2 * this.renderer.getActiveCamera().getParallelScale())
+      let dense = false
+      for (const item of this.actors)
+        if (item.density) {
+          const hidden = item.density / pixels > DENSE
+          item.actor.getProperty().setEdgeVisibility(!hidden)
+          dense ||= hidden
+        }
+      this.host.dataset.denseEdges = String(dense)
+      this.onDenseEdges(dense)
+    }
     this.window.render()
     // Both engineering views use an orthographic camera, so the world-to-screen
     // transform is affine. Project four basis points per camera update.
@@ -431,15 +513,27 @@ export class ViewportRenderer {
     // transparent GL canvas and in screenshots.
     this.host.style.backgroundImage = 'none'
     this.host.style.backgroundColor = '#FFFFFF'
-    this.projected = this.scene.surfaces.map((surface) => ({
-      surface,
-      points: surface.points.map((p) => {
-        const q: ScreenPoint = [...origin]
-        for (let axis = 0; axis < 3; axis++)
-          for (let k = 0; k < 3; k++) q[k] += this.axes[axis][k] * p[axis]
-        return q
-      }),
-    }))
+    // Projected when a pick or an outline first asks for it: turning a large
+    // result would otherwise project every node again for every pointer move.
+    const axes = this.axes
+    const projection = (surface: Surface, mirrored: boolean): Projected => {
+      let points: ScreenPoint[] | undefined
+      return {
+        surface,
+        mirrored,
+        get points() {
+          return (points ??= surface.points.map((p) => {
+            const q: ScreenPoint = [...origin]
+            for (let k = 0; k < 3; k++)
+              q[k] += axes[0][k] * p[0] + axes[1][k] * p[1] + axes[2][k] * (mirrored ? -p[2] : p[2])
+            return q
+          }))
+        },
+      }
+    }
+    this.projected = this.scene.surfaces.map((surface) => projection(surface, false))
+    if (this.scene.mirror)
+      this.projected.push(...this.scene.surfaces.map((surface) => projection(surface, true)))
     this.drawOverlay()
     this.publishViewState()
   }
@@ -586,6 +680,7 @@ export class ViewportRenderer {
         origin: this.originPoint,
         ax: this.axes[0],
         ay: this.axes[1],
+        az: this.axes[2],
         dpr: this.ratio,
         width: this.width,
         height: this.height,

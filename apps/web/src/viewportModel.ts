@@ -16,6 +16,8 @@ export type Picked = {
   point?: number[]
   /** Unit model-space normal of the picked face, turned toward the viewer. */
   normal?: number[]
+  /** Picked on the mirrored half; the label is that of the simulated half. */
+  mirrored?: boolean
 }
 export interface DisplayPrimitive {
   id: string
@@ -225,6 +227,11 @@ export interface ViewportProps {  dimension: '2D' | '3D'
   /** An angle drawn at true size over the 3D view. Never a pick target. */
   angleMark?: AngleMark | null
   /**
+   * Draws the result a second time, reflected across the symmetry plane Z = 0.
+   * A display copy only: it has no labels or values of its own.
+   */
+  mirror?: boolean
+  /**
    * Interactive section cut. The boundary is the selected face's eligible
    * exterior polyline in model XY; points are always snapped onto it before
    * they reach the server, which keeps its own 0.05 mm engineering tolerance.
@@ -295,6 +302,8 @@ export interface Scene {
   min?: number
   /** Bounds covering the whole run, so the camera is fitted once. */
   extent?: number[] | null
+  /** The renderer adds a copy of every surface, reflected across Z = 0. */
+  mirror?: boolean
 }
 
 /**
@@ -869,6 +878,7 @@ export function makeScene(props: ViewportProps): Scene {
       range,
       min: props.resultMin ?? 0,
       extent: runExtent(props),
+      mirror: !!props.mirror && props.dimension === '3D',
     }
   }
   const surfaces: Surface[] = []

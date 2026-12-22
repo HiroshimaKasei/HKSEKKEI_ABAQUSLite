@@ -197,6 +197,7 @@ def test_running_preview_falls_back_across_steps_while_new_output_is_being_writt
     assert preview["increment"] == 12
     assert preview["frame"] == {"time": 1.6, "displacements": {"PANEL-1": [[1, 0, -0.6, 0]]}}
     assert preview["maximum"] == 0.6
+    assert preview["xy_symmetry"] is False
 
 
 def test_running_preview_waits_for_finite_u_and_accepts_measured_zero():

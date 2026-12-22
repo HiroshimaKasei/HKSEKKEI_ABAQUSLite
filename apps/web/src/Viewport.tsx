@@ -29,6 +29,7 @@ export function Viewport(props: ViewportProps) {
   const [error, setError] = useState('')
   const [hoverLabel, setHoverLabel] = useState('')
   const [grabbing, setGrabbing] = useState(false)
+  const [denseEdges, setDenseEdges] = useState(false)
   const [cutHover, setCutHover] = useState<[number, number] | null>(null)
   const cutRef = useRef(props.cut)
   cutRef.current = props.cut
@@ -59,6 +60,7 @@ export function Viewport(props: ViewportProps) {
       colorsKey,
       hiddenKey,
       props.previewTranslation,
+      props.mirror,
     ],
   )
   // Keep the view stable through frame changes while fitting newly loaded topology.
@@ -83,6 +85,7 @@ export function Viewport(props: ViewportProps) {
     props.resetKey ?? 0,
   ].join('|')
   const lastFit = useRef<string | null>(null)
+  const lastMirror = useRef(scene.mirror)
   // Until the user moves the camera, a container resize (including the first
   // layout settle after CSS loads) re-fits the scene. Otherwise the initial
   // projection would keep the size it was mounted at and screen picking would
@@ -99,6 +102,7 @@ export function Viewport(props: ViewportProps) {
     try {
       view = new ViewportRenderer(el, overlay.current!)
       controller.current = view
+      view.onDenseEdges = setDenseEdges
       view.resize()
       resize = new ResizeObserver(() => {
         view?.resize()
@@ -125,12 +129,14 @@ export function Viewport(props: ViewportProps) {
         return [e.clientX - rect.left, e.clientY - rect.top] as const
       }
       const setHover = (hit: Picked | null) => {
-        if (hit?.kind === hover.current?.kind && hit?.id === hover.current?.id) return
+        if (hit?.kind === hover.current?.kind && hit?.id === hover.current?.id
+          && hit?.mirrored === hover.current?.mirrored) return
         hover.current = hit
         setHoverLabel(
           hit
             ? hit.instance
               ? hit.instance + ' · ' + hit.kind + ' ' + hit.label
+                + (hit.mirrored ? ' · ' + translate.current('viewport.mirroredHalf') : '')
               : hit.kind + ' · ' + hit.id
             : '',
         )
@@ -343,8 +349,12 @@ export function Viewport(props: ViewportProps) {
     controller.current.plain = !!props.plain
     if (lastFit.current !== fitKey) userMoved.current = false
     try {
-      controller.current.setScene(scene, props.dimension, lastFit.current !== fitKey)
+      // The mirrored half changes the size of the drawing, but a view the user
+      // has turned or zoomed stays as it is.
+      const resized = lastMirror.current !== scene.mirror && !userMoved.current
+      controller.current.setScene(scene, props.dimension, lastFit.current !== fitKey || resized)
       lastFit.current = fitKey
+      lastMirror.current = scene.mirror
       if (host.current) host.current.dataset.camera = controller.current.cameraSignature()
       hover.current = null
       setHoverLabel('')
@@ -423,6 +433,7 @@ export function Viewport(props: ViewportProps) {
         .sort()
         .join(',')}
       data-plain={props.plain ? 'true' : 'false'}
+      data-mirrored={scene.mirror ? 'on' : 'off'}
       data-cut-phase={props.cut?.active ? props.cut.phase ?? 'start' : ''}
       data-preview-translation={
         props.previewTranslation ? JSON.stringify(props.previewTranslation) : ''
@@ -488,6 +499,7 @@ export function Viewport(props: ViewportProps) {
       </div>
       <div className="seal-vtk-orientation">
         {props.dimension === '2D' ? t('viewport.xySection') : t('viewport.segment3d')}
+        {scene.mirror && ' · ' + t('viewport.mirroredView')}
       </div>
       {error && (
         <div role="alert" className="seal-vtk-empty">
@@ -527,6 +539,7 @@ export function Viewport(props: ViewportProps) {
                   {t('viewport.underflow')}
                 </span>
               )}
+              {props.showMeshEdges && denseEdges && <span>{t('viewport.denseEdges')}</span>}
               {scene.surfaces.some((s) => !s.contour) && (
                 <span>{t('viewport.grayUnavailable')}</span>
               )}

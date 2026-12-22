@@ -141,7 +141,7 @@ Changing a dimension in any tab needs a new mesh and a new deck.
 3. Click **Submit Abaqus analysis**, or **Save model and run…** for a model without a file.
 
 The run page lists **Seating** and **Followability**. **Refresh result now** shows the latest saved frame
-while Abaqus runs.
+while Abaqus runs, with both halves of the seal; see [6.4](#read).
 
 ## 6.3 Check before you run
 
@@ -159,6 +159,12 @@ while Abaqus runs.
   crest dropped. Height is measured at a right angle to the floor. On the free part it is measured from the
   straight extension of the guide.
 - The step list switches between **Seating** and **Followability**.
+- **Mirrored half** (above the picture, on by default): the simulation solves half of the seal, and its start
+  section lies in the symmetry plane (XY plane, Z = 0). The picture shows both halves as one unit. The second
+  half is a mirror image for the display only: it has the same colours, and a point picked on it gives the
+  value of the simulated half. Curves, CSV and exports do not change. Results of early versions without this
+  symmetry condition start with it off, because their halves may not join.
+- Mesh edges that would hide the colours are left out until you zoom in.
 
 | What you see | What it means |
 |---|---|

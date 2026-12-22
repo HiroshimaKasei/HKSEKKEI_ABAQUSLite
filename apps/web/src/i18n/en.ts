@@ -1387,6 +1387,12 @@ export const en: Dictionary = {
   'run.frame': 'Frame {current} / {total}',
   'run.exportProfile': 'Export displayed profile (DWG)',
   'run.deformed': 'Deformed geometry',
+  'run.mirrorHalf': 'Mirrored half',
+  'run.mirrorHint':
+    'Half of the seal is solved. This draws the other half too, mirrored at the symmetry plane (XY plane, Z = 0). Results and exports stay the same.',
+  'run.mirrorApart':
+    'This run was solved without the symmetry condition at Z = 0, so the start section could move away from that plane. The two halves may not join.',
+  'run.mirroredProbe': 'picked on the mirrored half; values are from the simulated half',
   'run.probePrompt': 'Select a node or element to probe',
   'run.uUnavailable': 'U unavailable',
   'run.loadingFrame': 'Loading frame…',
@@ -1502,6 +1508,9 @@ export const en: Dictionary = {
   'viewport.fit': 'Fit and reset view',
   'viewport.xySection': 'XY section',
   'viewport.segment3d': '3D segment',
+  'viewport.denseEdges': 'Zoom in to see the mesh edges',
+  'viewport.mirroredView': 'mirrored at Z = 0',
+  'viewport.mirroredHalf': 'mirrored half',
   'viewport.assembledPosition': 'Assembled position',
   'viewport.saturated': 'Values above the display maximum are saturated.',
   'viewport.underflow': 'Values below the display minimum are clamped to the lowest colour.',

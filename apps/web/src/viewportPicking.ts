@@ -4,6 +4,8 @@ export type ScreenPoint = [number, number, number]
 export interface Projected {
   surface: Surface
   points: ScreenPoint[]
+  /** The copy reflected across Z = 0; the surface keeps the simulated half. */
+  mirrored?: boolean
 }
 
 function segmentDistance(x: number, y: number, a: ScreenPoint, b: ScreenPoint) {
@@ -156,6 +158,7 @@ export function pickAt(
     depth: number,
     s: Surface,
     index: number,
+    mirrored: boolean | undefined,
     point?: number[],
     normal?: number[]
   ) => {
@@ -167,17 +170,18 @@ export function pickAt(
     const candidate = selection(s, index, mode)
     if (candidate) {
       result = point ? { ...candidate, point, ...(normal ? { normal } : {}) } : candidate
+      if (mirrored) result.mirrored = true
       bestDepth = depth
       bestDistance = distance
     }
   }
-  for (const { surface: s, points } of scene) {
+  for (const { surface: s, points, mirrored } of scene) {
     if (mode === 'node') {
       if (!s.nodeIds) continue
       for (let i = 0; i < points.length; i++) {
         const p = points[i],
           d = Math.hypot(p[0] - x, p[1] - y)
-        if (d <= 9) consider(d, p[2], s, i)
+        if (d <= 9) consider(d, p[2], s, i, mirrored)
       }
       continue
     }
@@ -193,7 +197,7 @@ export function pickAt(
             points[cell[k - 1]],
             points[cell[k]]
           )
-          if (hit.distance <= 7) consider(hit.distance, hit.depth, s, i)
+          if (hit.distance <= 7) consider(hit.distance, hit.depth, s, i, mirrored)
         }
       } else {
         for (let k = 2; k < cell.length; k++) {
@@ -203,10 +207,11 @@ export function pickAt(
             const depth = a[2] * weights[0] + b[2] * weights[1] + c[2] * weights[2]
             // The model-space point under the pointer, for placement tools.
             const corners = [s.points[cell[0]], s.points[cell[k - 1]], s.points[cell[k]]]
+              .map(corner => (mirrored && corner ? [corner[0], corner[1], -corner[2]] : corner))
             const point = corners.every(Boolean)
               ? [0, 1, 2].map(axis => corners.reduce((sum, corner, j) => sum + (corner[axis] ?? 0) * weights[j], 0))
               : undefined
-            consider(0, depth, s, i, point, point && faceNormal(corners as number[][]))
+            consider(0, depth, s, i, mirrored, point, point && faceNormal(corners as number[][]))
             break
           }
         }

@@ -1,6 +1,6 @@
 # Current agent handoff
 
-Updated 22 December 2026 for updates that were found but not installed, the insertion-force simulation, the setup layout and the manual inside the application (see below). Earlier documentation baseline: commit 193b653. At entry the only untracked path was .codex/; preserve this local configuration and do not commit it by default.
+Updated 22 December 2026 for the mirrored half of the 3D bends, the bend direction, updates that were found but not installed, the insertion-force simulation, the setup layout and the manual inside the application (see below). Earlier documentation baseline: commit 193b653. At entry the only untracked path was .codex/; preserve this local configuration and do not commit it by default.
 
 ## Start here
 
@@ -43,6 +43,17 @@ If the task is meshing development, start with the outstanding candidate control
 
 - **A client always updates with its old updater.** Never add a tracked file at a path that older versions ignored or created: the old updater refuses it. That is why the practice drawings are in `examples/practice`.
 - **Open.** The reported PC itself was not seen. If it still does not update, its `.local\update.json` and newest `.local\logs\server-*.log` give the reason.
+
+## Mirrored half of the 3D bends (22 December 2026)
+
+- **Request.** Show a bending result as one whole unit, also for finished simulations, on by default, after checking the mirror plane.
+- **Plane.** Global XY, Z = 0: both decks hold the start section with `XY_SYMM, ZSYMM`. Checked in all ten stored Welt and OTR results ([validation record](docs/engineering-validation.md)). Four older ones lack the condition; they start with the mirrored half off and show a note when it is switched on.
+- **Behaviour.** **Mirrored half** beside the field choice for Welt and OTR results and in the live picture. It is a second actor with the scale (1, 1, −1) in [viewportRenderer.ts](apps/web/src/viewportRenderer.ts); no node, value or export is added, and a pick on the copy returns the label of the simulated half. Keep it that way: results, CSV and exports describe the simulated half. The setup view is not mirrored, and the STL export has its own option.
+- **Mesh edges.** On 3D results they are left out while they would cover more than 55% of the surface (`DENSE`), with a hint in the legend. The setup view always draws them.
+- **Outstanding.** The internal Word/PDF pair does not mention the switch. Update both together on a PC with Word.
+- **Seen, not changed.** At 390 px width in English the **Open diagnostics** button makes the result page wider than the window. The RF contour of a failed run's last frame can show about 10²² N.
+
+Evidence: Python 856 passed / 33 skipped / 2 failed on a fully loaded PC, browser 274 passed / 34 skipped / 4 failed likewise; all six pass when run alone. 1,934 translation keys, typecheck, build `899825a85da7`. No solver was started: the plane was checked in stored results.
 
 ## Bend direction for 3D Welt followability (22 December 2026)
 

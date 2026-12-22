@@ -30,6 +30,7 @@ def latest_frame(odb, metadata):
                 "frame_ordinal": ordinal, "increment": increment,
                 "dimension": metadata["dimension"], "instances": instances,
                 "frame": {"time": total, "displacements": displacements},
+                "xy_symmetry": metadata.get("sets", {}).get("xy_symmetry") == "XY_SYMM",
                 "maximum": max(math.sqrt(sum(x*x for x in row[1:])) for rows in displacements.values() for row in rows),
             }
             welt = metadata.get("welt")

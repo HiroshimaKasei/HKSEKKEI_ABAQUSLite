@@ -6,6 +6,29 @@ Documentation review: 11 December 2026, source baseline 193b653. This refresh ad
 
 The latest multipartition entries establish workflow/mesh/deck preparation, including shared nodes; they do not establish a solved three-material NONAME_3 model. The supplied holding recovery establishes completion and extraction for one unchanged-mesh time-resolution correction. Earlier 2024 and later 2026 cases are separate installed-runtime evidence, not a blanket certification of every solver version or formulation. Consult the [current handoff](../agent.md) for outstanding work and the [documentation index](README.md) for operating guides.
 
+## Symmetry plane of the 3D bends in finished results · 22 December 2026
+
+No solver run. The application can now draw the half of a Welt or OTR result that was not solved. Before that, the plane was checked in all ten Welt and OTR results on this workstation: U3 of every node of the start section (Z = 0) in every stored frame.
+
+| Run | Simulation and solver outcome | Nodes × frames | U3, smallest to largest |
+|---|---|---|---|
+| **ZSYMM on the start section (`XY_SYMM`)** | | | |
+| `a3abafa3-ced6-40ab-9208-2a8c4cf66cfe` | Welt up, succeeded | 275 × 11 | −1.0 × 10⁻³⁸ to 1.3 × 10⁻³⁶ mm |
+| `adbbef0f-4806-498d-afd0-2931bb306bab` | Welt down, succeeded | 275 × 11 | −9.7 × 10⁻³⁷ to 1.3 × 10⁻³⁸ mm |
+| `e2b508cd-ed9b-44d9-999f-b097d259c31f` | Welt, succeeded | 677 × 11 | −2.9 × 10⁻³⁶ to 1.3 × 10⁻³⁶ mm |
+| `ed8b466e-cad1-45a0-968d-5d86d2f7f2df` | Welt, succeeded | 836 × 11 | −4.5 × 10⁻³⁶ to 2.6 × 10⁻³⁶ mm |
+| `8e810274-d4c5-412b-a840-6984968c80ba` | OTR, succeeded | 356 × 22 | −4.3 × 10⁻³⁷ to 6.3 × 10⁻³⁶ mm |
+| `301d3623-ab30-4c7c-84f2-c6f5c5ffff67` | OTR, failed at 1.88 of 2 s, partial result | 2,168 × 21 | −1.6 × 10⁻³⁷ to 5.2 × 10⁻³⁶ mm |
+| **Older results without this condition** | | | |
+| `382d3ab3-dca9-42e1-a258-94638959dfa8` | Welt, succeeded | 670 × 11 | −6.21 to 0.31 mm |
+| `85295113-e249-47d5-a6d3-68c602a0b6d0` | OTR, succeeded | 1,183 × 22 | −0.07 to 9.82 mm |
+| `ca252a2a-2e37-4c96-ac99-5eb0e8c3cef4` | OTR, cancelled, partial result | 1,300 × 10 | −0.014 to 0.010 mm |
+| `4b8cb4b2-a600-4d02-b84f-01c12a02cf2a` | OTR, cancelled, partial result | 1,300 × 5 | −0.009 to 0.005 mm |
+
+With the condition the start section stays in the global XY plane, Z = 0, so the two halves join there. Without it the section can leave the plane, and the halves would open or overlap. The mirrored half therefore starts switched off for those four results.
+
+**Scope.** A reading of stored displacements. It adds nothing on solver execution, numerical sensitivity or physical correlation, and the mirrored half shows the same values a second time.
+
 ## Welt bend up and down: first solved cases · 22 December 2026
 
 The practice section `bulb-seal-section.dxf` (14 × 2 mm base, bulb with 5 mm outer radius and 1.5 mm wall, 11 mm high) with the default guide: 100 mm long, radius 50 mm, tangent angle 40° (θ = 50°, arc 43.6 mm). One made-up rubber in both regions (neo-Hookean, C10 0.6 MPa, D1 0.05 MPa⁻¹). Profile size 0.75 mm, lengthwise spacing at most 2.5 mm: 11,550 nodes, 9,102 C3D8RH. Prepared, saved and run through the normal API, worker and extractor in an isolated data folder, Abaqus/Standard 2026, 1 CPU. The user authorized these two runs.

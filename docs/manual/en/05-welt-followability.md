@@ -116,7 +116,8 @@ The figure shows the bend at true proportions: from above for left and right, fr
 3. Click **Submit Abaqus analysis**, or **Save model and run…** for a model without a file.
 
 While Abaqus runs, open the run page and click **Refresh result now** to see the latest saved frame. Tick
-**Refresh automatically** and enter minutes to repeat it.
+**Refresh automatically** and enter minutes to repeat it. The picture shows both halves of the seal; see
+[5.4](#read).
 
 ## 5.3 Check before you run
 
@@ -135,6 +136,14 @@ While Abaqus runs, open the run page and click **Refresh result now** to see the
   bent base, so the bend itself does not count as a change.
 - The page repeats the direction, θ, the radius and the angle, and draws θ on the deformed seal.
 - **von Mises** stress in MPa on the deformed solid.
+- **Mirrored half** (above the picture, on by default): the simulation solves half of the seal, and its start
+  section lies in the symmetry plane (XY plane, Z = 0). The picture shows both halves as one unit. The second
+  half is a mirror image for the display only: it has the same colours, and a point picked on it gives the
+  value of the simulated half. Curves, CSV and exports do not change. Results of early versions without this
+  symmetry condition start with it off, because their halves may not join.
+- Mesh edges that would hide the colours are left out until you zoom in.
+
+![A bend up, shown as one whole unit (manufactured test data)](../images/en/w06-result-mirrored.jpg)
 
 | What you see | What it means |
 |---|---|
@@ -149,7 +158,7 @@ While Abaqus runs, open the run page and click **Refresh result now** to see the
 3. **Download station measurements (CSV)** gives the peak height, the section height and the guide position
    for every frame.
 4. **Export deformed geometry** gives the deformed XY section at Z = 0 (DXF) at true scale, or the whole
-   solid (STL).
+   solid (STL). For the STL of the whole unit, tick **Include mirrored half across XY (Z = 0)**.
 
 Report the value with the radius, the angle, the segment length and the mesh sizes.
 

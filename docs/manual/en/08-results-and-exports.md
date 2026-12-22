@@ -20,7 +20,8 @@ has its own colour, and the same tag is shown while the run is in progress.
 | **Probe** | **Probe node** or **Probe element**: click the mesh to read the value. Labels are `instance · kind number`. Signed values are shown in the probe even when the contour uses absolute values. |
 | **Frame slider and Play** | Step through the saved frames. **Loop** repeats. The camera never moves on its own; press **F** or the frame button to fit. |
 | **Colour range** | **Fixed default** (0–5 mm for displacement, 0–0.50 MPa for stress), **Auto** (run-wide maximum) or **Manual** limits. The legend marks clipped values; probes and exports are never clipped. |
-| **Mesh edges**, **Node markers**, **Deformed**, deformation scale | Display options. The scale only exaggerates the drawing. |
+| **Mesh edges**, **Node markers**, **Deformed**, deformation scale | Display options. The scale only exaggerates the drawing. On a 3D result, mesh edges that would hide the colours are left out until you zoom in. |
+| **Mirrored half** | Only for 3D Welt and 3D OTR, which solve half of the seal: draws the other half as a mirror image. See [5.4](05-welt-followability.md#read) and [6.4](06-otr-followability.md#read). |
 | **Material outlines** | Draws each material's boundary and the interfaces between materials. |
 | **Pressure arrows** | Door contact pressure as arrows. **Automatic (screen size)** or **Manual (model mm)** with a calibration such as *10 kPa = 5 mm*. |
 

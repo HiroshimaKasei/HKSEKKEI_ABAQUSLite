@@ -1371,6 +1371,12 @@ export const ja = {
   'run.frame': 'フレーム {current} / {total}',
   'run.exportProfile': '表示中の変形形状を出力（DWG）',
   'run.deformed': '変形形状',
+  'run.mirrorHalf': '反転した半分',
+  'run.mirrorHint':
+    '解析しているのはシールの半分です。残りの半分を対称面（XY 面、Z = 0）で反転して表示します。結果と書き出しは変わりません。',
+  'run.mirrorApart':
+    'この解析には Z = 0 の対称条件がないため、始端の断面がこの面から離れることがあります。二つの半分はつながらない場合があります。',
+  'run.mirroredProbe': '反転した側を選択。値は解析した側のものです',
   'run.probePrompt': '節点または要素を選択してください',
   'run.uUnavailable': 'U は取得できません',
   'run.loadingFrame': 'フレームを読み込み中…',
@@ -1486,6 +1492,9 @@ export const ja = {
   'viewport.fit': '全体表示に戻す',
   'viewport.xySection': 'XY 断面',
   'viewport.segment3d': '3D セグメント',
+  'viewport.denseEdges': '拡大するとメッシュの辺を表示します',
+  'viewport.mirroredView': 'Z = 0 で反転表示',
+  'viewport.mirroredHalf': '反転した半分',
   'viewport.assembledPosition': '組立初期位置',
   'viewport.saturated': '表示上限を超える値は飽和表示です。',
   'viewport.underflow': '表示下限を下回る値は最小色に固定されます。',

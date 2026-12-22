@@ -485,6 +485,8 @@ export function RunView({
   const [markers, setMarkers] = useState(false)
   // Display preference only, default off; it never rewrites solver evidence.
   const [materialOutlines, setMaterialOutlines] = useState(false)
+  // null: the mirrored half is shown whenever the run was solved with symmetry.
+  const [mirrorChoice, setMirrorChoice] = useState<boolean | null>(null)
   const [deformationScale, setDeformationScale] = useState(1)
   const [scaleDraft, setScaleDraft] = useState('1')
   const [weltExport, setWeltExport] = useState<'solid.stl' | 'section-xy.dxf'>('solid.stl')
@@ -631,6 +633,7 @@ export function RunView({
     setManualMmError(false)
     setReverseX(false)
     setReverseY(false)
+    setMirrorChoice(null)
   }, [id, initialMultiplier])
   // Only the newest request may commit. The last complete frame stays on screen
   // while the next one loads, so playback never blanks the viewport.
@@ -997,6 +1000,11 @@ export function RunView({
   const plotDescription = `${travelAxisLabel} · ${forceAxisLabel}`
   const weltBend = index?.welt ? readBend(index.welt) : null
   const weltMark = useMemo(() => index?.welt ? bendMark(index.welt) : null, [index])
+  // Both bending simulations solve half of the seal; its start section lies in
+  // the symmetry plane Z = 0. Early runs were solved without that condition.
+  const bending = !!(index?.welt || index?.otr)
+  const symmetric = index?.sets?.xy_symmetry === 'XY_SYMM'
+  const mirrored = bending && (mirrorChoice ?? symmetric)
   const [insertionPeak, holdingPeak] = useMemo(() => ['insertion', 'withdrawal'].map(name =>
     (index?.history ?? []).filter(row =>
       (row.step_id === name || row.step?.toLowerCase() === name) && row.force != null && Number.isFinite(row.force)
@@ -1767,6 +1775,7 @@ export function RunView({
   const probeText = (() => {
     if (!sel) return t('run.probePrompt')
     const identity = sel.instance + ' · ' + sel.kind + ' ' + sel.label
+      + (sel.mirrored && mirrored ? ' (' + t('run.mirroredProbe') + ')' : '')
     const factorTag =
       multiplier === 1 ? '' : ' · ×' + formatNumber(multiplier)
     if (fieldIsContact) {
@@ -1987,10 +1996,21 @@ export function RunView({
               away; a failed or unreadable extraction keeps the full status card. */}
           <div className="result-grid results-layout">
           <section className="card">
-            <div className="panel-title">
+            <div className={'panel-title' + (bending ? ' mirror-title' : '')}>
               <ScanLine />
               {t('run.field')}
               <div className="spacer" />
+              {bending && (
+                <label className="check" title={t('run.mirrorHint')}>
+                  <input
+                    type="checkbox"
+                    data-testid="mirror-half"
+                    checked={mirrored}
+                    onChange={(e) => setMirrorChoice(e.target.checked)}
+                  />
+                  {t('run.mirrorHalf')}
+                </label>
+              )}
               <select
                 aria-label={t('run.field')}
                 value={field}
@@ -2034,6 +2054,9 @@ export function RunView({
                 {t('run.uUnavailable')}
               </p>
             )}
+            {mirrored && !symmetric && (
+              <p className="notice" data-testid="mirror-apart">{t('run.mirrorApart')}</p>
+            )}
             <div className="result-viewport">
               <Viewport
                 display={null}
@@ -2059,6 +2082,7 @@ export function RunView({
                 materialOutlines={materialOutlines}
                 faceMaterials={faceMaterials}
                 angleMark={weltMark}
+                mirror={mirrored}
                 plain
               />
             </div>

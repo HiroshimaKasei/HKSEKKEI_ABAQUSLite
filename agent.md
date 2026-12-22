@@ -1,6 +1,6 @@
 # Current agent handoff
 
-Updated 22 December 2026 for the insertion-force simulation, the setup layout and the manual inside the application (see below). Earlier documentation baseline: commit 193b653. At entry the only untracked path was .codex/; preserve this local configuration and do not commit it by default.
+Updated 22 December 2026 for updates that were found but not installed, the insertion-force simulation, the setup layout and the manual inside the application (see below). Earlier documentation baseline: commit 193b653. At entry the only untracked path was .codex/; preserve this local configuration and do not commit it by default.
 
 ## Start here
 
@@ -36,6 +36,13 @@ Holding decks cap each step's maximum increment at duration/1000. The angle-qual
 For the supplied holding model, obtain the actual sponge and solid-rubber library grades and confirm the physical retaining walls, insertion direction, transverse freedom and temporary fixture. Inspect the intended saved revision and drawing digest before editing; the Downloads drawing and saved import previously differed. Apply the approved setup to a new editable revision, review the mesh and fixture, save and prepare the deck. Run licensed verification only within the current user's authorized scope, then assess force, travel, energy and mesh/time sensitivity separately. Keep proprietary and native artifacts local.
 
 If the task is meshing development, start with the outstanding candidate controller in the holding design. Do not reimplement the November boundary-distance fix or existing six-attempt recovery from the old meshing assessment.
+
+## Updates that were found but not installed (22 December 2026)
+
+[checkout_update.py](scripts/checkout_update.py) `Plan` decides what an update may replace; `close_idle_workbench` in [serve.py](scripts/serve.py) says why a server was kept; [version.py](services/version.py) turns both into the state on the Dashboard (`busy`, `in_use`, `install_failed`, `still_running`). Causes and checks: [implementation report](docs/implementation-report.md).
+
+- **A client always updates with its old updater.** Never add a tracked file at a path that older versions ignored or created: the old updater refuses it. That is why the practice drawings are in `examples/practice`.
+- **Open.** The reported PC itself was not seen. If it still does not update, its `.local\update.json` and newest `.local\logs\server-*.log` give the reason.
 
 ## Insertion force, setup layout and manual in the application (22 December 2026)
 
@@ -144,7 +151,7 @@ This repository (`origin` = HiroshimaKasei/HKSEKKEI_ABAQUSLite) continues from s
 
 ## Simulation manual (11 December 2026)
 
-[docs/manual](docs/manual/README.md) holds a bilingual (en/ja) step-by-step manual for new client engineers: getting started, materials, the four simulation types, run/monitor, results/exports, troubleshooting and reference. Practice DXFs in [examples/manual](examples/manual/README.md) come from [scripts/manual_examples.py](scripts/manual_examples.py). Screens come from the opt-in [manual-screens.spec.ts](apps/web/tests/manual-screens.spec.ts) (`SEAL_MANUAL=en|ja`, skipped otherwise) against the `--test-data` launcher double, which only manufactures compression results, so holding/Welt/OTR result screens are not pictured. Two test ids were added for it: `simulation-type` (FileBar) and `material-library-picker` (Workspace). When a workflow changes, update both language chapters and recapture. Noticed but not fixed: holding runs keep the default run name "Closing analysis"; the holding contact pane labels the insertion panel pair "Door panel ↔ seal coefficient".
+[docs/manual](docs/manual/README.md) holds a bilingual (en/ja) step-by-step manual for new client engineers: getting started, materials, the four simulation types, run/monitor, results/exports, troubleshooting and reference. Practice DXFs in [examples/practice](examples/practice/README.md) come from [scripts/manual_examples.py](scripts/manual_examples.py). Screens come from the opt-in [manual-screens.spec.ts](apps/web/tests/manual-screens.spec.ts) (`SEAL_MANUAL=en|ja`, skipped otherwise) against the `--test-data` launcher double, which only manufactures compression results, so holding/Welt/OTR result screens are not pictured. Two test ids were added for it: `simulation-type` (FileBar) and `material-library-picker` (Workspace). When a workflow changes, update both language chapters and recapture. Noticed but not fixed: holding runs keep the default run name "Closing analysis"; the holding contact pane labels the insertion panel pair "Door panel ↔ seal coefficient".
 
 ## Setup explainers and recent files (11 December 2026)
 

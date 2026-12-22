@@ -12,7 +12,7 @@ base along a guide made of an arc and a straight tangent. The base nodes at Y = 
 starting face is held in Z. The rest of the section is free. The outside has frictionless contact with
 itself.
 
-**Practice drawing:** [`bulb-seal-section.dxf`](../../../examples/manual/bulb-seal-section.dxf), the bulb
+**Practice drawing:** [`bulb-seal-section.dxf`](../../../examples/practice/bulb-seal-section.dxf), the bulb
 section without a door.
 
 ## 5.1 Before you start

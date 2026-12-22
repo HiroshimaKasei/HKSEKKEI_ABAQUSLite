@@ -10,7 +10,7 @@ dynamics with nonlinear geometry. The door is a rigid profile (R2D2 elements) th
 line. The seal is held at the mesh nodes you select. Contact is hard in the normal direction with Coulomb
 friction.
 
-**Practice drawing:** [`bulb-seal-door.dxf`](../../../examples/manual/bulb-seal-door.dxf), a hollow sponge
+**Practice drawing:** [`bulb-seal-door.dxf`](../../../examples/practice/bulb-seal-door.dxf), a hollow sponge
 bulb on a solid base with a door profile 2 mm above it. Download it here and follow the steps with it.
 
 ## 3.1 Before you start

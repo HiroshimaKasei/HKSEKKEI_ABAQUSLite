@@ -20,8 +20,8 @@ STL** file. One implicit dynamic step moves the outer centre node of each clip t
 | Seal ends | Free |
 | Output | U, RF, S, LE and CSTRESS at equal time intervals, 50 frames by default |
 
-**Practice files:** [`bulb-seal-section.dxf`](../../../examples/manual/bulb-seal-section.dxf) for the seal and
-[`curved-panel-holes.step`](../../../examples/manual/curved-panel-holes.step) for the panel: a gently curved
+**Practice files:** [`bulb-seal-section.dxf`](../../../examples/practice/bulb-seal-section.dxf) for the seal and
+[`curved-panel-holes.step`](../../../examples/practice/curved-panel-holes.step) for the panel: a gently curved
 1 mm sheet with three 12 × 6 mm holes, 50 mm apart. It already lies 10 mm in front of the seal, so you can
 leave out the positioning.
 

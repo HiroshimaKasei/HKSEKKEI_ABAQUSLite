@@ -239,3 +239,29 @@ def test_launcher_returns_only_unsafe_jobs(monkeypatch):
     )
     unsafe = serve.active_jobs(8897)
     assert [job["id"] for job in unsafe] == ["a"]
+
+
+def test_only_jobs_that_a_restart_would_interrupt_hold_it_back():
+    import os
+
+    now = time.time()
+    lost = {"solver": "Running", "owner": "pc:111:a", "heartbeat": now - 9999, "pid": None}
+    waiting = {"solver": "Waiting for license", "owner": "pc:222:a", "heartbeat": now}
+    queued = {"solver": "Queued", "owner": None}
+    given_up = {"solver": "Running", "owner": "pc:222:a", "heartbeat": now - 9999,
+                "phase": "Process termination unconfirmed", "pid": 2**22 + 1, "process_started": 1.0}
+    assert activity.classify(lost, now) == activity.UNCERTAIN
+    assert activity.blocking([lost, waiting, queued, given_up], 222) == [waiting, queued]
+    # Without a worker the queue only waits for the next start.
+    assert activity.blocking([queued, lost, given_up], None) == []
+    # A solver that may still compute always counts, whoever started it.
+    import psutil
+
+    living = {**lost, "pid": os.getpid(), "process_started": psutil.Process().create_time()}
+    assert activity.blocking([living, {**living, "phase": given_up["phase"]}], 222) != []
+    assert len(activity.blocking([living, {**living, "phase": given_up["phase"]}], None)) == 2
+    # The number was given to another program since.
+    assert activity.blocking([{**living, "process_started": 1.0}], 222) == []
+    assert activity.blocking([{**given_up, "pid": None}], 222) != []
+    # A finished job never counts, and an unknown row always does.
+    assert activity.blocking([{"solver": "Failed"}, {"activity": "active"}], None) == [{"activity": "active"}]

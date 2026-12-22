@@ -5,7 +5,7 @@ measured dimensions. Run from the repository root:
 
     .venv\\Scripts\\python.exe scripts\\manual_examples.py
 
-Output: ``examples/manual/*.dxf`` (millimetres, XY plane, Z = 0) and
+Output: ``examples/practice/*.dxf`` (millimetres, XY plane, Z = 0) and
 ``curved-panel-holes.step`` (millimetres).
 """
 
@@ -15,7 +15,7 @@ import ezdxf
 import gmsh
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "examples" / "manual"
+OUT = ROOT / "examples" / "practice"
 
 
 def new_drawing():

@@ -4,7 +4,7 @@
 
 This manual teaches new engineers how to run every simulation in Abaqus-Lite, from a CAD drawing to a
 result you can report. Each chapter is a hands-on walk-through using a practice drawing from
-[`examples/manual`](../../../examples/manual), followed by what to check and how to read the result.
+[`examples/practice`](../../../examples/practice), followed by what to check and how to read the result.
 
 The whole manual also opens **inside the application**: click **Manual** in the sidebar, or the book button at the
 top of the setup panel. The book button opens the chapter of your simulation at the step you are on, beside

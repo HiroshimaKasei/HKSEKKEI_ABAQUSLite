@@ -19,8 +19,8 @@
 | シールの両端 | 自由 |
 | 出力 | U、RF、S、LE、CSTRESS を等間隔で出力。既定 50 フレーム |
 
-**練習用ファイル：** シールには [`bulb-seal-section.dxf`](../../../examples/manual/bulb-seal-section.dxf)、パネルには
-[`curved-panel-holes.step`](../../../examples/manual/curved-panel-holes.step) を使います。パネルは緩く曲がった厚さ 1 mm の板で、
+**練習用ファイル：** シールには [`bulb-seal-section.dxf`](../../../examples/practice/bulb-seal-section.dxf)、パネルには
+[`curved-panel-holes.step`](../../../examples/practice/curved-panel-holes.step) を使います。パネルは緩く曲がった厚さ 1 mm の板で、
 12 × 6 mm の穴が 50 mm 間隔で 3 つあります。最初からシールの 10 mm 手前にあるので、位置合わせは省略できます。
 
 ## 11.1 準備するもの

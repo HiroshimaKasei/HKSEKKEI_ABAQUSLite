@@ -80,3 +80,7 @@ version line, the installation is older than 16 December 2026. Close Abaqus-Lite
 
 **Why is my force so large?** Check the reporting width W (100 mm by default), the multiplier, the
 units of E or C10 (MPa) and whether too many nodes are fixed.
+
+**A new version is shown, but a restart does not install it.** Read the first line of the Dashboard; it
+names the reason. A job that is running or waiting for a license comes first: when it has ended, close
+Abaqus-Lite and start it again. If the line names files, close the program that has them open.

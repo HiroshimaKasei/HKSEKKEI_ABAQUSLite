@@ -8,11 +8,17 @@ interface Commit { commit: string; number: number | null; date: string | null; t
 interface Version extends Commit {
   branch: string
   repository: string
-  update: { state: string; detail: string; checked: number | null; files: string[]; latest: Commit | null }
+  update: {
+    state: string; detail: string; checked: number | null; files: string[]; latest: Commit | null
+    /** Jobs that would be interrupted, so a restart keeps the installed version. */
+    jobs: Array<{ name: string; status: string }>
+  }
 }
 
 const STATES = ['current', 'updated', 'available', 'restart', 'off', 'offline', 'sign_in', 'no_git', 'not_cloned',
-  'local_changes', 'diverged', 'no_upstream', 'failed']
+  'local_changes', 'diverged', 'no_upstream', 'failed', 'busy', 'in_use', 'install_failed', 'still_running']
+/** A newer version is known, but the last start could not install it or the next one will not. */
+const HELD = ['busy', 'in_use', 'install_failed', 'still_running']
 /** An open page asks GitHub again after this time. */
 const CHECK_MS = 30 * 60 * 1000
 /** A second double-click on the icon only brings the open window to the front: look again then. */
@@ -82,9 +88,11 @@ export function VersionLine() {
           {newer ? <CircleArrowUp aria-hidden /> : good ? <CircleCheck aria-hidden /> : <CircleAlert aria-hidden />}
           <span>
             {checking ? t('version.checking') : t(('version.state.' + state) as TranslationKey)}
-            {!checking && state === 'available' && version.update.latest &&
+            {!checking && state === 'busy' && ' ' + version.update.jobs.map((job) =>
+              t('version.job', { name: job.name, status: t(('state.' + job.status) as TranslationKey) })).join(', ') + '.'}
+            {!checking && ['local_changes', 'in_use'].includes(state) && version.update.files.length > 0 && ' ' + version.update.files.join(', ') + '.'}
+            {!checking && (state === 'available' || HELD.includes(state)) && version.update.latest &&
               ' ' + t('version.latest', { version: name(version.update.latest), date: when(version.update.latest) })}
-            {!checking && state === 'local_changes' && version.update.files.length > 0 && ' ' + version.update.files.join(', ')}
           </span>
         </p>
         {!checking && !quiet && !newer && version.update.detail && (

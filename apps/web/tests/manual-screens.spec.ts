@@ -1,7 +1,7 @@
 /**
  * Screens for the simulation manual (docs/manual). Opt-in only: set
  * SEAL_MANUAL=en or SEAL_MANUAL=ja and run this file alone. Every model uses
- * the fictional practice drawings in examples/manual and fictional sample
+ * the fictional practice drawings in examples/practice and fictional sample
  * materials; results come from the isolated test launcher double, so result
  * screens show layout only, not engineering values.
  */
@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os'
 const locale = process.env.SEAL_MANUAL as 'en' | 'ja' | undefined
 const root = resolve('..', '..')
 const out = resolve(root, 'docs', 'manual', 'images', locale || 'scratch')
-const examples = resolve(root, 'examples', 'manual')
+const examples = resolve(root, 'examples', 'practice')
 const T = (key: TranslationKey) => (locale === 'ja' ? ja : en)[key]
 
 test.skip(!locale, 'set SEAL_MANUAL=en|ja to capture the manual screens')

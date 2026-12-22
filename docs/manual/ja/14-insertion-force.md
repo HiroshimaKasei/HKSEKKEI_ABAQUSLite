@@ -12,7 +12,7 @@
 陰的動解析を行い、ステップは **「挿入」の 1 つだけ** です。選択した節点が、解析の最後までシールを固定します。
 パネルは剛体プロファイルで、直線方向に動きます。内部の金属はゴムと結合しています。
 
-**練習用図面：** [`clip-channel-holding.dxf`](../../../examples/manual/clip-channel-holding.dxf)。2 枚のリップを持つ
+**練習用図面：** [`clip-channel-holding.dxf`](../../../examples/practice/clip-channel-holding.dxf)。2 枚のリップを持つ
 チャンネルと、開口部の上にある厚さ 1 mm のフランジです。
 
 | | 挿入力 | 保持力 |

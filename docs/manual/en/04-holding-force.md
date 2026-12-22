@@ -15,7 +15,7 @@ steps. Two **retaining walls**, which are fixed rigid lines, lie across the seal
 panel. The nodes you select hold the seal during Insertion only. They are released for Withdrawal, so that
 only the walls and contact hold the seal back. Metal inserts stay bonded inside the rubber.
 
-**Practice drawing:** [`clip-channel-holding.dxf`](../../../examples/manual/clip-channel-holding.dxf), a
+**Practice drawing:** [`clip-channel-holding.dxf`](../../../examples/practice/clip-channel-holding.dxf), a
 channel with two lips and a 1 mm flange above the opening.
 
 ## 4.1 Before you start

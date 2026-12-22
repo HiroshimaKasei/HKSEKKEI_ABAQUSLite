@@ -1,5 +1,21 @@
 # Implementation report
 
+## Updates that were found but not installed · 22 December 2026
+
+A client PC reported that it finds the new version, but a restart does not install it. Client copies of `a1cf7c0` with their own Python, data folder and upstream were updated the way the desktop icon does it. Without obstacles both a cold start and a quick restart installed `f1ab770`. Three obstacles gave exactly the reported picture, because every later look at GitHub reported *available* again:
+
+| Obstacle | Before | Now |
+|---|---|---|
+| A job that is not finished, or whose worker was lost | The server was kept, silently. A lost job kept it for ever, because only a new server could end that state | The line names the unfinished jobs before the restart. A job that no worker attends and whose solver process has ended no longer counts ([activity.py](../services/activity.py) `blocking`) |
+| A file, ignored by Git, where the new version adds one | The merge failed on every start | The file is moved to `.local/replaced`, or dropped when its content is the published one |
+| A program file open in another program | The merge stopped halfway; the PC then stayed at *program files were changed* | Open files are found and named before anything changes. A failed merge is taken back, and files left by an interrupted update are recognised by their published content and restored |
+
+`f1ab770` was the first version with the practice drawings of the manual. Older versions linked to them but Git ignored them, so a PC that had received them by hand could not install it. They moved to [examples/practice](../examples/practice/README.md), a folder that no older version has, so the old updater installs this version there without help. Which obstacle the reported PC has was not seen.
+
+Also changed: a version that an earlier check downloaded is installed even when GitHub does not answer at the start; changed file times are no longer taken for edits; the reason of a failed install stays on the Dashboard until the next start. Real edits of program files still stop the update. `python scripts/checkout_update.py` updates its own folder once; the README has the one-time command for a PC whose older updater is stuck.
+
+Checked with the client copies: old updater with a leftover drawing, half-applied update with the one-time command, lost job after ending the server, and the new updater with a lost job, with a job waiting for a license (kept, named, installed after it ended) and through the real window. Tests: [test_checkout_update.py](../tests/test_checkout_update.py), [test_activity.py](../tests/test_activity.py), [version.spec.ts](../apps/web/tests/version.spec.ts).
+
 ## Insertion force, setup without scrolling, manual in the application · 22 December 2026
 
 **2D insertion force.** `analysis.mode = "insertion_force"` is a new simulation type beside holding force. It writes one `Insertion` step: the panel is pushed by the insertion stroke and stops. The selected seal nodes stay fixed for the whole run, and fixed walls are optional (none to two). The result reports the peak insertion force with its travel; resistance to the push is positive. Both modes share geometry checks, mesh identity and deck code ([holding.py](../packages/engineering/holding.py), [deck](../integrations/abaqus/holding.py)), so **Motion → Motion to simulate** changes one into the other without a new mesh. Progress, partial results, the coloured type tag, settings, the welcome guide and the MCP tools know the type.
@@ -16,9 +32,9 @@
 
 After the change nothing is below the edge in any step of the six simulations at 1424 × 860, in both languages; only the list of single clips scrolls, inside its own box ([setup-fits.spec.ts](../apps/web/tests/setup-fits.spec.ts)). At 1396 × 720 only folded help lines remain lower.
 
-**Manual in the application.** Each simulation has a full chapter in Japanese and English: purpose, preparation, every step with its fields and limits, checks before the run, reading the result, messages. New: [chapter 14](manual/en/14-insertion-force.md) and a fictional practice panel for clip installation, [curved-panel-holes.step](../examples/manual/curved-panel-holes.step), written by [manual_examples.py](../scripts/manual_examples.py). `GET /api/manual/{path}` serves the Markdown files, their pictures and the practice files, and nothing else. [features/manual](../apps/web/src/features/manual) renders them without a new dependency. **Manual** on a step opens the matching section over the drawing field only, so the fields, steps and run buttons stay usable; **How to read this** does the same on the results page.
+**Manual in the application.** Each simulation has a full chapter in Japanese and English: purpose, preparation, every step with its fields and limits, checks before the run, reading the result, messages. New: [chapter 14](manual/en/14-insertion-force.md) and a fictional practice panel for clip installation, [curved-panel-holes.step](../examples/practice/curved-panel-holes.step), written by [manual_examples.py](../scripts/manual_examples.py). `GET /api/manual/{path}` serves the Markdown files, their pictures and the practice files, and nothing else. [features/manual](../apps/web/src/features/manual) renders them without a new dependency. **Manual** on a step opens the matching section over the drawing field only, so the fields, steps and run buttons stay usable; **How to read this** does the same on the results page.
 
-The practice drawings in `examples/manual` were excluded by `.gitignore` until now, so other PCs did not receive them; they are fictional, written by the script above, and are now in the repository.
+The practice drawings, then in `examples/manual`, were excluded by `.gitignore` until now, so other PCs did not receive them; they are fictional, written by the script above, and are now in the repository.
 
 Three faults found on the way were fixed: the red **Failed** label had a grey background and was hard to read, the clip setup reported a missing clip face whenever the flat 2D view was shown, and leaving the results page while a chart was still drawing raised an error in the browser log.
 

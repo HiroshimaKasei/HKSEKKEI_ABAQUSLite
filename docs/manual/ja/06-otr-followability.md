@@ -14,7 +14,7 @@
 
 始端の面は両ステップで Z = 0 に留まり、その自由な節点は X と Y に動けます。
 
-**練習用図面：** [`bulb-seal-section.dxf`](../../../examples/manual/bulb-seal-section.dxf)。平らなベースが Y = 0 で X = 0 を
+**練習用図面：** [`bulb-seal-section.dxf`](../../../examples/practice/bulb-seal-section.dxf)。平らなベースが Y = 0 で X = 0 を
 横切るので、クリックしなくても接着辺に選ばれます。
 
 > 社内用の図解マニュアルにある OTR.dwg の例は **2D 圧縮** の例で、この 3D モデルではありません。

@@ -12,7 +12,7 @@
 2 本の **保持壁**（固定された剛体の線）を、パネルが通るすき間を空けてシールの開口部に渡します。選択した節点は挿入中だけ
 シールを固定し、引抜きでは解除されます。引抜き中のシールを支えるのは、壁と接触だけです。内部の金属はゴムと結合しています。
 
-**練習用図面：** [`clip-channel-holding.dxf`](../../../examples/manual/clip-channel-holding.dxf)。2 枚のリップを持つ
+**練習用図面：** [`clip-channel-holding.dxf`](../../../examples/practice/clip-channel-holding.dxf)。2 枚のリップを持つ
 チャンネルと、開口部の上にある厚さ 1 mm のフランジです。
 
 ## 4.1 準備するもの

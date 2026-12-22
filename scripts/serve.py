@@ -313,6 +313,17 @@ def active_jobs(port, timeout=2.0):
     return unsafe
 
 
+def blocking_jobs(port):
+    """Active jobs without those that nothing works on any more; ``None`` when unknown."""
+    jobs = active_jobs(port)
+    if not jobs:
+        return jobs
+    from services import activity, store
+
+    worker = (store.read_instance() or {}).get("worker_pid")
+    return activity.blocking(jobs, worker if worker and store.pid_alive(worker) else None)
+
+
 def stop_instance(port):
     """Stop only processes positively identified as this product's API/worker.
 
@@ -494,7 +505,7 @@ def stop_after_window(server, activity, port, grace, interval=2.0):
         if window_open(port) or time.monotonic() - activity.last < grace:
             idle = 0
             continue
-        idle = idle + 1 if active_jobs(port) == [] else 0
+        idle = idle + 1 if blocking_jobs(port) == [] else 0
         if idle >= 2:
             print(f"{PRODUCT}: the window is closed and no job is active. Stopping.", flush=True)
             server.should_exit = True
@@ -615,54 +626,87 @@ def serve(port, test_data=None, browser=True, window_grace=None):
         store.release_data_root(os.getpid())
 
 
-def quiesce_workbench(port):
-    """Quiesce only an identified, idle workbench running from this checkout."""
+def close_idle_workbench(port):
+    """Stop an identified, idle workbench of this checkout.
+
+    Returns True when nothing serves the port and the data directory is free. Otherwise
+    a mapping says why it was kept: ``busy`` (a job would be interrupted) or
+    ``still_running`` (a server that could not be identified or closed).
+    """
     from services import ownership, store
+
+    def kept(detail, state="still_running"):
+        return {"state": state, "detail": detail}
 
     root = store.root()
     live = health(port)
     if not live:
+        if not port_available(port):
+            return kept(f"Port {port} is in use, but its program does not answer.")
         owner = ownership.FileLock(root / ownership.OWNER_LOCK)
-        if not port_available(port) or not owner.acquire():
-            return False
+        if not owner.acquire():
+            return kept(f"Another Abaqus-Lite server uses the data folder {root}.")
         try:
-            return ownership.worker_lock_free(root)
+            return ownership.worker_lock_free(root) or kept("The worker of an earlier start is still running.")
         finally:
             owner.release()
     record = store.read_instance() or {}
-    if (live.get("data") != store.data_identity() or record.get("pid") != live.get("pid")
-            or record.get("port") != port or active_jobs(port) != []):
-        return False
+    who = f"PID {live.get('pid')}"
+    if live.get("data") != store.data_identity() or record.get("pid") != live.get("pid") or record.get("port") != port:
+        return kept(f"The running server ({who}) uses another data folder.")
 
+    def unfinished():
+        jobs = blocking_jobs(port)
+        if jobs is None:
+            return kept(f"The running server ({who}) did not list its jobs.")
+        names = ", ".join(str(job.get("name") or job.get("mode")) for job in jobs[:5])
+        return kept(names, "busy") if jobs else None
+
+    waiting = unfinished()
+    if waiting:
+        return waiting
     try:
         import psutil
     except ImportError:
-        return False
+        return kept("psutil is missing.")
 
     try:
         api = psutil.Process(live["pid"])
-        worker = psutil.Process(record["worker_pid"])
         server_script = Path(__file__).resolve()
         # A Windows venv can put a forwarding python.exe between these two processes.
-        if (not any(Path(arg) == server_script for arg in api.cmdline()[1:])
-                or worker not in api.children(recursive=True)):
-            return False
-        args = worker.cmdline()
-        if args[1:4] != ["-m", "services.worker", "--stop-file"] or len(args) != 5:
-            return False
-        signal = Path(args[4])
-        if signal.parent.resolve() != root or not signal.name.startswith("stop-"):
-            return False
-        if active_jobs(port) != []:
-            return False
+        if not any(Path(arg) == server_script for arg in api.cmdline()[1:]):
+            return kept(f"The running server ({who}) was started from another folder.")
+        # A worker that ended by itself has nothing left to stop.
+        worker, signal = None, None
+        if not ownership.worker_lock_free(root):
+            worker = psutil.Process(record["worker_pid"])
+            args = worker.cmdline()
+            if (worker not in api.children(recursive=True) or len(args) != 5
+                    or args[1:4] != ["-m", "services.worker", "--stop-file"]):
+                return kept(f"The worker of the running server ({who}) could not be identified.")
+            signal = Path(args[4])
+            if signal.parent.resolve() != root or not signal.name.startswith("stop-"):
+                return kept(f"The worker of the running server ({who}) could not be identified.")
+        waiting = unfinished()
+        if waiting:
+            return waiting
         api.terminate()
-        signal.touch()
+        if worker:
+            signal.touch()
         api.wait(timeout=10)
-        worker.wait(timeout=10)
-        signal.unlink(missing_ok=True)
-        return port_available(port) and ownership.worker_lock_free(root)
-    except (KeyError, OSError, psutil.Error):
-        return False
+        if worker:
+            worker.wait(timeout=10)
+            signal.unlink(missing_ok=True)
+        if port_available(port) and ownership.worker_lock_free(root):
+            return True
+        return kept(f"Port {port} or the data folder was still in use after closing the server.")
+    except (KeyError, OSError, psutil.Error) as error:
+        return kept(f"The running server ({who}) could not be closed: {error}")
+
+
+def quiesce_workbench(port):
+    """True when an idle workbench was closed, or none was running."""
+    return close_idle_workbench(port) is True
 
 
 def main(argv=None):
@@ -724,16 +768,11 @@ def main(argv=None):
         record(ROOT, "off")
         args.update = False
     if args.update and not (args.status or args.prepare):
-        from checkout_update import update
+        from checkout_update import refresh_after, update
 
-        files = update(ROOT, lambda: quiesce_workbench(args.port))
+        files = update(ROOT, lambda: close_idle_workbench(args.port))
         if files:
-            state = ROOT / ".local"
-            state.mkdir(exist_ok=True)
-            if {"requirements.txt", "requirements.lock.txt"}.intersection(files):
-                (state / "refresh-python-dependencies").touch()
-            if {"apps/web/package.json", "apps/web/package-lock.json"}.intersection(files):
-                (state / "refresh-web-dependencies").touch()
+            refresh_after(ROOT, files)
             windows_launcher = {"scripts/windows/AbaqusLite.cs", "scripts/windows/Abaqus-Lite.ico",
                                 "create-abaqus-lite-shortcut.cmd"}
             if os.name == "nt" and (ROOT / "Abaqus-Lite.exe").is_file() and windows_launcher.intersection(files):

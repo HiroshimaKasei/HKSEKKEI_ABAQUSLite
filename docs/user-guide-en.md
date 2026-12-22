@@ -51,7 +51,7 @@ brings the open window to the front. If the start fails, the window shows the re
 window names it and asks before closing. Open Abaqus-Lite again to follow it. When no job is active, the
 background server stops by itself about 90 seconds later.
 
-**Version and updates.** The first line of the Dashboard shows the version and whether it is the newest. Abaqus-Lite updates itself when you close the window and start it again. If a PC cannot update, this line says why.
+**Version and updates.** The first line of the Dashboard shows the version and whether it is the newest. Abaqus-Lite updates itself when you close the window and start it again. If a PC cannot update, this line says why. While a job is running or waiting for a license, the new version is not installed; the line names the job. Restart Abaqus-Lite when it has ended.
 
 **Files.** A download asks where to save the file. **Inspect input deck** opens the INP in a second window.
 

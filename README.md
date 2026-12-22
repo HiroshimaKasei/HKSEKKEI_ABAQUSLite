@@ -64,9 +64,19 @@ The **Abaqus-Lite** desktop icon opens the workbench in its own window: a normal
 
 The icon also checks the current branch's configured GitHub upstream before it opens. It applies fast-forward updates, preserves local edits, and uses the local version when offline. If an analysis is active, that session is kept. Open the icon again after the analysis finishes to apply the update. The check can be turned off in **Settings**. `Abaqus-Lite.exe --no-update` skips it once.
 
-**The Dashboard shows the result.** Its first line gives the running version (a number that grows with every release, the GitHub commit, its date and the repository) and whether it is the newest. If this PC could not update, the line says why: no internet, no GitHub sign-in (with a button to sign in), no Git, a copied folder, or changed program files. While the window stays open it looks for a newer version every 30 minutes and tells you to restart. A second double-click on the icon only brings the open window to the front; close the window first to update.
+**The Dashboard shows the result.** Its first line gives the running version (a number that grows with every release, the GitHub commit, its date and the repository) and whether it is the newest. If this PC could not update, the line says why: no internet, no GitHub sign-in (with a button to sign in), no Git, a copied folder, changed program files, a job that is not finished (with its name), or a program file that another program has open. While the window stays open it looks for a newer version every 30 minutes and tells you to restart. A second double-click on the icon only brings the open window to the front; close the window first to update.
 
-The shortcut follows the configured upstream; it does not switch branches or repositories. A client tracking `origin/main` only receives commits published to that repository's `main`. If an older version still opens, let jobs finish and read the version line on the Dashboard, or the newest file in `.local\logs`. `git branch -vv` shows the tracked branch and `git remote -v` shows the repository. Missing Git, offline or authentication failures, conflicting local edits, or a diverged branch leave the local version in place; the updater never force-resets client changes. The first start after updating an installation from before 15 December 2026 still opens the browser once; the next start uses the window. After a manual `git pull`, run `install-abaqus-lite.cmd` again; it refreshes the packages, the UI and the icon.
+The shortcut follows the configured upstream; it does not switch branches or repositories. A client tracking `origin/main` only receives commits published to that repository's `main`. If an older version still opens, let jobs finish and read the version line on the Dashboard, or the newest file in `.local\logs`. `git branch -vv` shows the tracked branch and `git remote -v` shows the repository. Missing Git, offline or authentication failures, conflicting local edits, or a diverged branch leave the local version in place; the updater never force-resets client changes. A file that is not part of Abaqus-Lite but stands where a new version adds one is moved to `.local\replaced`. An update that was interrupted is taken back, and the next start tries again.
+
+**A PC that keeps finding the new version without installing it** (updaters before 22 December 2026). First let running analyses finish. Then restart the PC and open the icon: that ends a server which an unresolved job had kept running. If the version still does not change, close the window and run this once in the Abaqus-Lite folder:
+
+~~~powershell
+cmd /c "git fetch && git show origin/main:scripts/checkout_update.py > .local\update-once.py && .venv\Scripts\python.exe .local\update-once.py"
+~~~
+
+It installs the newest version with the current updater, keeps changed program files, and prints the reason when it cannot.
+
+The first start after updating an installation from before 15 December 2026 still opens the browser once; the next start uses the window. After a manual `git pull`, run `install-abaqus-lite.cmd` again; it refreshes the packages, the UI and the icon.
 
 The icon can be recreated with `create-abaqus-lite-shortcut.cmd`, or with **Create shortcut** in the welcome guide and in **Settings → Data and about**.
 

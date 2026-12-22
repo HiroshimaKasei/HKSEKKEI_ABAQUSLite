@@ -3,13 +3,14 @@
 import functools
 import os
 import re
+import sqlite3
 import subprocess
 from pathlib import Path
 from threading import Lock
 
 from scripts import checkout_update
 
-from . import settings
+from . import activity, settings, store
 
 ROOT = Path(__file__).resolve().parents[1]
 _checking = Lock()
@@ -46,10 +47,22 @@ def _facts(commit):
         return {}
 
 
+def unfinished():
+    """Jobs that keep this server, and so the installed version, in place at a restart."""
+    try:
+        worker = (store.read_instance() or {}).get("worker_pid")
+        jobs = activity.blocking(store.jobs(store.ALL_MODES), worker if worker and store.pid_alive(worker) else None)
+        return [{"name": job["name"], "status": job["status"]} for job in jobs]
+    except (OSError, sqlite3.Error):
+        return []
+
+
 def current(commit):
     """The running version and the outcome of the last update check."""
     facts = {"commit": commit, "number": None, "date": None, "title": "", "branch": "", "repository": "", **_facts(commit)}
-    outcome = {"state": "unknown", "detail": "", "checked": None, "files": [], "latest": None, **checkout_update.read(ROOT)}
+    outcome = {"state": "unknown", "detail": "", "checked": None, "files": [], "latest": None, "jobs": [],
+               **checkout_update.read(ROOT)}
+    install = outcome.pop("install", None) or {}
     now = head()
     if commit and now and now != commit:
         outcome["state"] = "restart"  # Updated on disk; this server still runs the earlier version.
@@ -57,6 +70,12 @@ def current(commit):
         outcome["state"] = "off"
     elif outcome["state"] == "available" and (outcome["latest"] or {}).get("commit") == commit:
         outcome["state"] = "current"
+    elif outcome["state"] == "available":
+        jobs = unfinished()
+        if jobs:  # Says so before the restart that would not update.
+            outcome.update(state="busy", jobs=jobs)
+        elif install:
+            outcome.update({key: install.get(key, outcome[key]) for key in ("state", "detail", "files")})
     return {**facts, "update": outcome}
 
 

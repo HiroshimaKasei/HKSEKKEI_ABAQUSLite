@@ -65,3 +65,43 @@ def summary(jobs, now=None):
     for job in jobs:
         counts[classify(job, now)] += 1
     return counts
+
+
+def process_alive(job):
+    """True while the recorded solver process exists, or when that cannot be ruled out."""
+    pid = job.get("pid")
+    if not pid:
+        return False
+    try:
+        import psutil
+
+        created = psutil.Process(int(pid)).create_time()
+    except ImportError:
+        return True
+    except Exception as error:  # noqa: BLE001 - only a missing process proves anything.
+        return type(error).__name__ not in ("NoSuchProcess", "ZombieProcess")
+    recorded = job.get("process_started")
+    return not recorded or abs(created - float(recorded)) <= 5
+
+
+def unattended(job, worker_pid):
+    """True when this worker does not work on an unfinished job and its solver is gone.
+
+    ``worker_pid`` is the running worker, or ``None``. A replacement server finds such a
+    job exactly as it was: a queued one is still queued, an owned one is never claimed
+    again. It must therefore not keep a server, or an update, waiting for ever.
+    """
+    if process_alive(job):
+        return False
+    owner = job.get("owner")
+    if not owner:
+        return worker_pid is None and "Queued" in (job.get("solver"), job.get("extraction"))
+    if job.get("phase") == "Process termination unconfirmed":
+        return bool(job.get("pid"))  # The worker gave up on it, and the process has ended.
+    return worker_pid is None or f":{worker_pid}:" not in str(owner)
+
+
+def blocking(jobs, worker_pid):
+    """Unfinished jobs that a restart of the server would interrupt."""
+    return [job for job in jobs
+            if (job.get("activity") or classify(job)) != TERMINAL and not unattended(job, worker_pid)]

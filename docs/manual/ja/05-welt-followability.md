@@ -9,7 +9,7 @@
 三角形の部分は C3D6H です。幾何学的非線形の静的ステップ 1 つで、円弧と直線の接線からなるガイドに沿ってベースを動かします。
 Y = 0 のベース節点は Y 方向に、始端の面は Z 方向に拘束します。それ以外の断面は自由です。外面は、自分自身と摩擦なしで接触します。
 
-**練習用図面：** [`bulb-seal-section.dxf`](../../../examples/manual/bulb-seal-section.dxf)。ドアのないバルブ断面です。
+**練習用図面：** [`bulb-seal-section.dxf`](../../../examples/practice/bulb-seal-section.dxf)。ドアのないバルブ断面です。
 
 ## 5.1 準備するもの
 

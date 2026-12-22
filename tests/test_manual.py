@@ -75,7 +75,7 @@ def test_pictures_and_links_of_a_chapter_exist(client, language, chapter):
         if target.suffix == ".jpg":
             assert target.parent.name == language, address
             assert client.get(f"/api/manual/images/{language}/{target.name}").headers["content-type"] == "image/jpeg"
-        if target.parent == ROOT / "examples" / "manual":
+        if target.parent == ROOT / "examples" / "practice":
             download = client.get(f"/api/manual/examples/{target.name}")
             assert download.content == target.read_bytes()
             assert target.name in download.headers["content-disposition"]

@@ -41,7 +41,7 @@ for (const [simulation, file] of Object.entries(DRAWINGS)) {
     await page.locator('input[type=file][accept=".dxf,.dwg"]').setInputFiles({
       name: file,
       mimeType: 'application/dxf',
-      buffer: readFileSync(resolve('../../examples/manual', file)),
+      buffer: readFileSync(resolve('../../examples/practice', file)),
     })
     await expect(page.locator('.workspace')).toHaveAttribute('data-save-number', '2', { timeout: 60000 })
     const id = await page.locator('.workspace').getAttribute('data-setup-id')

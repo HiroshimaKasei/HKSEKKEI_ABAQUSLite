@@ -225,7 +225,8 @@ def show_in_app(page: Literal["dashboard", "workspace", "results", "materials", 
 @tool(READ)
 def check_for_updates() -> dict:
     """Ask GitHub whether a newer Abaqus-Lite exists. Updates are applied when the user closes the window and starts it again.
-    `update.state` says why this PC could not update, for example sign_in, offline, no_git or local_changes."""
+    `update.state` says why this PC could not update, for example busy (`update.jobs` are not finished),
+    sign_in, offline, no_git or local_changes. `update.detail` and `update.files` give the reason of a failed install."""
     return api("POST", "version/check", json={})
 
 

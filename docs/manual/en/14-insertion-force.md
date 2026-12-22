@@ -13,7 +13,7 @@ one button in **Motion** changes one into the other.
 with nonlinear geometry and **one step, Insertion**. The nodes you select hold the seal for the whole run.
 The panel is a rigid profile that moves in a straight line. Metal inserts stay bonded inside the rubber.
 
-**Practice drawing:** [`clip-channel-holding.dxf`](../../../examples/manual/clip-channel-holding.dxf), a
+**Practice drawing:** [`clip-channel-holding.dxf`](../../../examples/practice/clip-channel-holding.dxf), a
 channel with two lips and a 1 mm flange above the opening.
 
 | | Insertion force | Holding force |

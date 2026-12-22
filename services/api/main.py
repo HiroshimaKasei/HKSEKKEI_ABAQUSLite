@@ -1369,7 +1369,7 @@ def manual_file(path: str):
     if page:
         file = ROOT / "docs" / "manual" / page[1]
     elif drawing:
-        file = ROOT / "examples" / "manual" / drawing[1]
+        file = ROOT / "examples" / "practice" / drawing[1]
     else:
         raise KeyError("Manual page not found")
     if not file.is_file():

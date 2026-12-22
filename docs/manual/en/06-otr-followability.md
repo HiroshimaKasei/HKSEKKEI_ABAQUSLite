@@ -17,7 +17,7 @@ stands for the tape: its nodes are moved. Two geometrically nonlinear static ste
 
 The starting face stays at Z = 0 in both steps; its free nodes can move in X and Y.
 
-**Practice drawing:** [`bulb-seal-section.dxf`](../../../examples/manual/bulb-seal-section.dxf). Its flat
+**Practice drawing:** [`bulb-seal-section.dxf`](../../../examples/practice/bulb-seal-section.dxf). Its flat
 base crosses X = 0 at Y = 0, so it is chosen as the bonded edge without a click.
 
 > The OTR.dwg example in the illustrated internal manual is a **2D compression** case, not this 3D model.

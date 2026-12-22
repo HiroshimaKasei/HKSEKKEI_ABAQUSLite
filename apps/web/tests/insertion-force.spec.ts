@@ -32,7 +32,7 @@ test('set up the insertion alone, then switch the withdrawal on and off', async 
   await page.locator('input[type=file]').setInputFiles({
     name: 'clip-channel-holding.dxf',
     mimeType: 'application/dxf',
-    buffer: readFileSync(resolve(root, 'examples/manual/clip-channel-holding.dxf')),
+    buffer: readFileSync(resolve(root, 'examples/practice/clip-channel-holding.dxf')),
   })
   await expect(page.locator('.workspace')).toHaveAttribute('data-save-number', '2', { timeout: 60000 })
   let rev: Revision = await (await request.get('/api/revisions/' + (await currentSetupId(page)))).json()

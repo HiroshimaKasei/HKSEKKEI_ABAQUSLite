@@ -348,11 +348,14 @@ function scaledValue(value: number | null | undefined, factor: number) {
  *
  * Row 1 of the export is the step-relative displacement magnitude,
  * ``hypot(U1-U1_ref, U2-U2_ref)``, from a valid common reference sample — never
- * the projected travel field. Row 2 is the step-direction projection already
+ * the projected travel field. Insertion and withdrawal are the exception
+ * (``along``): the panel may move sideways freely, and that is not stroke, so
+ * they use the travel along the step direction, as the chart does.
+ * Row 2 is the step-direction projection already
  * normalized by ``align_histories``. Missing components stay null; the display
  * sign is applied exactly once to the force.
  */
-function loadExportSamples(rows: HistoryRow[], reverseY: boolean, factor = 1): Sample[] {
+function loadExportSamples(rows: HistoryRow[], reverseY: boolean, factor = 1, along = false): Sample[] {
   const ordered = [...rows].sort((a, b) => a.time - b.time)
   const finite = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value)
@@ -360,7 +363,7 @@ function loadExportSamples(rows: HistoryRow[], reverseY: boolean, factor = 1): S
   const referenceU1 = reference && finite(reference.u1) ? reference.u1 : undefined
   const referenceU2 = reference && finite(reference.u2) ? reference.u2 : undefined
   return ordered.map((row) => {
-    const x =
+    const x = along ? (finite(row.displacement) ? row.displacement : null) :
       referenceU1 !== undefined &&
       referenceU2 !== undefined &&
       finite(row.u1) &&
@@ -401,7 +404,7 @@ function csvCell(value: unknown) {
   return /[",\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text
 }
 
-/** Display-only range endpoint, never a rewrite of a solver value. */
+/** Four significant digits for reading, never a rewrite of a solver value. */
 function formatRange(value: number) {
   return Number.isFinite(value) ? String(Number(value.toPrecision(4))) : '—'
 }
@@ -1013,8 +1016,8 @@ export function RunView({
   // stroke grid or the original acquisition-ordered samples. Reverse X is a
   // display choice for the chart only; the exported stroke stays positive.
   const loadSamples = useMemo(
-    () => loadExportSamples(historyRows, reverseY, multiplier),
-    [historyRows, reverseY, multiplier],
+    () => loadExportSamples(historyRows, reverseY, multiplier, holding),
+    [historyRows, reverseY, multiplier, holding],
   )
   const loadSpacing = parseSpacing(strokeInterval)
   const loadSpacingValue = loadSpacing.ok ? loadSpacing.value : 0
@@ -2481,10 +2484,10 @@ export function RunView({
               </div>
               <h2>{t('run.forceDisplacement')}</h2>
               {holding && <div data-testid="insertion-peak"><strong>{insertionPeak ? t('insertion.peak', {
-                force: formatNumber(insertionPeak.force! * multiplier), unit: forceUnit, travel: formatNumber(insertionPeak.displacement),
+                force: formatRange(insertionPeak.force! * multiplier), unit: forceUnit, travel: formatRange(insertionPeak.displacement),
               }) : t('insertion.noPeak')}</strong>{!withdraws && <p>{t('insertion.peakHelp')}</p>}</div>}
               {withdraws && <div data-testid="holding-peak"><strong>{holdingPeak ? t('holding.peak', {
-                force: formatNumber(holdingPeak.force! * multiplier), unit: forceUnit, travel: formatNumber(holdingPeak.displacement),
+                force: formatRange(holdingPeak.force! * multiplier), unit: forceUnit, travel: formatRange(holdingPeak.displacement),
               }) : t('holding.noPeak')}</strong><p>{t('holding.peakHelp')}</p></div>}
               <p>{holding ? t(withdraws ? 'holding.sequence' : 'insertion.sequence') : index.closing ? t('run.plotHelp') : t('run.plotHelpLegacy')}</p>
               {stepOptions.length > 1 && (

@@ -194,6 +194,8 @@ multiplier** and **Reverse Y** only change the display.
 ## 4.6 Limits of this model
 
 - The holding force is the largest recorded sample, not an interpolated maximum. The time increment is
-  limited to 1/1000 of the step, which helps convergence but does not prove accuracy.
+  limited to 1/1000 of the step, which helps convergence but does not prove accuracy. The force is stored at the
+  same spacing. Runs prepared before 22 December 2026 stored it only at the frames (every 2% of a 1 s step), so
+  their peaks can be too low.
 - The panel is rigid and does not rotate, and the section does not vary along its length.
 - Compare several mesh sizes and a test before you report a value.

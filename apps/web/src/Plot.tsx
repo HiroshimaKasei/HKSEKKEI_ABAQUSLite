@@ -3,6 +3,9 @@ import Plotly from 'plotly.js-basic-dist-min'
 import { nextAxisRange, type AxisLike } from './plotAxis'
 import { plotColors, useTheme } from './theme/theme'
 
+/** Above this many samples the markers would merge into a thick line. */
+const DENSE_CURVE = 400
+
 /**
  * The curve is drawn once; the frame cursor is updated in place. Rebuilding the
  * plot on every frame used to purge Plotly and reset the reader's axis zoom.
@@ -102,7 +105,7 @@ export function Plot({
         {
           x: seriesX,
           y: seriesY,
-          mode: 'lines+markers',
+          mode: seriesX.length > DENSE_CURVE ? 'lines' : 'lines+markers',
           line: { color: colors.line, width: 2 },
           marker: { size: 4 },
           type: 'scatter',

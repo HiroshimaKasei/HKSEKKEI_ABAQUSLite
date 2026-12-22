@@ -148,7 +148,7 @@ For the practice drawing use a stroke of **6 mm** and a direction of **−90°**
 The progress page shows one step, **Insertion**, and how far the panel has travelled.
 
 > **What to expect with the practice drawing.** Abaqus 2026 completed the 6 mm in two minutes on one CPU
-> (22 December 2026). There is no force up to 1.5 mm. It then rises to about 42 N per 100 mm at 2.04 mm, drops
+> (22 December 2026). There is no force up to 1.5 mm. It then rises to about 49 N per 100 mm at 2.14 mm, drops
 > suddenly when the lips let go of the tip, and stays at about 2.5 N while the panel slides. The rubber is
 > invented, so these numbers only show the form of the curve.
 
@@ -177,13 +177,15 @@ The progress page shows one step, **Insertion**, and how far the panel has trave
 | Level after the peak | The panel slides between the lips. This part is mainly friction |
 | A second rise near the end | The tip touches the base of the channel. Reduce the stroke if that is not intended |
 
-**When the force drops suddenly after the peak**, the true peak can be higher than the shown one. The force is
-stored at every 2% of the stroke when the duration is 1 s, and the drop can start between two points. A longer
-**Insertion duration** stores more points: 5 s gives one every 0.4%.
+**When the force drops suddenly after the peak**, the lips have let go of the tip. The force is stored at every
+0.1% of the stroke, so the peak is not lost. The pictures are stored less often, 51 for a duration of 1 s: the
+nearest frame can lie just before or after the peak. Runs prepared before 22 December 2026 stored the force only
+at the frames. Their peak can be too low; prepare the deck again and run again when it matters.
 
 1. Step through the frames and find the frame of the peak. Check which lip or corner causes it.
 2. Look at the stress at the root of the lips.
-3. Export the curve with **Export load CSV**.
+3. Export the curve with **Export load CSV**. Choose **Original ordered samples** for a sharp peak: an even
+   spacing of 1.0 mm can step over it.
 
 Report for example *peak insertion force 38 N per 100 mm at 4.1 mm, μ = 0.7, free transverse motion*. These
 numbers only show the form; they are not results.
@@ -208,5 +210,5 @@ completed insertion.
   than this model shows.
 - The panel is rigid and does not rotate.
 - The peak is the largest recorded sample, not an interpolated maximum. Compare two mesh sizes.
-- Two Abaqus runs of this simulation type are recorded, and one of them reached the full stroke. No comparison
+- Three Abaqus runs of this simulation type are recorded, and two of them reached the full stroke. No comparison
   of mesh sizes or with a test is recorded. Check your first results against a test.

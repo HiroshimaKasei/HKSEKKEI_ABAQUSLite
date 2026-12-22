@@ -236,7 +236,10 @@ def preview_running(run_job: UUID) -> dict:
     """Read the force so far of a simulation that is still running. Needs an output file from the solver."""
     data = api("POST", f"jobs/{run_job}/preview")
     history = data.get("history") or []
-    history = [*history[:: max(1, len(history) // 30)], *history[-1:]]
+    top = max(history, key=lambda r: abs(r.get("force") or 0), default=None)
+    every = max(1, len(history) // 30)
+    # A thinned curve still shows its largest force and its last point.
+    history = [r for i, r in enumerate(history) if i % every == 0 or r is top or i == len(history) - 1]
     return {**{k: v for k, v in data.items() if not isinstance(v, (list, dict))},
             "frames": len(data.get("frames") or []),
             "history": [{k: r.get(k) for k in ("time", "step", "displacement", "force")} for r in history]}

@@ -67,6 +67,19 @@ def test_walls_are_not_needed(tmp_path):
     assert rows[-1]["force"] == pytest.approx(200)
 
 
+def test_the_force_is_stored_at_every_full_increment():
+    """The peak of a sudden release was between two stored points at the field interval."""
+    p = insertion()
+    mesh = generate_mesh(p)
+    for duration, cap, frames in ((0.1, "0.0001", "0.005"), (5.0, "0.005", "0.02"), (40.0, "0.02", "0.02")):
+        p.motion.duration = duration
+        _, _, text = written(p, mesh)
+        assert f"*Output, history, time interval={cap}\n" in text
+        assert f"*Output, field, time interval={frames}\n" in text
+        # Never shorter than the largest increment, which would shorten the increments.
+        assert float(cap) >= min(duration / 1000, 0.02)
+
+
 def test_setup_rules():
     p = insertion(walls=True)
     p.components.append(p.components[-1].model_copy(update={"id": "third"}))

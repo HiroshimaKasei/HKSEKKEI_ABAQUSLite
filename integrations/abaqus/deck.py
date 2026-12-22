@@ -2791,8 +2791,12 @@ def door_profile_labels(panel):
     return sorted({node for element in panel for node in element["nodes"]})
 
 
-def output_cards(project, duration=None, references=("PANEL_RP",), pressure_set="DOOR_PROFILE_NODES"):
+def output_cards(project, duration=None, references=("PANEL_RP",), pressure_set="DOOR_PROFILE_NODES", force_interval=None):
     """Field/history output for one step.
+
+    ``force_interval`` stores the reference-point history more often than the
+    field frames. Abaqus ends an increment at every requested time, so only a
+    step whose increments are already capped at that length may ask for it.
 
     Door-panel contact pressure is requested once per step. When global
     ``CSTRESS`` is selected the door NSET asks only for ``CFORCE`` so the same
@@ -2801,7 +2805,9 @@ def output_cards(project, duration=None, references=("PANEL_RP",), pressure_set=
     single-request behaviour was measured in the licensed pilots.
     """
     duration = project.motion.duration if duration is None else duration
-    interval = scalar(min(0.02, duration / 20))
+    frames = min(0.02, duration / 20)
+    interval = scalar(frames)
+    history = scalar(min(frames, force_interval or frames))
     outputs = set(project.analysis.outputs)
     door = bool(getattr(project.analysis, "door_pressure", False))
     lines = [f"*Output, field, time interval={interval}"] if outputs or door else []
@@ -2822,7 +2828,7 @@ def output_cards(project, duration=None, references=("PANEL_RP",), pressure_set=
             lines += [f"*Contact Output, nset={pressure_set}", "CFORCE, CSTRESS"]
     elif "CSTRESS" in outputs:
         lines += ["*Contact Output", "CSTRESS"]
-    lines.append(f"*Output, history, time interval={interval}")
+    lines.append(f"*Output, history, time interval={history}")
     for reference in references:
         lines += [
             f"*Node Output, nset={reference}",

@@ -6,6 +6,24 @@ Documentation review: 11 December 2026, source baseline 193b653. This refresh ad
 
 The latest multipartition entries establish workflow/mesh/deck preparation, including shared nodes; they do not establish a solved three-material NONAME_3 model. The supplied holding recovery establishes completion and extraction for one unchanged-mesh time-resolution correction. Earlier 2024 and later 2026 cases are separate installed-runtime evidence, not a blanket certification of every solver version or formulation. Consult the [current handoff](../agent.md) for outstanding work and the [documentation index](README.md) for operating guides.
 
+## Peak insertion force with the force stored at every increment · 22 December 2026
+
+The model of the run below without any change to geometry, mesh, fixture, material, friction or motion. Its input file differs in one line: the force history is stored every 0.001 s instead of every 0.02 s, which is the largest increment the step already allowed. Run `ed6232e1-7e21-482c-b1e9-c97ba7d20a88`, mesh `49fe5076-88f6-4951-a764-1eb98e82c2d0`, 1 CPU, isolated data folder. SHA-256 begins `e276ee1675309067` (INP) and `d2be97e74e12bf79` (ODB); the files are in `.local/evidence/insertion-20261222-ed6232e1` on this workstation. The user authorized this one run.
+
+**Solver execution: succeeded** in 148 s with 1,117 increments and 35 cutbacks (1,110 and 34 before; tests ran on the same PC at the time). **Extraction: succeeded,** 51 frames and 1,001 force samples, 0.006 mm apart.
+
+| | Force every 0.12 mm (run below) | Force every 0.006 mm |
+|---|---|---|
+| Largest stored force for 100 mm | 42.08 N at 2.040 mm | **48.93 N at 2.136 mm** |
+| First sample after the release | 1.98 N at 2.160 mm | 0.00 N at 2.142 mm |
+| Sliding force at 6 mm | 2.47 N | 2.50 N |
+
+The coarse samples missed 14% of the peak. The force levels off before the release (48.46, 48.91 and 48.93 N in the last three samples), so the peak lies within the samples and not between them. Before the release both runs give the same force at the common points; the largest difference is 0.52 N at 2.16 mm, while the lips spring back.
+
+**Independent reading.** Read directly from the ODB: −0.48929 N per mm at 2.136 mm, 1,001 history points. At 6 mm the reference point and the fixed nodes carry ∓0.025010 N per mm. Hourglass energy is 0.9% of the internal energy at the peak. After the release the free panel swings up to 0.24 mm sideways and settles by about 2.4 mm.
+
+**Scope.** Force sampling only. Mesh size, friction and time increment were not varied, the rubber is invented, and there is no comparison with a test. Insertion and holding decks prepared before this change stored the force every 2% of a 1 s step; their recorded peaks are lower bounds.
+
 ## Insertion-force run to the full stroke · 22 December 2026
 
 The channel of the run below with two changes: the 1 mm flange has a round end (radius 0.5 mm, drawing `clip-channel-insertion.dxf`), and the three edges of each lip are meshed at 0.1 mm and the round end at 0.05 mm. Everything else is the same: global size 0.3 mm, one Insertion step, 6 mm at −90° in 1 s, free transverse motion, friction 0.7, sample neo-Hookean rubber (C10 0.6 MPa, D1 0.05), no walls. 1,391 nodes, 1,216 CPS4R, 68 R2D2, 55 nodes held at the base. Run `ddb342d9-ba18-430e-bf82-11c91acfc040`, 1 CPU, isolated data folder. SHA-256 begins `2aecc6ceff6a0c79` (INP) and `6ff956edd90bb403` (ODB); the files are in `.local/evidence/insertion-20261222-ddb342d9` on this workstation. The user authorized this one run.
@@ -22,7 +40,7 @@ The channel of the run below with two changes: the 1 mm flange has a round end (
 
 **Independent reading.** Read directly from the ODB, the reference point gives −0.42080 N per mm at 2.04 mm and −0.024716 N per mm at 6 mm, as in the application. The fixed nodes carry the same force with the opposite sign in both frames. In the frame at 2.16 mm the two differ (−0.020 and −0.213 N per mm) because the lips are springing back. The first force is expected at 1.50 mm from the drawing; the line through the first samples reaches zero at 1.50 mm. Hourglass energy is at most 1.2% of the internal energy up to the largest sample and 64% at the end, where little elastic energy is left. The energy total ends at −0.0148 mJ per mm, 6% of the work put in, all of it from the sudden release.
 
-**The peak is not resolved.** The force is stored every 0.02 s, 0.12 mm here. It is still rising by 77 N per mm at the largest sample, and the first cutback is at about 2.13 mm. Extending the line to that depth gives about 49 N; this is an extrapolation, not a result. Up to the release the friction energy is almost zero: at a coefficient of 0.7 the lips stick to the tip and then slip at once.
+**The peak is not resolved.** The force is stored every 0.02 s, 0.12 mm here. It is still rising by 77 N per mm at the largest sample, and the first cutback is at about 2.13 mm. Extending the line to that depth gives about 49 N; this is an extrapolation, not a result. The run above resolves it. Up to the release the friction energy is almost zero: at a coefficient of 0.7 the lips stick to the tip and then slip at once.
 
 **Not shown by this run.** Which of the two changes was decisive was not separated. There is no comparison of mesh sizes, output intervals or friction values, and no comparison with a test. The rubber values are invented.
 

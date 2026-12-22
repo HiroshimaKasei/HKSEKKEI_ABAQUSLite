@@ -70,6 +70,9 @@ def test_step_restraint_release_and_reference_history(tmp_path):
         assert "BODY_1_RP, 1, 2" in phase and "BODY_2_RP, 1, 2" in phase
         assert "global=YES" in phase and "U1, U2, RF1, RF2" in phase
         assert "ALLIE, ALLKE" in phase
+        # The force is stored at every full increment, the field frames are not.
+        assert "*Output, field, time interval=0.02\n" in phase
+        assert "*Output, history, time interval=0.001\n" in phase
     p.analysis.holding.transverse = "guided"
     assert deck.write_inp(p, mesh, fixed).count("PANEL_1_RP, 2, 2") == 2
     results.write_metadata(p, mesh, tmp_path, fixed)

@@ -152,6 +152,18 @@ def test_element_stress_peak_is_the_stored_maximum_and_the_picture_uses_the_mean
     assert insight.field_names(stored) == ["S11", "S22"] and insight.unit("S11") == "MPa"
 
 
+def test_a_shortened_curve_still_shows_the_peak_of_a_sudden_release():
+    from services import insight
+
+    rows = [{"force": float(i)} for i in range(1001)]
+    rows[356]["force"] = 5000.0
+    short = insight.thin(rows, 40, [rows[356]])
+    assert 40 <= len(short) <= 41 and rows[356] in short
+    assert (short[0], short[-1]) == (rows[0], rows[-1])
+    assert [r["force"] for r in short if r is not rows[356]] == sorted(r["force"] for r in short if r is not rows[356])
+    assert insight.thin(rows[:5], 40) == rows[:5]
+
+
 LMSTAT = """\
 Users of abaqus:  (Total of 12 licenses issued;  Total of 8 licenses in use)
     somebody PC-1 PC-1 (v62.2) (server/27000 1234), start Wed 12/16 9:37, 8 licenses

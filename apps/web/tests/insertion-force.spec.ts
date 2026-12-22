@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import type { APIRequestContext, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { pinTestFoam, registerTestMaterials } from './libraryFixture'
 import { meshAndDeck } from './pipeline'
@@ -95,7 +96,8 @@ test('set up the insertion alone, then switch the withdrawal on and off', async 
   await expect(choice).toContainText('挿入 → 引抜き')
 })
 
-test('an insertion result shows its peak, its type and the manual', async ({ page, request }) => {
+/** A manufactured result opened in the browser with its force samples replaced. */
+async function openInsertion(page: Page, request: APIRequestContext, samples: number[][]) {
   const folder = mkdtempSync(join(tmpdir(), 'aqol-insertion-'))
   execFileSync(process.env.SEAL_TEST_PYTHON || join(root, '.venv', 'Scripts', 'python.exe'), [
     join(root, 'scripts', 'manufactured_result_fixtures.py'), '--folder', folder,
@@ -108,9 +110,12 @@ test('an insertion result shows its peak, its type and the manual', async ({ pag
     index.analysis_mode = 'insertion_force'
     index.steps = [{ ...index.steps?.[0], name: 'Insertion', id: 'insertion', role: 'door' }]
     const sample = index.history[index.history.length - 1]
-    index.history = [[0, 0], [2, 3.5], [4, 8.25], [6, 5]].map(([displacement, force], at) => ({
-      ...sample, step: 'Insertion', step_id: 'insertion', frame: at, displacement, force,
+    const end = index.frames[index.frames.length - 1].time
+    index.history = samples.map(([displacement, force, sideways = 0]) => ({
+      ...sample, step: 'Insertion', step_id: 'insertion', time: (end * displacement) / 6, displacement, force,
+      u1: sideways, u2: -displacement,
     }))
+    for (const frame of index.frames) Object.assign(frame, { step: 'Insertion', step_id: 'insertion' })
     await route.fulfill({ json: index })
   })
   await page.route('**/api/jobs/' + job.id, async (route) => {
@@ -118,11 +123,40 @@ test('an insertion result shows its peak, its type and the manual', async ({ pag
     await route.fulfill({ json: { ...run, simulation: 'insertion_force' } })
   })
   await page.goto('/#results/' + job.id)
+}
+
+test('an insertion result shows its peak, its type and the manual', async ({ page, request }) => {
+  await openInsertion(page, request, [[0, 0], [2, 3.5], [4, 8.25], [6, 5]])
   await expect(page.getByTestId('insertion-peak')).toContainText('Peak insertion force: 8.25')
   await expect(page.getByTestId('insertion-peak')).toContainText('at 4 mm insertion')
   await expect(page.getByTestId('holding-peak')).toHaveCount(0)
   await expect(page.locator('.run-kind .simulation-tag')).toContainText('2D insertion force')
+  await expect(page.locator('.plot .scatterlayer .trace').first().locator('.points path')).toHaveCount(4)
   await page.getByTestId('result-manual').click()
   await expect(page.getByTestId('manual-body')).toHaveAttribute('data-chapter', '14-insertion-force')
   await expect(page.getByTestId('manual').getByRole('heading', { name: '14.4 Read the results' })).toBeInViewport()
+})
+
+test('a sudden release keeps its peak in the text, the curve and the CSV', async ({ page, request }) => {
+  // One sample per solver increment: 1001 points, the force lost after 2.136 mm.
+  // The free panel then swings sideways, as in the licensed run; that is not stroke.
+  const samples = Array.from({ length: 1001 }, (_, i) => [
+    i * 0.006, i <= 250 ? 0 : i <= 356 ? (i - 250) * 0.5 + 0.00012 : 2.5, i === 357 ? 0.24267 : i === 359 ? -0.10497 : 0,
+  ])
+  await openInsertion(page, request, samples)
+  await expect(page.getByTestId('insertion-peak')).toContainText('Peak insertion force: 53 N')
+  await expect(page.getByTestId('insertion-peak')).toContainText('at 2.136 mm insertion')
+  // A dense curve is a line without markers, and the frame cursor stays on it.
+  const plot = page.locator('.plot').first()
+  await expect(plot.locator('.scatterlayer .trace').first().locator('.js-line')).toHaveCount(1)
+  await expect(plot.locator('.scatterlayer .trace').first().locator('.points path')).toHaveCount(0)
+  for (const [mode, count] of [['uniform', 7], ['original', 1001]] as const) {
+    await page.getByTestId('load-sampling').selectOption(mode)
+    await page.getByTestId('stroke-interval').fill('1')
+    const [file] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-curve').click()])
+    const [stroke, force] = readFileSync((await file.path())!, 'utf8').trim().split('\r\n').map((row) => row.split(',').slice(1).map(Number))
+    expect(stroke).toHaveLength(count)
+    if (mode === 'uniform') expect(stroke).toEqual([0, 1, 2, 3, 4, 5, 6])
+    else expect(Math.max(...force)).toBeCloseTo(53, 3)
+  }
 })

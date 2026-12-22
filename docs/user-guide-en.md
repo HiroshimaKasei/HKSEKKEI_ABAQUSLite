@@ -798,7 +798,8 @@ Select a measured frame, enable **Deformed geometry**, set the deformation scale
   that the Y axis is inverted for display and that the raw solver force is unchanged.
 - **Export load CSV (2 rows)** downloads a spreadsheet-ready CSV with the engineering label in
   column A and numeric samples from column B. Row 1 is `stroke(mm)`, the step-relative measured
-  displacement magnitude √((U1−U1₀)²+(U2−U2₀)²) from a valid common reference sample. Row 2 is
+  displacement magnitude √((U1−U1₀)²+(U2−U2₀)²) from a valid common reference sample. For insertion and
+  holding force it is the travel along the step direction, because the panel may move sideways. Row 2 is
   `F (…)`, the signed projection already normalized by the recorded basis — `F (N/100mm)` for the
   default 100 mm represented width, `F (N/80mm)` for 80 mm, `F (N/mm)` for a per-length result and
   `F (N)` for a legacy result whose represented width is unknown. The values are never rescaled a
@@ -901,7 +902,7 @@ Choose **2D insertion force** to measure only the force that pushes the panel in
 - The nodes selected in **Mounting** hold the seal for the whole run.
 - Retaining walls are optional. Draw one or two only when the real part has faces that support the seal.
 - **Motion** has the insertion stroke, direction, duration and the transverse motion. New models start with 12 mm in 1 s; review them for the actual drawing.
-- The result reports the **Peak insertion force** with the insertion travel where it occurred. Resistance to the push is positive.
+- The result reports the **Peak insertion force** with the insertion travel where it occurred. Resistance to the push is positive. The force is stored at every 0.1% of the stroke, more often than the frames, so that a sudden release does not hide the peak.
 
 **Motion → Motion to simulate** changes the model between **Insertion only** and **Insertion → withdrawal**. The mesh, fixed nodes and materials are kept. The deck must be prepared again. See [manual chapter 14](manual/en/14-insertion-force.md).
 
@@ -938,4 +939,4 @@ Generate the mesh, then select the **Insertion-only restraint** nodes in Mountin
 
 Motion sets the insertion direction, insertion stroke/time, withdrawal stroke/time and transverse motion. **Free** matches the supplied reference: panel rotation is held, but movement perpendicular to the insertion axis is free. **Guided** constrains that perpendicular motion. Withdrawal runs in the opposite direction from the inserted state; its target is insertion stroke minus withdrawal stroke. New models start with 12 mm in each direction and 1 s per step; review these for the actual drawing.
 
-Save the model and submit through Results. The result opens on Withdrawal; select either step to inspect its force–displacement curve. **Peak measured holding force** is the maximum signed withdrawal reaction among recorded samples, with its withdrawal displacement. The fully withdrawn endpoint is not the holding force. The force basis is explicit: N–mm–s–tonne, 1 mm solver thickness by default, and either the selected reporting width (initially 100 mm) or N/mm. The display multiplier scales the readout; axis inversion does not change the peak. Partial and missing evidence remain identified.
+Save the model and submit through Results. The result opens on Withdrawal; select either step to inspect its force–displacement curve. **Peak measured holding force** is the maximum signed withdrawal reaction among recorded samples, with its withdrawal displacement. The fully withdrawn endpoint is not the holding force. The force is stored at every 0.1% of each stroke. The force basis is explicit: N–mm–s–tonne, 1 mm solver thickness by default, and either the selected reporting width (initially 100 mm) or N/mm. The display multiplier scales the readout; axis inversion does not change the peak. Partial and missing evidence remain identified.

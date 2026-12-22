@@ -1,5 +1,13 @@
 # Implementation report
 
+## Force stored at every increment for insertion and holding · 22 December 2026
+
+The peak force of an insertion fell between two stored samples: the lips let go of the panel tip within 0.006 mm, and the force was stored only with the frames, every 2% of a 1 s step. [output_cards](../integrations/abaqus/deck.py) now takes a separate `force_interval`, and the [holding deck](../integrations/abaqus/holding.py) passes 1/1000 of the step. That is the increment limit these steps already had, so the solver does no extra work. The frames keep their interval. Compression is unchanged: its increments have no such limit, and exact output times every 1/1000 would make it many times slower.
+
+Consequences handled: a curve of more than 400 samples is drawn as a line without markers ([Plot.tsx](../apps/web/src/Plot.tsx)); the shortened curves for the AI assistant always keep the peak ([insight.py](../services/insight.py), [run_tools.py](../integrations/mcp/run_tools.py)); the peak is shown with four significant digits. The evenly spaced load CSV refused the first real result, because the free panel swings sideways at the release and the stroke was measured as √(U1² + U2²). For insertion and holding it is now the travel along the step direction, as in the chart ([RunView.tsx](../apps/web/src/RunView.tsx)).
+
+A licensed run of the same model confirms it: 48.9 N instead of 42.1 N per 100 mm ([validation record](engineering-validation.md)). Decks prepared earlier keep their old interval. Tests: [test_insertion.py](../tests/test_insertion.py), [test_holding.py](../tests/test_holding.py), [test_assistant_tools.py](../tests/test_assistant_tools.py), [insertion-force.spec.ts](../apps/web/tests/insertion-force.spec.ts).
+
 ## Updates that were found but not installed · 22 December 2026
 
 A client PC reported that it finds the new version, but a restart does not install it. Client copies of `a1cf7c0` with their own Python, data folder and upstream were updated the way the desktop icon does it. Without obstacles both a cold start and a quick restart installed `f1ab770`. Three obstacles gave exactly the reported picture, because every later look at GitHub reported *available* again:
@@ -38,7 +46,7 @@ The practice drawings, then in `examples/manual`, were excluded by `.gitignore` 
 
 Three faults found on the way were fixed: the red **Failed** label had a grey background and was hard to read, the clip setup reported a missing clip face whenever the flat 2D view was shown, and leaving the results page while a chart was still drawing raised an error in the browser log.
 
-Tests: [test_insertion.py](../tests/test_insertion.py), [test_manual.py](../tests/test_manual.py), [insertion-force.spec.ts](../apps/web/tests/insertion-force.spec.ts), [setup-fits.spec.ts](../apps/web/tests/setup-fits.spec.ts), [manual.spec.ts](../apps/web/tests/manual.spec.ts). Two licensed runs were made afterwards. The first stopped at 2.15 of 6 mm. The second, with a round panel tip ([clip-channel-insertion.dxf](../examples/practice/clip-channel-insertion.dxf), now the practice drawing of chapter 14) and finer lips, completed the stroke; see the [validation record](engineering-validation.md).
+Tests: [test_insertion.py](../tests/test_insertion.py), [test_manual.py](../tests/test_manual.py), [insertion-force.spec.ts](../apps/web/tests/insertion-force.spec.ts), [setup-fits.spec.ts](../apps/web/tests/setup-fits.spec.ts), [manual.spec.ts](../apps/web/tests/manual.spec.ts). Three licensed runs were made afterwards. The first stopped at 2.15 of 6 mm. The others, with a round panel tip ([clip-channel-insertion.dxf](../examples/practice/clip-channel-insertion.dxf), now the practice drawing of chapter 14) and finer lips, completed the stroke; the third stored the force at every increment. See the [validation record](engineering-validation.md).
 
 ## Simulation type on the run page · 21 December 2026
 

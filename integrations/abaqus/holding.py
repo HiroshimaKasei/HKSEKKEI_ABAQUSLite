@@ -115,8 +115,9 @@ def write_inp(project, mesh, fixture=None):
     # The former unbounded growth failed the measured holding case; keep
     # automatic cutbacks and the submitted physical durations unchanged.
     for name, _, _, duration, target in step_rows(project):
+        largest = duration / 1000
         lines += [f"*Step, name={name}, nlgeom=YES, amplitude=RAMP, inc=100000, unsymm=YES",
-                  "*Dynamic", f"{deck.scalar(min(0.0001, duration / 1000))}, {deck.scalar(duration)}, 1e-13, {deck.scalar(duration / 1000)}",
+                  "*Dynamic", f"{deck.scalar(min(0.0001, largest))}, {deck.scalar(duration)}, 1e-13, {deck.scalar(largest)}",
                   "*Boundary, op=NEW"]
         if name == "Insertion":
             lines += ["WSFIX, 1, 2"]
@@ -126,7 +127,10 @@ def write_inp(project, mesh, fixture=None):
         lines += [f"{panel.rp_set}, 1, 1, {deck.scalar(target)}", f"{panel.rp_set}, 6, 6"]
         if project.analysis.holding.transverse == "guided":
             lines += [f"{panel.rp_set}, 2, 2"]
-        lines += deck.output_cards(project, duration, [panel.rp_set])
+        # The lips can let go of the tip within a fraction of a field interval:
+        # keep the force of every full increment, or the peak falls between two
+        # stored points.
+        lines += deck.output_cards(project, duration, [panel.rp_set], force_interval=largest)
         # Request global history components explicitly for transformed reference nodes.
         lines = [line + ", global=YES" if line == f"*Node Output, nset={panel.rp_set}" else line for line in lines]
         lines += ["*Energy Output", "ALLIE, ALLKE, ALLAE, ALLVD, ALLFD, ETOTAL", "*End Step"]

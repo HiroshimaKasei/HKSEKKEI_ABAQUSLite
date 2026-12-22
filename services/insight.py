@@ -158,11 +158,13 @@ def peaks(jid, name, number=-1, count=5, part=""):
     }
 
 
-def thin(rows, limit):
-    """At most ``limit`` rows, always with the first and the last."""
+def thin(rows, limit, keep=()):
+    """At most ``limit`` rows, always with the first and the last, plus the rows in ``keep``."""
     if len(rows) <= limit:
         return rows
-    return [rows[round(i * (len(rows) - 1) / (limit - 1))] for i in range(limit)]
+    chosen = {round(i * (len(rows) - 1) / (limit - 1)) for i in range(limit)}
+    chosen.update(i for i, row in enumerate(rows) if any(row is other for other in keep))
+    return [rows[i] for i in sorted(chosen)]
 
 
 def figures(jid, points=40):
@@ -175,9 +177,10 @@ def figures(jid, points=40):
         if force is None or not math.isfinite(force):
             continue
         steps.setdefault(row.get("step") or "", []).append(row)
-    table = []
+    table, peaks = [], []
     for name, rows in steps.items():
         peak = max(rows, key=lambda r: abs(r["force"]))
+        peaks.append(peak)
         table.append({
             "step": name, "role": rows[0].get("role"),
             "peak_force": peak["force"], "at_displacement_mm": peak.get("displacement"), "at_time_s": peak.get("time"),
@@ -207,7 +210,7 @@ def figures(jid, points=40):
         "force_curve": {
             "columns": ["time_s", "step", "displacement_mm", "force"],
             "rows": [[r.get("time"), r.get("step"), r.get("displacement"), r["force"]]
-                     for r in thin([r for rows in steps.values() for r in rows], points)],
+                     for r in thin([r for rows in steps.values() for r in rows], points, peaks)],
         },
         "note": "A completed run shows that Abaqus solved the model. It does not show mesh convergence or agreement with a test.",
     }

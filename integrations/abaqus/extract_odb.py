@@ -599,7 +599,7 @@ def instance_topology(odb, metadata):
 
 PARTS = "parts"
 # Below this many bytes per process, starting another one costs more than it saves.
-BYTES_PER_READER = 4e6
+BYTES_PER_READER = 2e6
 
 
 def free_memory():
@@ -620,17 +620,22 @@ def free_memory():
 
 
 def readers_for(size, frames):
-    """How many processes read the frames: half of the logical processors, eight at most.
+    """How many processes read the frames: every logical processor this PC has.
 
-    The other half stays free for the next solve and for the person at the PC. A
-    process holds one frame at a time and needs up to some 80 times its size in the
-    ODB; together they may take half of the free memory.
+    Fewer are used where more would not help or not fit: small files, and memory. A
+    process was measured to need 0.1 GB and 25 times the size of a frame in the ODB;
+    with a margin on that, all of them together may take half of the free memory.
     """
-    count = min((os.cpu_count() or 2) // 2, 8, frames, int(size // BYTES_PER_READER))
+    count = min(os.cpu_count() or 1, frames, int(size // BYTES_PER_READER))
     free = free_memory()
     if free is not None and frames:
-        count = min(count, int(free / 2 // (2e8 + 80 * size / frames)))
-    return max(1, count)
+        count = min(count, int(free / 2 // (1.5e8 + 40 * size / frames)))
+    if count < 2:
+        return 1
+    # The busiest process decides when all are done. 22 frames on 16 processors leave
+    # somebody two frames, and 11 processes manage that too, with fewer starts.
+    most = -(-frames // count)
+    return -(-frames // most)
 
 
 def _step_entry(metadata, name):

@@ -6,6 +6,20 @@ Documentation review: 11 December 2026, source baseline 193b653. This refresh ad
 
 The latest multipartition entries establish workflow/mesh/deck preparation, including shared nodes; they do not establish a solved three-material NONAME_3 model. The supplied holding recovery establishes completion and extraction for one unchanged-mesh time-resolution correction. Earlier 2024 and later 2026 cases are separate installed-runtime evidence, not a blanket certification of every solver version or formulation. Consult the [current handoff](../agent.md) for outstanding work and the [documentation index](README.md) for operating guides.
 
+## Bulb top buckles in a Welt bend up · 23 December 2026
+
+A Welt section supplied by the user, with its own mesh and fixture, run once as saved: bend up, radius 100 mm, 45°, length 100 mm, 14,350 C3D6H, two hyperfoam materials from tension data, Abaqus 2026, 3 CPUs, isolated data folder.
+
+| Run | Solver | Extraction |
+|---|---|---|
+| `4f2ff278-8bd3-410e-b3ef-2e1cde02c24a` | Failed at 0.98896 of 1 s after 40 increments, smallest increment reached | Succeeded, partial result with 11 frames |
+
+One or two iterations per increment up to 0.95 s. Then negative eigenvalues (1 or 2) and cutbacks, with the largest corrections at the top of the bulb, 32 mm from the middle section. In an upward bend the top lies on the inside of the curve. Its strain along the length was even (−8.1 to −8.2 % over the first 32 mm) at 0.6 s, reached −12.2 % at 0.9 s and collected near 32 mm at the end (−14.7 %, against −11.3 % in the middle). The section there was 11.5 mm high instead of 14.0 mm: the 1.2 mm wall dents.
+
+**Lengthwise mesh.** 2.9 mm elements. The dent is smooth and spans about 30 mm, some ten elements, with no zigzag between neighbours. Before it the section flattens evenly: 13.2 mm high and 11.7 mm wide at 0.7 s, 12.7 and 12.1 mm at 0.9 s, in the middle. The element length may move the moment of the dent, but the stored frames do not point to it as the cause.
+
+**Scope.** Execution and extraction of one run. The buckling is read from the stored frames and solver messages; no second run with stabilisation, another mesh or another increment confirmed it. Both materials are fitted to tension data only (10 % error), so their stiffness in compression, which governs this dent, is extrapolated. No comparison with a test. Files are in `.local/evidence`.
+
 ## Two runs in a row and quicker result reading · 23 December 2026
 
 **Two licensed runs in a row.** The synthetic 2D example, compression, 1 CPU, Abaqus 2026, in an isolated data folder. The second model was meshed, prepared and submitted about 2 s after the first solve began, waited, and started by itself. Both solved and were extracted completely.

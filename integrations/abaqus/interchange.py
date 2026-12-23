@@ -89,7 +89,7 @@ def frame_text(frame):
 def in_threads(work, items):
     """Results of ``work`` in order. Hashing, reading and compressing leave Python's lock."""
     items = list(items)
-    count = min(len(items), 8, os.cpu_count() or 1)
+    count = min(len(items), os.cpu_count() or 1)
     if count < 2:
         return [work(item) for item in items]
     with ThreadPoolExecutor(count) as pool:

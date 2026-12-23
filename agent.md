@@ -47,7 +47,7 @@ If the task is meshing development, start with the outstanding candidate control
 ## Quicker processing after the solve (23 December 2026)
 
 - **Request.** Shorten the time from the end of the solve to the finished result; it used one core.
-- **Behaviour.** Block reading, up to eight reader processes, one hash check instead of repeated parsing, packing on several threads. Stored bytes are unchanged; keep it that way and compare with an old reading when touching [extract_odb.py](integrations/abaqus/extract_odb.py).
+- **Behaviour.** Block reading, one reader process per logical processor of the PC (`readers_for`, fewer when more would not help), one hash check instead of repeated parsing, packing on several threads. Stored bytes are unchanged; keep it that way and compare with an old reading when touching [extract_odb.py](integrations/abaqus/extract_odb.py).
 - **Trap.** Keep the object returned by `getScalarField` alive while its `bulkDataBlocks` are read; Abaqus reuses the memory otherwise. `_mises_agrees` guards it.
 - **Next slice, if more speed is wanted.** The frames are still JSON text (1.3 GB for a 195 MB ODB). A binary format would shrink them and speed up opening, but needs a new format version in the viewer, exports and `.aqresult`.
 

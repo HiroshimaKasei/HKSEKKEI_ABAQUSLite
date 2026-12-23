@@ -1,5 +1,13 @@
 # Implementation report
 
+## All processors of the PC for the results · 23 December 2026
+
+The user asked that the application detects the cores of the PC and uses all of them. Reading, packing and checking results now use every logical processor instead of eight at most. `readers_for` in [extract_odb.py](../integrations/abaqus/extract_odb.py) starts fewer processes where more cannot help: 22 frames on 16 processors leave somebody two frames, which 11 processes manage too, and a 4 MB file is read in under 3 s by one or two. The memory estimate was measured again (0.1 GB plus 25 times the size of a frame in the ODB) and now carries a margin of about 1.5 instead of 3.
+
+**Gain on this workstation** (8 cores, 16 threads, busy with other programs): 195 MB ODB 29 to 31 s with 8 processes, 24 to 29 s with 12 or 16; packing 525 MB 3.7 to 3.8 s with 8 threads, 2.7 to 3.1 s with 16. The second thread of a core adds little.
+
+**Checks.** Five stored ODBs read again without a different byte. Python: 869 passed, 33 skipped. Browser: 279 passed, 34 skipped, 6 failed while a licensed solve and other programs ran beside it; none of the six had failed in the run before, and each passed twice when repeated. Translation, encoding and type check passed; no browser source changed.
+
 ## Quicker processing after the solve · 23 December 2026
 
 The user asked to shorten the time from the end of the simulation to the finished result, and whether it used one core or several.

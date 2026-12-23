@@ -158,14 +158,22 @@ def test_mises_blocks_that_do_not_belong_to_the_stress_are_refused():
 def test_the_number_of_processes_follows_the_pc(monkeypatch):
     monkeypatch.setattr(extract_odb.os, "cpu_count", lambda: 16)
     monkeypatch.setattr(extract_odb, "free_memory", lambda: 20e9)
-    assert extract_odb.readers_for(64e6, 22) == 8
+    assert extract_odb.readers_for(64e6, 160) == 16  # Every processor.
+    assert extract_odb.readers_for(64e6, 22) == 11  # Two frames each; 16 would not be sooner.
     assert extract_odb.readers_for(1e6, 22) == 1  # Not worth a second process.
     assert extract_odb.readers_for(64e6, 3) == 3
+    assert extract_odb.readers_for(64e6, 0) == 1
     monkeypatch.setattr(extract_odb, "free_memory", lambda: 3e9)
+    assert extract_odb.readers_for(195e6, 25) == 3
+    monkeypatch.setattr(extract_odb, "free_memory", lambda: 0.2e9)
     assert extract_odb.readers_for(195e6, 25) == 1
     monkeypatch.setattr(extract_odb.os, "cpu_count", lambda: 4)
     monkeypatch.setattr(extract_odb, "free_memory", lambda: None)
-    assert extract_odb.readers_for(64e6, 22) == 2
+    assert extract_odb.readers_for(64e6, 22) == 4
+    monkeypatch.setattr(extract_odb.os, "cpu_count", lambda: 32)
+    assert extract_odb.readers_for(195e6, 320) == 32
+    monkeypatch.setattr(extract_odb.os, "cpu_count", lambda: None)
+    assert extract_odb.readers_for(195e6, 320) == 1
 
 
 def test_the_packed_file_is_an_ordinary_zip(tmp_path):

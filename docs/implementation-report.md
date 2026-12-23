@@ -1,5 +1,19 @@
 # Implementation report
 
+## Quicker processing after the solve · 23 December 2026
+
+The user asked to shorten the time from the end of the simulation to the finished result, and whether it used one core or several.
+
+**Before.** One core. The extractor fetched every value from the ODB on its own, wrote the frames one after another, and each frame file was parsed four times and hashed four times before the result was published. Packing the `.aqresult` also used one core. This took 0.5 to 9.4 minutes per run, often longer than the solve.
+
+**Now.** [extract_odb.py](../integrations/abaqus/extract_odb.py) reads whole blocks, keeps field values as text (`Rows` in [interchange.py](../integrations/abaqus/interchange.py)) and shares the frames between up to eight processes. Bounds, colour ranges and hash of a frame come from memory while it is written; the files are then checked by hash. [portable.py](../packages/engineering/portable.py) compresses and checks on several threads. The compatibility copy of the frames is made after the result file, so nobody waits for it.
+
+**Unchanged.** The stored files have the same bytes as before, so older results, exports and the viewer are not affected.
+
+**Evidence.** Five stored ODBs read again without a different byte, 18 to 41 times faster than in the four original runs with a recorded time ([validation record](engineering-validation.md)). Whole step in the application, from the end of the solve to the saved result file: 2D example 20 s to 4.6 s, OTR with a 64 MB ODB about 228 s to 15 s. On a PC kept 98 % busy by other programs the readings took 2 to 3 times longer, with the same bytes.
+
+**Checks.** Python: 869 passed, 33 skipped (new: `tests/test_fast_extraction.py`). Browser: 281 passed, 34 skipped, 4 failed with five groups side by side. The three selection and picking tests pass alone. The queue test then failed once in 2 with a dropped connection (`socket hang up`) and passed 5 of 5 after that; the version before this change drops the connection too, 1 of 5. In the first failure the dashboard showed no runs within 5 s; this was seen once and its cause was not found. Translation, encoding, type check and build passed.
+
 ## Next simulation without waiting · 23 December 2026
 
 The user wants to set up a simulation, start it, and go straight on to the next one.
@@ -10,7 +24,7 @@ The user wants to set up a simulation, start it, and go straight on to the next 
 
 **Screens.** The run page says how many runs come first and offers **Change this model** and **Choose another model**. The Dashboard shows the place in line, and the submit note says it before the start. The last button of the top bar opens the running analysis only while the model is unchanged; after a change it submits the next run.
 
-**Evidence.** Python: 860 passed, 35 skipped, 1 failed under load (STEP meshing: Windows refused to replace a status file that was being read); it passes alone, 3 of 3. Browser: 281 passed, 31 skipped, 3 failed under load, all three pass alone. After the last change to the top bar its tests were run again. 1,945 texts in both languages; type check, encoding check and build passed (release `4aa44a31615e`). No licensed run was made.
+**Evidence.** Python: 860 passed, 35 skipped, 1 failed under load (STEP meshing: Windows refused to replace a status file that was being read); it passes alone, 3 of 3. Browser: 281 passed, 31 skipped, 3 failed under load, all three pass alone. After the last change to the top bar its tests were run again. 1,945 texts in both languages; type check, encoding check and build passed (release `4aa44a31615e`). Two licensed runs in a row followed on 23 December ([validation record](engineering-validation.md)): the second started by itself.
 
 ## Hide the lines, angles and labels of a picture · 22 December 2026
 

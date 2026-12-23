@@ -202,7 +202,11 @@ runs that still need the solver; a run whose worker stopped does not count.
    differs.
 7. On solve completion the worker verifies completion evidence (exit code, `THE ANALYSIS HAS
    COMPLETED SUCCESSFULLY`, non-empty ODB) before marking the solver as succeeded.
-8. Extraction has its own claim and status. The worker validates the result generation and publishes the portable file beside the submitted model. Extraction retry and file-publication retry reuse existing evidence. Failed or cancelled analyses may publish partial results.
+8. Extraction has its own claim and status. The extractor reads whole blocks of ODB values and shares
+   the frames between up to eight processes (half of the logical processors, half of the free memory);
+   a share whose process fails is read again by the main process. Anything unusual (double precision,
+   local axes, numbers that are not finite) falls back to reading value by value, with the same bytes
+   as result. Files are hashed, packed and checked on several threads. The worker validates the result generation and publishes the portable file beside the submitted model. Extraction retry and file-publication retry reuse existing evidence. Failed or cancelled analyses may publish partial results.
 
 ## Mesh identity and the fixed-node fixture
 

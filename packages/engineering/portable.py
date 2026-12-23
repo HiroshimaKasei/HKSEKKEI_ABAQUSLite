@@ -14,6 +14,7 @@ frame and the solver/extraction provenance.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from hashlib import sha256
 import io
@@ -22,7 +23,9 @@ from pathlib import Path
 import os
 import re
 import tempfile
+import time
 import zipfile
+import zlib
 
 MODEL_KIND = "abaqus-qol-model"
 RESULT_KIND = "abaqus-qol-result"
@@ -43,6 +46,41 @@ def digest(data: bytes) -> str:
     return sha256(data).hexdigest()
 
 
+def in_threads(work, items):
+    """Results of ``work`` in order. Hashing, reading and compressing leave Python's lock."""
+    items = list(items)
+    count = min(len(items), 8, os.cpu_count() or 1)
+    if count < 2:
+        return [work(item) for item in items]
+    with ThreadPoolExecutor(count) as pool:
+        return list(pool.map(work, items))
+
+
+def _deflate(payload: bytes) -> tuple[int, bytes]:
+    packer = zlib.compressobj(zlib.Z_DEFAULT_COMPRESSION, zlib.DEFLATED, -15)
+    return zlib.crc32(payload), packer.compress(payload) + packer.flush()
+
+
+def _add_members(archive: zipfile.ZipFile, members: list[tuple[str, bytes]]):
+    """``archive.writestr`` for every member, with the compression spread over the cores.
+
+    The zipfile module compresses while it writes, one member after another. The caller
+    reads the finished file back and checks every member against its hash.
+    """
+    now = time.localtime()[:6]
+    for (name, payload), (crc, packed) in zip(members, in_threads(lambda m: _deflate(m[1]), members)):
+        info = zipfile.ZipInfo(name, now)
+        info.compress_type = zipfile.ZIP_DEFLATED
+        info.external_attr = 0o600 << 16
+        info.CRC, info.file_size, info.compress_size = crc, len(payload), len(packed)
+        info.header_offset = archive.fp.tell()
+        archive.fp.write(info.FileHeader())
+        archive.fp.write(packed)
+        archive.start_dir = archive.fp.tell()
+        archive.filelist.append(info)
+        archive.NameToInfo[name] = info
+
+
 def _manifest(kind: str, members: dict[str, bytes], extra: dict) -> dict:
     return {
         "kind": kind,
@@ -53,9 +91,10 @@ def _manifest(kind: str, members: dict[str, bytes], extra: dict) -> dict:
             {
                 "name": name,
                 "bytes": len(payload),
-                "sha256": digest(payload),
+                "sha256": found,
             }
-            for name, payload in sorted(members.items())
+            for (name, payload), found in zip(
+                sorted(members.items()), in_threads(lambda m: digest(m[1]), sorted(members.items())))
         ],
     }
 
@@ -78,8 +117,7 @@ def write_container(path: Path, kind: str, members: dict[str, bytes], extra: dic
     try:
         with zipfile.ZipFile(temporary, "w", zipfile.ZIP_DEFLATED) as archive:
             archive.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=1))
-            for name, payload in sorted(members.items()):
-                archive.writestr(name, payload)
+            _add_members(archive, sorted(members.items()))
         check = read_container(Path(temporary), kind)
         if check["manifest"]["members"] != manifest["members"]:
             raise PortableError("verify", "The staged container did not round-trip.")
@@ -158,13 +196,15 @@ def read_container_bytes(data: bytes, expect: str | None = None) -> dict:
         names = [info.filename for info in infos if info.filename != "manifest.json"]
         if set(names) != set(listed):
             raise PortableError("member-list", "The container members do not match its manifest.")
-        members: dict[str, bytes] = {}
-        for name in names:
+
+        def member(name):
             payload = archive.read(name)
             entry = listed[name]
             if len(payload) != int(entry["bytes"]) or digest(payload) != entry["sha256"]:
                 raise PortableError("member-hash", f"Member {name} does not match its manifest.")
-            members[name] = payload
+            return payload
+
+        members: dict[str, bytes] = dict(zip(names, in_threads(member, names)))
     required = {"model.json"} if kind == MODEL_KIND else {"results.json", "setup.json"}
     if not required <= set(members):
         raise PortableError(

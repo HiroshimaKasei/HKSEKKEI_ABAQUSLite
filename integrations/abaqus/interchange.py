@@ -1,6 +1,7 @@
 """Result format v1. Standard library only; also imported by Abaqus Python."""
 
 from bisect import bisect_left
+from concurrent.futures import ThreadPoolExecutor
 import csv
 from hashlib import sha256
 import json
@@ -32,12 +33,67 @@ def reset_staging(directory):
     return path
 
 
+def dumps(data):
+    """Compact JSON. ``json.dumps`` is several times faster than ``json.dump``, same text."""
+    return json.dumps(data, separators=(",", ":"), allow_nan=False)
+
+
 def write_json(path, data):
     path = Path(path)
     temp = path.with_suffix(path.suffix + ".tmp")
-    with temp.open("w", encoding="utf-8") as f:
-        json.dump(data, f, separators=(",", ":"), allow_nan=False)
+    temp.write_text(dumps(data), encoding="utf-8")
     os.replace(temp, path)
+
+
+class Rows:
+    """The ``values`` of one field, already as JSON text, with its peak per component.
+
+    A 3D frame has tens of thousands of samples. Keeping them as text instead of one
+    dictionary each is what makes a frame quick to write. Reading them is still possible.
+    """
+
+    def __init__(self, texts, peaks):
+        self.texts, self.peaks = texts, peaks
+
+    def __len__(self):
+        return len(self.texts)
+
+    def __iter__(self):
+        return iter(json.loads(self.text()))
+
+    def text(self):
+        return "[" + ",".join(self.texts) + "]"
+
+
+def _field_text(field):
+    if not isinstance(field.get("values"), Rows):
+        return dumps(field)
+    return "{" + ",".join(
+        dumps(key) + ":" + (value.text() if isinstance(value, Rows) else dumps(value))
+        for key, value in field.items()
+    ) + "}"
+
+
+def frame_text(frame):
+    """The JSON text of one frame, byte for byte what ``dumps`` writes for plain values."""
+    parts = []
+    for key, value in frame.items():
+        if key == "fields":
+            text = "{" + ",".join(dumps(name) + ":" + _field_text(f) for name, f in value.items()) + "}"
+        else:
+            text = dumps(value)
+        parts.append(dumps(key) + ":" + text)
+    return "{" + ",".join(parts) + "}"
+
+
+def in_threads(work, items):
+    """Results of ``work`` in order. Hashing, reading and compressing leave Python's lock."""
+    items = list(items)
+    count = min(len(items), 8, os.cpu_count() or 1)
+    if count < 2:
+        return [work(item) for item in items]
+    with ThreadPoolExecutor(count) as pool:
+        return list(pool.map(work, items))
 
 
 def digest_file(path):
@@ -53,8 +109,12 @@ def _member(path, name):
     return {"name": name, "bytes": path.stat().st_size, "sha256": digest_file(path)}
 
 
-def generation_manifest(base, attempt):
-    """Member closure for one published generation, hashes included."""
+def generation_manifest(base, attempt, proofs=None):
+    """Member closure for one published generation, hashes included.
+
+    ``proofs`` holds the size and hash of frames taken from memory when they were
+    written, so that the check of the files afterwards also proves the writing.
+    """
     base = Path(base)
     names = list(_shared_names()) + sorted(
         entry["file"] for entry in json.loads((base / "results.json").read_text(encoding="utf-8"))["frames"]
@@ -62,7 +122,11 @@ def generation_manifest(base, attempt):
     return {
         "version": 1,
         "attempt": attempt,
-        "members": [_member(base / name, name) for name in names],
+        "members": in_threads(
+            lambda name: {"name": name, "bytes": proofs[name]["bytes"], "sha256": proofs[name]["sha256"]}
+            if name in (proofs or {}) else _member(base / name, name),
+            names,
+        ),
         "index_sha256": digest_file(base / "results.json"),
     }
 
@@ -91,7 +155,8 @@ def validate_published_generation(base):
     if not index_path.is_file() or not manifest_path.is_file():
         raise ValueError("The result generation is incomplete.")
     result = json.loads(index_path.read_text(encoding="utf-8"))
-    _validate_generation(base, result)
+    # The hash proves the whole file, so its first lines are enough to identify the frame.
+    _validate_generation(base, result, hashed=True)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     entries = {entry.get("name"): entry for entry in manifest.get("members") or []}
     for name in _shared_names():
@@ -102,7 +167,7 @@ def validate_published_generation(base):
         name = entry.get("file", "")
         if name not in entries:
             raise ValueError(f"Frame {name!r} is not in the generation manifest.")
-        _check_member(base / name, entries[name])
+    in_threads(lambda entry: _check_member(base / entry["file"], entries[entry["file"]]), result["frames"])
     staged = sorted(path.name for path in base.glob("frame-*.json"))
     if staged != sorted(entry["file"] for entry in result["frames"]):
         raise ValueError("The generation contains unlisted or missing frame files.")
@@ -151,10 +216,11 @@ def mirror_flat(directory, source):
     result = json.loads((source / "results.json").read_text(encoding="utf-8"))
     names = list(_shared_names()) + [entry["file"] for entry in result["frames"]]
     directory.mkdir(parents=True, exist_ok=True)
-    for name in names:
+
+    def copy(name):
         original = source / name
         if not original.is_file():
-            continue
+            return
         temporary = directory / f".{name}.{os.getpid()}.tmp"
         try:
             shutil.copyfile(original, temporary)
@@ -162,6 +228,8 @@ def mirror_flat(directory, source):
         finally:
             if temporary.exists():
                 temporary.unlink(missing_ok=True)
+
+    in_threads(copy, names)
     keep = {entry["file"] for entry in result["frames"]}
     for path in directory.glob("frame-*.json"):
         if path.name not in keep:
@@ -408,68 +476,74 @@ def result_header(metadata, mode, instances):
     }
 
 
-def display_metadata(directory, result, base=None):
-    """Run-wide camera bounds and per-component colour ranges.
+RANGES = ("magnitude", "U1", "U2", "U3", "mises", "S11", "S22", "S33", "S12")
 
-    Computed once from the stored frames so playback never rescales the legend
-    or refits the camera per frame, and never needs the whole history in the
-    browser. The values are display metadata; the recorded fields are untouched.
-    ``base`` is the staging directory while an attempt is being validated.
-    """
-    directory = Path(directory)
-    base = Path(base) if base is not None else directory
+
+def _box(first, second):
+    return [(min if i % 2 == 0 else max)(first[i], second[i]) for i in range(6)]
+
+
+def frame_display(instances, frame):
+    """Camera bounds and colour ranges of one frame."""
     undeformed = [float("inf"), float("-inf")] * 3
     deformed = [float("inf"), float("-inf")] * 3
-    ranges = {
-        name: 0.0
-        for name in ("magnitude", "U1", "U2", "U3", "mises", "S11", "S22", "S33", "S12")
-    }
+    ranges = dict.fromkeys(RANGES, 0.0)
     present = set()
-    for entry in result["frames"]:
-        frame = json.loads((base / entry["file"]).read_text(encoding="utf-8"))
-        displacements = frame.get("displacements") or {}
-        for instance in result["instances"]:
-            rows = displacements.get(instance["name"]) or []
-            by_label = {row[0]: row for row in rows}
-            for node in instance["nodes"]:
-                label, x, y, z = node[0], node[1], node[2], node[3]
-                for axis, value in enumerate((x, y, z)):
-                    undeformed[2 * axis] = min(undeformed[2 * axis], value)
-                    undeformed[2 * axis + 1] = max(undeformed[2 * axis + 1], value)
-                row = by_label.get(label)
-                if not row:
-                    continue
-                u = (row[1] if len(row) > 1 else 0.0, row[2] if len(row) > 2 else 0.0,
-                     row[3] if len(row) > 3 else 0.0)
-                present.update(("U1", "U2", "magnitude"))
-                if len(row) > 3:
-                    present.add("U3")
-                for axis, value in enumerate((x + u[0], y + u[1], z + u[2])):
-                    deformed[2 * axis] = min(deformed[2 * axis], value)
-                    deformed[2 * axis + 1] = max(deformed[2 * axis + 1], value)
-                for name, value in (
-                    ("magnitude", (u[0] ** 2 + u[1] ** 2 + u[2] ** 2) ** 0.5),
-                    ("U1", abs(u[0])),
-                    ("U2", abs(u[1])),
-                    ("U3", abs(u[2])),
-                ):
-                    ranges[name] = max(ranges[name], value)
-        # Stress ranges are run-wide so the colour scale never jumps during
-        # playback. Mises is preferred from the extractor; historical tensors
-        # fall back to the component-label-aware invariant.
-        fields = frame.get("fields") or {}
-        mises_field = fields.get("Mises")
-        if mises_field:
-            for value in mises_field.get("values") or []:
+    displacements = frame.get("displacements") or {}
+    for instance in instances:
+        rows = displacements.get(instance["name"]) or []
+        by_label = {row[0]: row for row in rows}
+        for node in instance["nodes"]:
+            label, x, y, z = node[0], node[1], node[2], node[3]
+            for axis, value in enumerate((x, y, z)):
+                undeformed[2 * axis] = min(undeformed[2 * axis], value)
+                undeformed[2 * axis + 1] = max(undeformed[2 * axis + 1], value)
+            row = by_label.get(label)
+            if not row:
+                continue
+            u = (row[1] if len(row) > 1 else 0.0, row[2] if len(row) > 2 else 0.0,
+                 row[3] if len(row) > 3 else 0.0)
+            present.update(("U1", "U2", "magnitude"))
+            if len(row) > 3:
+                present.add("U3")
+            for axis, value in enumerate((x + u[0], y + u[1], z + u[2])):
+                deformed[2 * axis] = min(deformed[2 * axis], value)
+                deformed[2 * axis + 1] = max(deformed[2 * axis + 1], value)
+            for name, value in (
+                ("magnitude", (u[0] ** 2 + u[1] ** 2 + u[2] ** 2) ** 0.5),
+                ("U1", abs(u[0])),
+                ("U2", abs(u[1])),
+                ("U3", abs(u[2])),
+            ):
+                ranges[name] = max(ranges[name], value)
+    # Stress ranges are run-wide so the colour scale never jumps during
+    # playback. Mises is preferred from the extractor; historical tensors
+    # fall back to the component-label-aware invariant.
+    fields = frame.get("fields") or {}
+    mises_field = fields.get("Mises")
+    if mises_field:
+        values = mises_field.get("values") or []
+        if isinstance(values, Rows):
+            ranges["mises"] = max(ranges["mises"], values.peaks[0])
+            present.add("mises")
+        else:
+            for value in values:
                 data = value.get("data") or []
                 if data:
                     ranges["mises"] = max(ranges["mises"], abs(float(data[0])))
                     present.add("mises")
-        stress = fields.get("S")
-        if stress:
-            labels = stress.get("components") or []
-            index = {str(label).upper(): position for position, label in enumerate(labels)}
-            for value in stress.get("values") or []:
+    stress = fields.get("S")
+    if stress:
+        labels = stress.get("components") or []
+        index = {str(label).upper(): position for position, label in enumerate(labels)}
+        values = stress.get("values") or []
+        if isinstance(values, Rows) and mises_field:
+            for name in ("S11", "S22", "S33", "S12"):
+                if name in index and index[name] < len(values.peaks):
+                    ranges[name] = max(ranges[name], values.peaks[index[name]])
+                    present.add(name)
+        else:
+            for value in values:
                 data = value.get("data") or []
                 for name in ("S11", "S22", "S33", "S12"):
                     if name in index and index[name] < len(data):
@@ -480,43 +554,69 @@ def display_metadata(directory, result, base=None):
                     if derived is not None:
                         ranges["mises"] = max(ranges["mises"], derived)
                         present.add("mises")
-        # Contact normal force is displayed as a nodal magnitude while its signed
-        # stored components stay available to the probe.
-        for name, field in fields.items():
-            if name.split()[0].upper() != "CNORMF":
+    # Contact normal force is displayed as a nodal magnitude while its signed
+    # stored components stay available to the probe.
+    for name, field in fields.items():
+        if name.split()[0].upper() != "CNORMF":
+            continue
+        for value in field.get("values") or []:
+            data = value.get("data") or []
+            if data:
+                ranges["CNormf"] = max(
+                    ranges.get("CNormf", 0.0),
+                    (sum(float(component) ** 2 for component in data)) ** 0.5,
+                )
+                present.add("CNormf")
+    # Door-panel pressure is stored in the frame in display kPa. The run-wide
+    # maximum sets one arrow scale and one graph bound across every frame.
+    door = frame.get("door_pressure") or {}
+    has_pressure = False
+    for profile in (door.get("profiles") or {}).values():
+        for value in profile.get("pressure_kpa") or []:
+            if value is None:
                 continue
-            for value in field.get("values") or []:
-                data = value.get("data") or []
-                if data:
-                    ranges["CNormf"] = max(
-                        ranges.get("CNormf", 0.0),
-                        (sum(float(component) ** 2 for component in data)) ** 0.5,
-                    )
-                    present.add("CNormf")
-        # Door-panel pressure is stored in the frame in display kPa. The run-wide
-        # maximum sets one arrow scale and one graph bound across every frame.
-        door = frame.get("door_pressure") or {}
-        has_pressure = False
-        for profile in (door.get("profiles") or {}).values():
-            for value in profile.get("pressure_kpa") or []:
-                if value is None:
-                    continue
-                has_pressure = True
-                ranges["pressure"] = max(ranges.get("pressure", 0.0), abs(float(value)))
-        if has_pressure:
-            present.add("pressure")
+            has_pressure = True
+            ranges["pressure"] = max(ranges.get("pressure", 0.0), abs(float(value)))
+    if has_pressure:
+        present.add("pressure")
+    return {"undeformed": undeformed, "deformed": deformed, "ranges": ranges, "present": sorted(present)}
+
+
+def combine_display(parts):
+    """Run-wide camera bounds and per-component colour ranges from every frame's part."""
+    undeformed = [float("inf"), float("-inf")] * 3
+    deformed = [float("inf"), float("-inf")] * 3
+    ranges = dict.fromkeys(RANGES, 0.0)
+    present = set()
+    for part in parts:
+        undeformed = _box(undeformed, part["undeformed"])
+        deformed = _box(deformed, part["deformed"])
+        for name, value in part["ranges"].items():
+            ranges[name] = max(ranges.get(name, 0.0), value)
+        present.update(part["present"])
     finite = lambda box: all(abs(v) != float("inf") for v in box)  # noqa: E731
     undeformed = undeformed if finite(undeformed) else [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     deformed = deformed if finite(deformed) else list(undeformed)
-    extent = [
-        min(undeformed[i], deformed[i]) if i % 2 == 0 else max(undeformed[i], deformed[i])
-        for i in range(6)
-    ]
     return {
         "version": 1,
-        "bounds": {"undeformed": undeformed, "deformed": deformed, "extent": extent},
+        "bounds": {"undeformed": undeformed, "deformed": deformed, "extent": _box(undeformed, deformed)},
         "ranges": {name: value for name, value in ranges.items() if name in present},
     }
+
+
+def display_metadata(directory, result, base=None):
+    """Run-wide camera bounds and per-component colour ranges from the stored frames.
+
+    Playback never rescales the legend or refits the camera per frame, and never
+    needs the whole history in the browser. The values are display metadata; the
+    recorded fields are untouched. ``base`` is the staging directory while an
+    attempt is being validated.
+    """
+    base = Path(base) if base is not None else Path(directory)
+    return combine_display(
+        frame_display(result["instances"], json.loads((base / entry["file"]).read_text(encoding="utf-8")))
+        for entry in result["frames"]
+    )
 
 
 def save_frame(directory, result, frame):
@@ -529,6 +629,11 @@ def save_frame(directory, result, frame):
     filename = f"frame-{len(result['frames']):05d}.json"
     frame.update({"version": 1, "mode": result["mode"], "notice": result["notice"]})
     write_json(Path(directory) / STAGING / filename, frame)
+    result["frames"].append(frame_entry(frame, filename))
+
+
+def frame_entry(frame, filename):
+    """The index entry that identifies one stored frame."""
     entry = {
         "time": frame["time"],
         "step": frame["step"],
@@ -547,10 +652,25 @@ def save_frame(directory, result, frame):
     ):
         if key in frame:
             entry[key] = frame[key]
-    result["frames"].append(entry)
+    return entry
 
 
-def _validate_generation(base, result):
+def _frame_identity(path):
+    """The members before the measured values, without reading a file of up to 50 MB."""
+    with path.open("rb") as stream:
+        start = stream.read(8192)
+    end = start.find(b',"displacements":')
+    if end > 0:
+        try:
+            head = json.loads(start[:end] + b"}")
+            if "time" in head and "step" in head:
+                return head
+        except ValueError:
+            pass
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _validate_generation(base, result, hashed=False):
     """Prove every listed frame is the record the index says it is."""
     for entry in result["frames"]:
         name = entry.get("file", "")
@@ -559,7 +679,7 @@ def _validate_generation(base, result):
         path = Path(base) / name
         if not path.is_file():
             raise ValueError(f"Frame {name!r} was listed but not written.")
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = _frame_identity(path) if hashed else json.loads(path.read_text(encoding="utf-8"))
         if payload.get("time") != entry.get("time"):
             raise ValueError(f"Frame {name!r} does not match its recorded time.")
         if (payload.get("step_id") or canonical_step(payload.get("step"))) != entry.get(
@@ -576,7 +696,7 @@ def write_welt_history(writer, measurements, direction="right"):
         writer.writerows([entry["time"], *row] for row in entry["rows"])
 
 
-def finish(directory, result, availability=None, require_frames=False):
+def finish(directory, result, availability=None, require_frames=False, proofs=None):
     """Validate one attempt and publish it as a single consistent generation.
 
     When the worker started this extractor with ``ABAQUS_QOL_RESULT_ATTEMPT``
@@ -584,6 +704,9 @@ def finish(directory, result, availability=None, require_frames=False):
     manifest) is written into a private staging directory and finalized as one
     immutable ``results/attempt-<id>`` directory. The live run directory is not
     touched; the worker switches the durable generation pointer afterwards.
+
+    ``proofs`` gives, for each frame file, the size, hash and display part taken from
+    memory when it was written; the frames are then not parsed again.
 
     Without that environment (direct callers and retained fixtures) the previous
     flat-file layout is produced so existing callers keep working.
@@ -618,7 +741,8 @@ def finish(directory, result, availability=None, require_frames=False):
     if attempt and staging.is_dir():
         staged = True
     base = staging if staged else directory
-    _validate_generation(base, result)
+    proven = bool(proofs) and all(entry["file"] in proofs for entry in result["frames"])
+    _validate_generation(base, result, hashed=proven)
     directory.mkdir(parents=True, exist_ok=True)
     path = base / "history.csv"
     tmp = base / "history.csv.tmp"
@@ -681,9 +805,11 @@ def finish(directory, result, availability=None, require_frames=False):
                 values.append(row.get("role") or "")
             writer.writerow(values)
     os.replace(tmp, path)
-    # A single bounded pass over the staged frames records the run-wide camera
-    # bounds and colour ranges before the index is published.
-    result["display"] = display_metadata(directory, result, base=base)
+    # Run-wide camera bounds and colour ranges, recorded before the index is published.
+    result["display"] = (
+        combine_display(proofs[entry["file"]]["display"] for entry in result["frames"])
+        if proven else display_metadata(directory, result, base=base)
+    )
     if result["frames"]:
         last = result["frames"][-1]
         result["last_frame_ordinal"] = last.get("frame_ordinal", len(result["frames"]) - 1)
@@ -707,9 +833,9 @@ def finish(directory, result, availability=None, require_frames=False):
         # manifest proves the closed member set, and the directory is finalized
         # only after that proof succeeds.
         for entry in result["frames"]:
-            entry["sha256"] = digest_file(base / entry["file"])
+            entry["sha256"] = proofs[entry["file"]]["sha256"] if proven else digest_file(base / entry["file"])
         write_json(base / "results.json", result)
-        write_json(base / "manifest.json", generation_manifest(base, attempt))
+        write_json(base / "manifest.json", generation_manifest(base, attempt, proofs if proven else None))
         validate_published_generation(base)
         target = attempt_directory(directory, attempt)
         _replace_directory(base, target)

@@ -44,12 +44,22 @@ If the task is meshing development, start with the outstanding candidate control
 - **A client always updates with its old updater.** Never add a tracked file at a path that older versions ignored or created: the old updater refuses it. That is why the practice drawings are in `examples/practice`.
 - **Open.** The reported PC itself was not seen. If it still does not update, its `.local\update.json` and newest `.local\logs\server-*.log` give the reason.
 
+## Quicker processing after the solve (23 December 2026)
+
+- **Request.** Shorten the time from the end of the solve to the finished result; it used one core.
+- **Behaviour.** Block reading, up to eight reader processes, one hash check instead of repeated parsing, packing on several threads. Stored bytes are unchanged; keep it that way and compare with an old reading when touching [extract_odb.py](integrations/abaqus/extract_odb.py).
+- **Trap.** Keep the object returned by `getScalarField` alive while its `bulkDataBlocks` are read; Abaqus reuses the memory otherwise. `_mises_agrees` guards it.
+- **Next slice, if more speed is wanted.** The frames are still JSON text (1.3 GB for a 195 MB ODB). A binary format would shrink them and speed up opening, but needs a new format version in the viewer, exports and `.aqresult`.
+
+- **Checks.** Python: 869 passed, 33 skipped (new: `tests/test_fast_extraction.py`). Browser: 281 passed, 34 skipped, 4 failed with five groups side by side. The three selection and picking tests pass alone. The queue test then failed once in 2 with a dropped connection (`socket hang up`) and passed 5 of 5 after that; the version before this change drops the connection too, 1 of 5. In the first failure the dashboard showed no runs within 5 s; this was seen once and its cause was not found. Translation, encoding, type check and build passed.
+- **Open.** Playwright's requests sometimes meet a connection the server has just closed; an old weakness of the browser suite.
+
 ## Next simulation without waiting (23 December 2026)
 
 - **Request.** Set up a simulation, press simulate, set up the next one, press simulate, and so on, without waiting for an earlier result.
 - **Cause.** The queue existed, but one worker took all jobs in turn: a mesh or deck waited until every submitted run was solved and read.
 - **Behaviour.** The worker has three lanes, `solve`, `results` and `prepare` ([architecture](docs/architecture.md#lanes-of-the-worker)). Still one solver at a time. `Job.ahead` and `RunPage.in_line` feed the run page, the Dashboard and the submit note. Tests: [test_run_queue.py](tests/test_run_queue.py), [run-queue.spec.ts](apps/web/tests/run-queue.spec.ts).
-- **Not checked.** No licensed run was made with it. Two solves at once were not built: 12 tokens are shared with another PC.
+- **Licensed check.** Two short runs in a row, the second started by itself ([validation record](docs/engineering-validation.md)). Two solves at once were not built: 12 tokens are shared with another PC.
 - **Outstanding.** The internal Word/PDF pair does not mention it. Update both together on a PC with Word.
 
 Evidence: Python: 860 passed, 35 skipped, 1 failed under load (STEP meshing: Windows refused to replace a status file that was being read); it passes alone, 3 of 3. Browser: 281 passed, 31 skipped, 3 failed under load, all three pass alone. After the last change to the top bar its tests were run again. 1,945 texts in both languages; type check, encoding check and build passed (release `4aa44a31615e`).

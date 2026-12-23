@@ -6,6 +6,33 @@ Documentation review: 11 December 2026, source baseline 193b653. This refresh ad
 
 The latest multipartition entries establish workflow/mesh/deck preparation, including shared nodes; they do not establish a solved three-material NONAME_3 model. The supplied holding recovery establishes completion and extraction for one unchanged-mesh time-resolution correction. Earlier 2024 and later 2026 cases are separate installed-runtime evidence, not a blanket certification of every solver version or formulation. Consult the [current handoff](../agent.md) for outstanding work and the [documentation index](README.md) for operating guides.
 
+## Two runs in a row and quicker result reading · 23 December 2026
+
+**Two licensed runs in a row.** The synthetic 2D example, compression, 1 CPU, Abaqus 2026, in an isolated data folder. The second model was meshed, prepared and submitted about 2 s after the first solve began, waited, and started by itself. Both solved and were extracted completely.
+
+| Run | Stroke | Solver | Extraction |
+|---|---|---|---|
+| `2e54f5af-1a16-4239-87ee-c567e5d8699e` | 10 mm | Succeeded | Succeeded, complete |
+| `1f6c9360-8291-4877-ad4d-70c865b2576a` | 5 mm | Succeeded | Succeeded, complete |
+
+**Result reading, no solver run.** Five stored ODBs were copied and read again. "Before" is the time from the last status line of the solver to the published result in the original run; "now" is the new extractor alone, on the same workstation (Ryzen 7 5700X, 8 cores).
+
+| ODB | Size | Before | Now | Files compared | Different bytes |
+|---|---|---|---|---|---|
+| `fc3d6c47` holding, 2D | 29 MB | 55 s | 3.0 s | 69 | 0 |
+| `bac2111d` compression, 2D | 52 MB | 222 s | 5.4 s | 105 | 0 |
+| `ed8b466e` Welt | 26 MB | not kept | 5.8 s | 14 | 0 |
+| `8e810274` OTR | 64 MB | 214 s | 6.0 s | 25 | 0 |
+| `301d3623` OTR, partial | 195 MB | 563 s | 19 s | 21 frames | 0 |
+
+The first four were compared with a new reading by the old extractor, including index and history; the last with the frames of its stored result. Packing the 525 MB of `8e810274` into the result file went from 13.3 s to 2.7 s with the same members.
+
+**Busy PC.** Repeated with the final code while other programs used 98 % of the processor: 9.8, 11.5, 9.0, 14.8 and 56 s in the order of the table, again without a different byte. Eight processes needed at most 2.8 GB together for `301d3623`.
+
+**Found on the way.** Abaqus frees a field computed by `getScalarField`, and the memory behind its `bulkDataBlocks`, as soon as nothing refers to it. A first version read Mises stresses from freed memory. The field is now kept until it is converted, and every Mises block is compared with the stress components; if they disagree, the values are read one by one.
+
+**Scope.** Execution, extraction and identity of stored values. It adds nothing on numerical sensitivity or physical correlation.
+
 ## Symmetry plane of the 3D bends in finished results · 22 December 2026
 
 No solver run. The application can now draw the half of a Welt or OTR result that was not solved. Before that, the plane was checked in all ten Welt and OTR results on this workstation: U3 of every node of the start section (Z = 0) in every stored frame.

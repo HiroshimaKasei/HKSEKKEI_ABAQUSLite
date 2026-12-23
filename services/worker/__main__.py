@@ -566,10 +566,6 @@ def perform(row, owner):
                             )
                         except Exception as exc:  # noqa: BLE001 - best-effort retention
                             log(directory, "Previous flat generation not preserved: " + str(exc))
-                    try:
-                        interchange.mirror_flat(directory, final_dir)
-                    except Exception as exc:  # noqa: BLE001 - mirror is compatibility only
-                        log(directory, "Legacy flat mirror not refreshed: " + str(exc))
                     if row.get("output_dir"):
                         # Auto-package only after the terminal pointer/summary
                         # commit, so its provenance describes the committed
@@ -584,6 +580,11 @@ def perform(row, owner):
                         except Exception as exc:  # noqa: BLE001 - publication is reported
                             log(directory, "Result file not saved: " + str(exc))
                             store.set_publication(jid, None, "Failed", error=str(exc))
+                    # Nothing reads the copy of a new result, so nobody waits for it.
+                    try:
+                        interchange.mirror_flat(directory, final_dir)
+                    except Exception as exc:  # noqa: BLE001 - mirror is compatibility only
+                        log(directory, "Legacy flat mirror not refreshed: " + str(exc))
                     return
 
     except ProcessUncertain as exc:

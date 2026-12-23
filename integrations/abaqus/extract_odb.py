@@ -1,30 +1,45 @@
 """Run with 'abaqus python extract_odb.py' in the run directory. No application packages."""
 
+from hashlib import sha256
 import json
 import math
+import os
 from pathlib import Path
+import shutil
+import subprocess
+import sys
 
 if __package__:
     from . import door_pressure
     from .interchange import (
+        STAGING,
+        Rows,
         align_histories,
         canonical_step,
+        dumps,
         finish,
+        frame_display,
+        frame_entry,
+        frame_text,
         mises_from_components,
         reset_staging,
         result_header,
-        save_frame,
     )
 else:
     import door_pressure
     from interchange import (
+        STAGING,
+        Rows,
         align_histories,
         canonical_step,
+        dumps,
         finish,
+        frame_display,
+        frame_entry,
+        frame_text,
         mises_from_components,
         reset_staging,
         result_header,
-        save_frame,
     )
 
 
@@ -77,6 +92,131 @@ def _finite(values):
         return False
 
 
+def _same_rows(first, second):
+    """Whether two blocks describe the same samples in the same order."""
+    def labels(block, name):
+        found = getattr(block, name, None)
+        return None if found is None else [int(x) for x in found]
+
+    def identity(block):
+        section = block.sectionPoint
+        return (block.instance.name if block.instance is not None else None, str(block.position),
+                section.number if section is not None else None,
+                *(labels(block, name) for name in ("nodeLabels", "elementLabels", "integrationPoints")))
+
+    return len(first) == len(second) and all(identity(a) == identity(b) for a, b in zip(first, second))
+
+
+def _mises_agrees(labels, blocks, invariant):
+    """Whether Abaqus' own Mises blocks belong to these stress blocks."""
+    names = [str(label).upper() for label in labels]
+    for stress, mises in zip(blocks, invariant):
+        data = stress.data.astype("float64")
+
+        def part(name):
+            return data[:, names.index(name)] if name in names else 0.0
+
+        s11, s22, s33 = part("S11"), part("S22"), part("S33")
+        shear = part("S12") ** 2 + part("S13") ** 2 + part("S23") ** 2
+        own = (0.5 * ((s11 - s22) ** 2 + (s22 - s33) ** 2 + (s33 - s11) ** 2) + 3.0 * shear) ** 0.5
+        # Single precision, so a sample is compared with the size of its own stresses.
+        limit = 1e-4 * abs(data).max(axis=1) + 1e-30
+        if not (abs(own - mises.data[:, 0]) <= limit).all():
+            return False
+    return True
+
+
+def _block_rows(blocks):
+    """Samples of whole ODB blocks as text, exactly as the value-by-value reader stores them.
+
+    Returns ``None`` for anything out of the ordinary, which is then read value by value:
+    double precision, local axes, other positions and numbers that are not finite.
+    """
+    texts, peaks = [], []
+    for block in blocks:
+        position = str(block.position)
+        data = block.data
+        if (str(data.dtype) != "float32" or block.localCoordSystem is not None
+                or position not in ("NODAL", "INTEGRATION_POINT", "ELEMENT_NODAL")):
+            return None
+        if block.instance is None or not len(data):
+            continue
+        high = abs(data).max(axis=0).tolist()
+        if not all(math.isfinite(x) for x in high):
+            return None
+        if peaks and len(peaks) != len(high):
+            return None
+        peaks = [max(a, b) for a, b in zip(peaks, high)] if peaks else high
+        start = '{"instance":' + dumps(block.instance.name) + ',"position":' + dumps(position) + ',"data":['
+        columns = []
+        if position != "INTEGRATION_POINT":
+            columns.append((',"node":', block.nodeLabels))
+        if position != "NODAL":
+            columns.append((',"element":', block.elementLabels))
+        if position == "INTEGRATION_POINT":
+            columns.append((',"integration_point":', block.integrationPoints))
+        end = "}" if block.sectionPoint is None else ',"section_point":' + dumps(block.sectionPoint.number) + "}"
+        ends = [""] * len(data)
+        for name, labels in columns:
+            ends = [text + name + str(int(label)) for text, label in zip(ends, labels)]
+            if len(labels) != len(data):
+                return None
+        rows = dumps(data.tolist())[2:-2].split("],[")
+        texts.extend([start + row + "]" + tail + end for row, tail in zip(rows, ends)])
+    return Rows(texts, peaks)
+
+
+def _block_displacement(field, dimension):
+    """instance -> [[label, x, y, z], ...] of a nodal U field, or None as in ``_block_rows``."""
+    found = {}
+    for block in field.bulkDataBlocks:
+        data = block.data
+        if (str(data.dtype) != "float32" or str(block.position) != "NODAL"
+                or block.localCoordSystem is not None):
+            return None
+        if block.instance is None or not len(data):
+            continue
+        if not all(math.isfinite(x) for x in abs(data).max(axis=0).tolist()):
+            return None
+        width = len(data[0])
+        if width != 3 and not (dimension == "2D" and width == 2):
+            return None
+        plane = [0.0] if width == 2 else []
+        found.setdefault(block.instance.name, []).extend(
+            [int(label), *row, *plane] for label, row in zip(block.nodeLabels, data.tolist())
+        )
+    return found
+
+
+def _read_blocks(field, key, dimension):
+    """(displacement, rows, Mises rows) of one field, or None when it needs the slow reader.
+
+    Abaqus hands over a whole block of values in the time it takes to fetch a few
+    single ones, which is where most of the time after a solve used to go.
+    """
+    try:
+        if key == "U":
+            shifts = _block_displacement(field, dimension)
+            return None if shifts is None else (shifts, None, None)
+        blocks = list(field.bulkDataBlocks)
+        rows = _block_rows(blocks)
+        if rows is None or key != "S":
+            return None if rows is None else ({}, rows, None)
+        from abaqusConstants import MISES
+
+        # Abaqus frees a computed field, and the memory of its blocks with it, as soon as
+        # nothing refers to it: ``scalar`` must live until its values are converted.
+        scalar = field.getScalarField(invariant=MISES)
+        invariant = list(scalar.bulkDataBlocks)
+        mises = None
+        if _same_rows(blocks, invariant) and _mises_agrees(list(field.componentLabels), blocks, invariant):
+            mises = _block_rows(invariant)
+        del scalar
+        return None if mises is None else ({}, rows, mises)
+    except Exception:  # noqa: BLE001 - the value-by-value reader names what is wrong.
+        return None
+
+
 def _fields(frame, requested, dimension, problems=None):
     displacement, fields, seen = {}, {}, set()
     produced = set()
@@ -95,6 +235,19 @@ def _fields(frame, requested, dimension, problems=None):
             }
         except Exception as error:  # noqa: BLE001 - one channel must not hide others
             problems[key] = f"unreadable field: {type(error).__name__}: {error}"
+            continue
+        blocks = _read_blocks(field, key, dimension)
+        if blocks is not None:
+            shifts, rows, mises = blocks
+            for instance, found in shifts.items():
+                displacement.setdefault(instance, []).extend(found)
+            if rows:
+                fields[name] = {**raw, "values": rows}
+            if mises:
+                fields["Mises"] = {"components": ["Mises"], "type": "SCALAR", "averaging": "as_stored",
+                                   "values": mises}
+            if shifts or rows:
+                produced.add(key)
             continue
         try:
             invariant = _mises_invariant(field) if key == "S" else {}
@@ -444,7 +597,201 @@ def instance_topology(odb, metadata):
     return instances
 
 
-def extract(odb, metadata, directory):
+PARTS = "parts"
+# Below this many bytes per process, starting another one costs more than it saves.
+BYTES_PER_READER = 4e6
+
+
+def free_memory():
+    """Bytes of memory Windows can hand out now, or ``None`` when it cannot be asked."""
+    try:
+        import ctypes
+
+        class Status(ctypes.Structure):
+            _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
+                (name, ctypes.c_ulonglong)
+                for name in ("total", "free", "page_total", "page_free", "virtual", "virtual_free", "extended")
+            ]
+
+        status = Status(length=ctypes.sizeof(Status))
+        return status.free if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)) else None
+    except Exception:  # noqa: BLE001 - without an answer only the other limits apply.
+        return None
+
+
+def readers_for(size, frames):
+    """How many processes read the frames: half of the logical processors, eight at most.
+
+    The other half stays free for the next solve and for the person at the PC. A
+    process holds one frame at a time and needs up to some 80 times its size in the
+    ODB; together they may take half of the free memory.
+    """
+    count = min((os.cpu_count() or 2) // 2, 8, frames, int(size // BYTES_PER_READER))
+    free = free_memory()
+    if free is not None and frames:
+        count = min(count, int(free / 2 // (2e8 + 80 * size / frames)))
+    return max(1, count)
+
+
+def _step_entry(metadata, name):
+    step_id = canonical_step(name)
+    return next(
+        (
+            entry
+            for entry in metadata.get("steps") or []
+            if canonical_step(entry.get("name")) == step_id
+            or canonical_step(entry.get("id")) == step_id
+        ),
+        None,
+    )
+
+
+def read_frame(task, step, name, frame, ordinal, step_ordinal, step_frame_ordinal, folder):
+    """Read one ODB frame, store it as ``<ordinal>.json`` and return its record.
+
+    The record is plain data: everything the index needs from this frame, so that
+    frames can be read in any order and by any process.
+    """
+    metadata, requested, door = task["metadata"], set(task["requested"]), task["door"]
+    matched = _step_entry(metadata, name)
+    # Display/provenance uses the configured name; the ODB's own label is
+    # retained separately where Abaqus has stripped its whitespace.
+    display_name = matched.get("name") if matched else name
+    increment = getattr(frame, "incrementNumber", None)
+    native_id = getattr(frame, "frameId", None)
+    place = {
+        "step": display_name,
+        "step_id": canonical_step(name),
+        "step_ordinal": step_ordinal,
+        "step_frame_ordinal": step_frame_ordinal,
+        "frame_ordinal": ordinal,
+        "native_frame_id": native_id,
+        "increment": increment,
+    }
+    problems = {}
+    try:
+        displacement, fields, available = _fields(frame, requested, metadata["dimension"], problems)
+    except Exception as error:  # noqa: BLE001 - reported, never hidden
+        return {"skipped": {**place, "reason": f"{type(error).__name__}: {error}"}}
+    local_time = float(frame.frameValue)
+    total_time = step.totalTime + local_time
+    # A frame header alone is not a result. At least one supported,
+    # identifiable finite measurement is required before a record becomes
+    # a playable frame; a measured all-zero field still counts. The
+    # dropped record keeps its native identity for diagnostics, and the
+    # previous usable frame remains the last result.
+    if not displacement and not fields:
+        return {"skipped": {**place, "local_time": local_time, "total_time": total_time,
+                            "reason": "no supported finite field measurement"}}
+    payload = {
+        "time": total_time,
+        "step": display_name,
+        "step_id": place["step_id"],
+        "odb_step": name,
+        "step_ordinal": step_ordinal,
+        "step_frame_ordinal": step_frame_ordinal,
+        "frame_ordinal": ordinal,
+        "native_frame_id": native_id,
+        "increment": increment,
+        "local_time": local_time,
+        "total_time": total_time,
+        "displacements": displacement,
+        "fields": fields,
+        # Optional fields absent from this frame stay identifiable
+        # instead of being interpolated from a neighbour. The reason is
+        # per variable: an unreadable CPRESS must not hide a good U/S.
+        "unavailable": sorted(requested - available),
+        "unavailable_reasons": {
+            key: problems.get(key, "field_not_reported")
+            for key in sorted(requested - available)
+        },
+    }
+    record = {"available": sorted(available), "contact": {}, "profile_max": {}}
+    if metadata.get("otr") or metadata.get("welt"):
+        coords = {n[0]: n[1:] for inst in task["instances"] if inst["name"] == "WS-1" for n in inst["nodes"]}
+        if metadata.get("otr"):
+            record["otr"] = {"step": display_name, "time": total_time,
+                             "rows": otr_measurements(metadata["otr"], coords, displacement)}
+        if metadata.get("welt"):
+            record["welt"] = {"time": total_time,
+                              "rows": welt_measurements(metadata["welt"], coords, displacement, total_time)}
+    if door.get("enabled"):
+        payload["door_pressure"] = _door_frame(fields, displacement, door)
+        for category, variables in (("pressure", ("CPRESS",)), ("force", ("CNORMF", "CFORCE"))):
+            record["contact"][category] = _field_keys(fields, variables)
+        for identifier, aligned in payload["door_pressure"]["profiles"].items():
+            for value in aligned.get("pressure_kpa") or []:
+                if value is not None:
+                    record["profile_max"][identifier] = max(
+                        record["profile_max"].get(identifier, 0.0), abs(float(value))
+                    )
+    payload.update({"version": 1, "mode": task["mode"], "notice": task["notice"]})
+    data = frame_text(payload).encode("utf-8")
+    (Path(folder) / f"{ordinal}.json").write_bytes(data)
+    record.update(
+        entry=frame_entry(payload, ""),
+        proof={"bytes": len(data), "sha256": sha256(data).hexdigest(),
+               "display": frame_display(task["instances"], payload)},
+    )
+    return record
+
+
+def read_frames(odb, task, part, parts, folder):
+    """Records of every ``parts``-th frame, starting with ``part``, by frame ordinal."""
+    records, ordinal = {}, 0
+    for step_ordinal, name in enumerate(odb.steps.keys()):
+        step = odb.steps[name]
+        # Every visited record keeps its ordinal, even when it cannot be
+        # read, so a skipped trailing record never renumbers the readable
+        # ones and a duplicate recovery frame keeps its own identity.
+        for index in range(len(step.frames)):
+            if ordinal % parts == part:
+                records[ordinal] = read_frame(
+                    task, step, name, step.frames[index], ordinal, step_ordinal, index, folder)
+            ordinal += 1
+    return records
+
+
+def helper(part, parts):
+    """One helper process: read its share of the frames and write their records."""
+    from odbAccess import openOdb
+
+    folder = Path(STAGING) / PARTS
+    task = json.loads((folder / "task.json").read_text(encoding="utf-8"))
+    odb = openOdb(path="analysis.odb", readOnly=True)
+    try:
+        records = read_frames(odb, task, part, parts, folder)
+    finally:
+        odb.close()
+    temporary = folder / f"records-{part}.tmp"
+    temporary.write_text(json.dumps(records), encoding="utf-8")
+    os.replace(temporary, folder / f"records-{part}.json")
+
+
+def _all_frames(odb, task, folder, parts):
+    """Records of all frames. A share whose helper process fails is read here instead."""
+    helpers = []
+    if parts > 1:
+        (folder / "task.json").write_text(json.dumps(task), encoding="utf-8")
+        for part in range(1, parts):
+            try:
+                helpers.append((part, subprocess.Popen(
+                    [sys.executable, os.path.abspath(__file__), "--part", str(part), str(parts)])))
+            except OSError:
+                helpers.append((part, None))
+    records = read_frames(odb, task, 0, parts, folder)
+    for part, process in helpers:
+        found = folder / f"records-{part}.json"
+        if process is not None and process.wait() == 0 and found.is_file():
+            records.update({int(k): v for k, v in json.loads(found.read_text(encoding="utf-8")).items()})
+        else:
+            print(f"Helper process {part} failed; its frames are read again by the main process.", flush=True)
+            records.update(read_frames(odb, task, part, parts, folder))
+    return records
+
+
+def extract(odb, metadata, directory, readers=1):
+    """Write one result generation. ``readers`` processes share the frames."""
     instances = instance_topology(odb, metadata)
     result = result_header(metadata, "ABAQUS", instances)
     welt = metadata.get("welt")
@@ -456,7 +803,6 @@ def extract(odb, metadata, directory):
         result.update(history_description="Clip holes are prescribed displacements; inspect the deformed seal.",
                       history_components=[], reporting_width_mm=None)
     if otr:
-        coords = {n[0]: n[1:] for inst in instances if inst["name"] == "WS-1" for n in inst["nodes"]}
         result["otr"] = {k:v for k,v in otr.items() if k not in ("section_nodes", "section_angles", "stride")}
         result["otr"]["measurements"] = []
         result.update(history_description="Original material stations projected onto the nominal OTR floor and wall.",
@@ -504,126 +850,45 @@ def extract(odb, metadata, directory):
         for profile in (door.get("profiles") or [])
         if profile.get("supported")
     }
-    frame_ordinal = 0
     skipped = []
     planned_steps = [
         canonical_step(entry.get("name")) for entry in (metadata.get("steps") or [])
     ]
     present_steps = set()
+    folder = Path(directory) / STAGING / PARTS
+    folder.mkdir()
+    task = {
+        "metadata": metadata, "requested": sorted(requested), "door": door, "mode": result["mode"],
+        "notice": result["notice"],
+        "instances": [{"name": inst["name"], "nodes": inst["nodes"]} for inst in instances],
+    }
+    records = _all_frames(odb, task, folder, readers)
+    proofs = {}
+    frame_ordinal = 0
     for step_ordinal, name in enumerate(odb.steps.keys()):
         step = odb.steps[name]
         step_id = canonical_step(name)
-        matched = next(
-            (
-                entry
-                for entry in metadata.get("steps") or []
-                if canonical_step(entry.get("name")) == step_id
-                or canonical_step(entry.get("id")) == step_id
-            ),
-            None,
-        )
-        # Display/provenance uses the configured name; the ODB's own label is
-        # retained separately where Abaqus has stripped its whitespace.
+        matched = _step_entry(metadata, name)
         display_name = matched.get("name") if matched else name
-        for step_frame_ordinal, frame in enumerate(step.frames):
-            # Every visited record keeps its ordinal, even when it cannot be
-            # read, so a skipped trailing record never renumbers the readable
-            # ones and a duplicate recovery frame keeps its own identity.
-            ordinal = frame_ordinal
+        for ordinal in range(frame_ordinal, frame_ordinal + len(step.frames)):
             frame_ordinal += 1
-            increment = getattr(frame, "incrementNumber", None)
-            native_id = getattr(frame, "frameId", None)
-            problems = {}
-            try:
-                displacement, fields, available = _fields(
-                    frame, requested, metadata["dimension"], problems
-                )
-            except Exception as error:  # noqa: BLE001 - reported, never hidden
-                skipped.append(
-                    {
-                        "step": display_name,
-                        "step_id": step_id,
-                        "step_ordinal": step_ordinal,
-                        "step_frame_ordinal": step_frame_ordinal,
-                        "frame_ordinal": ordinal,
-                        "native_frame_id": native_id,
-                        "increment": increment,
-                        "reason": f"{type(error).__name__}: {error}",
-                    }
-                )
+            record = records[ordinal]
+            if "skipped" in record:
+                skipped.append(record["skipped"])
                 continue
-            local_time = float(frame.frameValue)
-            total_time = step.totalTime + local_time
-            # A frame header alone is not a result. At least one supported,
-            # identifiable finite measurement is required before a record becomes
-            # a playable frame; a measured all-zero field still counts. The
-            # dropped record keeps its native identity for diagnostics, and the
-            # previous usable frame remains the last result.
-            if not displacement and not fields:
-                skipped.append(
-                    {
-                        "step": display_name,
-                        "step_id": step_id,
-                        "step_ordinal": step_ordinal,
-                        "step_frame_ordinal": step_frame_ordinal,
-                        "frame_ordinal": ordinal,
-                        "native_frame_id": native_id,
-                        "increment": increment,
-                        "local_time": local_time,
-                        "total_time": total_time,
-                        "reason": "no supported finite field measurement",
-                    }
-                )
-                continue
-            payload = {
-                "time": total_time,
-                "step": display_name,
-                "step_id": step_id,
-                "odb_step": name,
-                "step_ordinal": step_ordinal,
-                "step_frame_ordinal": step_frame_ordinal,
-                "frame_ordinal": ordinal,
-                "native_frame_id": native_id,
-                "increment": increment,
-                "local_time": local_time,
-                "total_time": total_time,
-                "displacements": displacement,
-                "fields": fields,
-                # Optional fields absent from this frame stay identifiable
-                # instead of being interpolated from a neighbour. The reason is
-                # per variable: an unreadable CPRESS must not hide a good U/S.
-                "unavailable": sorted(requested - available),
-                "unavailable_reasons": {
-                    key: problems.get(key, "field_not_reported")
-                    for key in sorted(requested - available)
-                },
-            }
-            if otr:
-                result["otr"]["measurements"].append({"step":display_name, "time":total_time,
-                    "rows":otr_measurements(otr, coords, displacement)})
-            if welt:
-                rows = welt_measurements(welt, coords, displacement, total_time)
-                result["welt"]["measurements"].append({"time": total_time, "rows": rows})
+            for kind in ("otr", "welt"):
+                if kind in record:
+                    result[kind]["measurements"].append(record[kind])
             present_steps.add(step_id)
-            if door.get("enabled"):
-                payload["door_pressure"] = _door_frame(fields, displacement, door)
-                for category, variables in (
-                    ("pressure", ("CPRESS",)),
-                    ("force", ("CNORMF", "CFORCE")),
-                ):
-                    contact_fields[category].update(_field_keys(fields, variables))
-                for identifier, aligned in payload["door_pressure"]["profiles"].items():
-                    for value in aligned.get("pressure_kpa") or []:
-                        if value is not None:
-                            profile_max[identifier] = max(
-                                profile_max.get(identifier, 0.0), abs(float(value))
-                            )
-            save_frame(
-                directory,
-                result,
-                payload,
-            )
-            seen.update(available)
+            for category, names in record["contact"].items():
+                contact_fields[category].update(names)
+            for identifier, value in record["profile_max"].items():
+                profile_max[identifier] = max(profile_max.get(identifier, 0.0), value)
+            entry = {**record["entry"], "file": f"frame-{len(result['frames']):05d}.json"}
+            os.replace(folder / f"{ordinal}.json", folder.parent / entry["file"])
+            proofs[entry["file"]] = record["proof"]
+            result["frames"].append(entry)
+            seen.update(record["available"])
         try:
             references = matched.get("references") if matched else None
             if references:
@@ -675,6 +940,7 @@ def extract(odb, metadata, directory):
         for entry in skipped
         if "frame_ordinal" in entry
     ]
+    shutil.rmtree(folder, ignore_errors=True)
     # Completeness is only claimed from positive evidence: a successful solver,
     # no unreadable records and every planned step present. A planned step that
     # never ran (for example Closing after a Body seating failure) makes the
@@ -695,6 +961,7 @@ def extract(odb, metadata, directory):
         # A successful solve can legitimately expose measured history with no
         # usable field frame; that history-only generation is still publishable.
         require_frames=outcome == "Succeeded" and not result["history"],
+        proofs=proofs,
     )
 
 
@@ -716,10 +983,14 @@ def main():
                 metadata[key] = context[key]
     odb = openOdb(path="analysis.odb", readOnly=True)
     try:
-        extract(odb, metadata, Path.cwd())
+        frames = sum(len(odb.steps[name].frames) for name in odb.steps.keys())
+        extract(odb, metadata, Path.cwd(), readers_for(os.path.getsize("analysis.odb"), frames))
     finally:
         odb.close()
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:2] == ["--part"]:
+        helper(int(sys.argv[2]), int(sys.argv[3]))
+    else:
+        main()

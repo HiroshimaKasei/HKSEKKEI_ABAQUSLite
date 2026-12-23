@@ -390,7 +390,8 @@ def package_job(job_id: str, folder: str | None = None, allow_running: bool = Fa
         path = root / name
         if not re.fullmatch(r"frame-\d+\.json", name) or not path.is_file():
             raise portable.PortableError("frame", f"Result frame {name!r} is missing.")
-        frames[name] = path.read_bytes()
+        frames[name] = path
+    frames = dict(zip(frames, portable.in_threads(Path.read_bytes, frames.values())))
     history = root / "history.csv"
     revision = store.revision(job["revision"])
     provenance = {
@@ -429,7 +430,7 @@ def package_job(job_id: str, folder: str | None = None, allow_running: bool = Fa
         "artifacts": {
             "results": _file_digest(index_path),
             "history": _file_digest(history) if history.is_file() else None,
-            "frames": {name: sha256(payload).hexdigest() for name, payload in frames.items()},
+            "frames": dict(zip(frames, portable.in_threads(portable.digest, frames.values()))),
         },
     }
     members = portable.result_container(

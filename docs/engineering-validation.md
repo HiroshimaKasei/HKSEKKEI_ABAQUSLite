@@ -8,17 +8,23 @@ The latest multipartition entries establish workflow/mesh/deck preparation, incl
 
 ## Bulb top buckles in a Welt bend up · 23 December 2026
 
-A Welt section supplied by the user, with its own mesh and fixture, run once as saved: bend up, radius 100 mm, 45°, length 100 mm, 14,350 C3D6H, two hyperfoam materials from tension data, Abaqus 2026, 3 CPUs, isolated data folder.
+A Welt section supplied by the user, run as saved with its own mesh and fixture and once more with shorter elements along the length: bend up, radius 100 mm, 45°, length 100 mm, C3D6H, two hyperfoam materials from tension data, Abaqus 2026, 3 CPUs, isolated data folder.
 
-| Run | Solver | Extraction |
+| | `4f2ff278-8bd3-410e-b3ef-2e1cde02c24a` | `c53f3380-3e0c-41e7-b25b-a8da3b16262d` |
 |---|---|---|
-| `4f2ff278-8bd3-410e-b3ef-2e1cde02c24a` | Failed at 0.98896 of 1 s after 40 increments, smallest increment reached | Succeeded, partial result with 11 frames |
+| Element length along the seal | 2.9 mm | 1.5 mm |
+| Elements | 14,350 | 27,880 |
+| Solver | Failed at 0.989 of 1 s, smallest increment reached | Failed at 0.942 of 1 s, smallest increment reached |
+| Extraction | Succeeded, partial | Succeeded, partial |
+| Height of the middle section at 0.6 / 0.8 / 0.9 s | 13.41 / 12.92 / 12.66 mm | 13.41 / 12.92 / 12.67 mm |
+| Largest strain of the bulb top at 0.8 / 0.9 s | −10.82 / −12.17 % | −10.82 / −12.25 % |
+| Lowest section in the last frame | 11.50 mm, 32.0 mm from the middle | 12.06 mm, 32.6 mm from the middle |
 
-One or two iterations per increment up to 0.95 s. Then negative eigenvalues (1 or 2) and cutbacks, with the largest corrections at the top of the bulb, 32 mm from the middle section. In an upward bend the top lies on the inside of the curve. Its strain along the length was even (−8.1 to −8.2 % over the first 32 mm) at 0.6 s, reached −12.2 % at 0.9 s and collected near 32 mm at the end (−14.7 %, against −11.3 % in the middle). The section there was 11.5 mm high instead of 14.0 mm: the 1.2 mm wall dents.
+First run: one or two iterations per increment up to 0.95 s. Then negative eigenvalues (1 or 2) and cutbacks, with the largest corrections at the top of the bulb, 32 mm from the middle section. In an upward bend the top lies on the inside of the curve. Its strain along the length was even (−8.1 to −8.2 % over the first 32 mm) at 0.6 s, reached −12.2 % at 0.9 s and collected near 32 mm at the end (−14.7 %, against −11.3 % in the middle). The section there was 11.5 mm high instead of 14.0 mm: the 1.2 mm wall dents.
 
-**Lengthwise mesh.** 2.9 mm elements. The dent is smooth and spans about 30 mm, some ten elements, with no zigzag between neighbours. Before it the section flattens evenly: 13.2 mm high and 11.7 mm wide at 0.7 s, 12.7 and 12.1 mm at 0.9 s, in the middle. The element length may move the moment of the dent, but the stored frames do not point to it as the cause.
+**Lengthwise mesh.** Both meshes have the same section mesh and the whole base held. They agree up to 0.9 s and dent at the same place, over about 30 mm and without a zigzag between neighbours. The shorter elements dent earlier, so the element length moves the moment of the dent and is not its cause. The moment itself has not converged: 0.989 and 0.942 s.
 
-**Scope.** Execution and extraction of one run. The buckling is read from the stored frames and solver messages; no second run with stabilisation, another mesh or another increment confirmed it. Both materials are fitted to tension data only (10 % error), so their stiffness in compression, which governs this dent, is extrapolated. No comparison with a test. Files are in `.local/evidence`.
+**Scope.** Execution, extraction and one variation of the element length. The section mesh, the increment and stabilisation were not varied, so the path after the dent is unknown. Both materials are fitted to tension data only (10 % error), so their stiffness in compression, which governs this dent, is extrapolated. No comparison with a test. Files are in `.local/evidence`.
 
 ## Two runs in a row and quicker result reading · 23 December 2026
 
